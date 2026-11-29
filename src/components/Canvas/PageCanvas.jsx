@@ -164,6 +164,23 @@ export default function PageCanvas({
         return;
       }
 
+      if (kind === 'FONT_SIZE') {
+        const hasSelection = savedRangeRef.current || lastStyledSpanRef.current;
+        if (hasSelection) {
+          applyStyleToSelectedWords((span) => {
+            span.style.fontSize = `${value}pt`;
+          });
+        }
+        const targetId = selectedElementId || editingId;
+        if (targetId && editableRefs.current[targetId]) {
+          editableRefs.current[targetId].style.fontSize = `${value}pt`;
+        }
+        if (targetId && onUpdateElement) {
+          onUpdateElement(targetId, { fontSize: value, manualFontSize: true });
+        }
+        return;
+      }
+
       if (!savedRangeRef.current && !lastStyledSpanRef.current) return;
 
       if (kind === 'COLOR') {
@@ -196,10 +213,6 @@ export default function PageCanvas({
             span.style.textShadow = 'none';
           }
         });
-      } else if (kind === 'FONT_SIZE') {
-        applyStyleToSelectedWords((span) => {
-          span.style.fontSize = `${value}pt`;
-        });
       }
     };
 
@@ -225,7 +238,6 @@ export default function PageCanvas({
             ? canvasElements.find(g => g.type === 'RECTANGLE' && (g.id === targetEl.parentRectId || Math.abs(g.x - targetEl.x) < 25))
             : null;
 
-        // హెడ్‌లైన్ / సబ్-హెడ్‌లైన్ వెడల్పు వార్త గ్రిడ్ వెడల్పు కంటే పెరగకూడదు; తగ్గించవచ్చు
         const maxAllowedWidth = parentGrid ? parentGrid.width : targetEl.width;
         const rawWidth = Math.max(60, mouseX - targetEl.x);
         const newWidth =
@@ -351,7 +363,6 @@ export default function PageCanvas({
           const overlappingImages = el.type === 'RECTANGLE' ? getOverlappingImages(el) : [];
           const isPageOne = pageNumber === 1;
 
-          // ఈ వార్త గ్రిడ్‌కు సంబంధించిన హెడ్‌లైన్ / సబ్-హెడ్‌లైన్‌లు
           const linkedHeaders = el.type === 'RECTANGLE'
             ? canvasElements.filter(
                 h =>
@@ -365,7 +376,6 @@ export default function PageCanvas({
             ? Math.max(...linkedHeaders.map(h => h.y + h.height))
             : el.y;
 
-          // వార్త టెక్స్ట్ ఎల్లప్పుడూ హెడ్‌లైన్ / సబ్-హెడ్‌లైన్‌ల కింద నుండి మొదలయ్యేలా topPadding & effectiveHeight
           const topOffsetForNewsText = el.type === 'RECTANGLE' && hasLinkedHeaders
             ? Math.max(4, (headersBottom - el.y) + 4)
             : 4;
@@ -374,22 +384,22 @@ export default function PageCanvas({
             ? Math.max(90, (el.y + el.height) - headersBottom)
             : el.height;
 
+          const activePtSize = isSelected ? fontSize : (el.fontSize || fontSize);
+
           const flowResult = (el.type === 'RECTANGLE' && isPageOne && el.text)
-            ? handleTextFlow(el.text, effectiveHeight, el.fontSize || fontSize, 1)
+            ? handleTextFlow(el.text, effectiveHeight, activePtSize, 1)
             : { page1Content: el.text, hasOverflow: false };
 
           const currentZoom = el.photoZoom || 1;
           const currentOffsetY = el.photoOffsetY || 0;
 
-          // హెడ్‌లైన్ మరియు సబ్-హెడ్‌లైన్ మధ్య గ్యాప్ లేకుండా కాంపాక్ట్ హైట్
           const computedHeight =
             el.type === 'HEADLINE'
               ? Math.min(el.height || 34, 36)
               : el.type === 'SUB_HEADLINE'
-                ? Math.max(24, ((el.text || '').split('\n').length) * ((el.fontSize || 15) * 1.1) + 4)
+                ? Math.max(24, ((el.text || '').split('\n').length) * (activePtSize * 1.1) + 4)
                 : el.height;
 
-          // హెడ్‌లైన్ / సబ్-హెడ్‌లైన్ పెట్టిన తర్వాత లేదా సెలెక్ట్ చేయనప్పుడు గ్రిడ్ గీతలు కనిపించకుండా 'none'
           const borderStyle = isSelected
             ? '1.5px solid #1976d2'
             : (el.type === 'RECTANGLE' && !hasLinkedHeaders
@@ -611,12 +621,32 @@ export default function PageCanvas({
                     overflow: 'hidden'
                   }}
                 >
+                  {/* వార్త ఫోటో చుట్టూ వార్త అక్షరాలు ఫ్లో అయ్యేలా స్పేసర్ ఫ్లోట్ బాక్స్ */}
                   {overlappingImages.map(imgEl => {
                     const relLeft = imgEl.x - el.x;
                     const isRightSide = relLeft > (el.width / 2);
-                    const wrapCSS = getWrapStyle(isRightSide ? 'FLOAT_RIGHT' : 'FLOAT_LEFT', imgEl.type === 'CIRCLE_PHOTO' ? 'CIRCLE' : 'RECTANGLE', imgEl.isVerticalPhoto);
+                    const wrapCSS = getWrapStyle(
+                      isRightSide ? 'FLOAT_RIGHT' : 'FLOAT_LEFT',
+                      imgEl.type === 'CIRCLE_PHOTO' ? 'CIRCLE' : 'RECTANGLE',
+                      imgEl.isVerticalPhoto
+                    );
+                    const floatSide = isRightSide ? 'right' : 'left';
                     return (
-                      <div key={`wrap-${imgEl.id}`} style={{ ...wrapCSS, width: `${Math.min(imgEl.width + 10, el.width * 0.7)}px`, height: `${imgEl.height + 10}px`, shapeOutside: imgEl.type === 'CIRCLE_PHOTO' ? 'circle(50%)' : 'none', pointerEvents: 'none' }} />
+                      <div
+                        key={`wrap-${imgEl.id}`}
+                        style={{
+                          ...wrapCSS,
+                          float: floatSide,
+                          marginLeft: floatSide === 'right' ? '10px' : '0px',
+                          marginRight: floatSide === 'left' ? '10px' : '0px',
+                          marginBottom: '6px',
+                          width: `${Math.min(imgEl.width + 6, el.width * 0.65)}px`,
+                          height: `${imgEl.height + 6}px`,
+                          shapeOutside: imgEl.type === 'CIRCLE_PHOTO' ? 'circle(50%)' : 'margin-box',
+                          shapeMargin: '8px',
+                          pointerEvents: 'none'
+                        }}
+                      />
                     );
                   })}
 
@@ -686,7 +716,7 @@ export default function PageCanvas({
                       outline: 'none',
                       caretColor: '#000000',
                       fontFamily: el.fontFamily || selectedFont,
-                      fontSize: `${el.fontSize || fontSize}pt`,
+                      fontSize: `${activePtSize}pt`,
                       color: el.color || '#000',
                       fontWeight: el.type === 'HEADLINE' ? '900' : (el.type === 'SUB_HEADLINE' ? '600' : 'normal'),
                       lineHeight: (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') ? '1.08' : '1.35',
@@ -708,16 +738,4 @@ export default function PageCanvas({
                   onMouseDown={(e) => {
                     e.stopPropagation();
                     setResizingId(el.id);
-                  }}
-                  title="లాగి సైజ్ పెంచండి / తగ్గించండి"
-                  style={{ position: 'absolute', right: '-6px', bottom: '-6px', width: '12px', height: '12px', background: '#1976d2', border: '2px solid #fff', borderRadius: '50%', cursor: 'nwse-resize', zIndex: 60 }}
-                />
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-                }
-                          
+                            
