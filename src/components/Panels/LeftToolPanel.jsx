@@ -1,103 +1,23 @@
 import React, { useState } from 'react';
-
-export function LeftToolPanel({ onSelectTool, onSelectShape, onPageSizeChange, onPageCountChange, onAutoPageSetup }) {
-  const [activeTool, setActiveTool] = useState('POINTER');
-  const [paperSize, setPaperSize] = useState('బ్రాడ్ షీట్');
-  const [pageCount, setPageCount] = useState(1);
-  const [selectedBullet, setSelectedBullet] = useState('none');
-
-  const handleToolClick = (toolName, shapeType = null) => {
-    setActiveTool(toolName);
-    if (onSelectTool) onSelectTool(toolName);
-    if (onSelectShape) onSelectShape(shapeType);
-  };
-
-  return (
-    <div style={{ 
-      width: '180px', 
-      background: '#2c2c2c', 
-      color: '#fff', 
-      padding: '10px', 
-      display: 'flex', 
-      flexDirection: 'column', 
-      gap: '10px', 
-      borderRight: '1px solid #444', 
-      overflowY: 'auto',
-      fontFamily: 'sans-serif',
-      fontSize: '12px'
-    }}>
-      <div style={{ fontSize: '12px', fontWeight: 'bold', color: '#ff4444', textAlign: 'center', borderBottom: '1px solid #444', paddingBottom: '4px' }}>
-        మాస్టర్ టూల్‌బాక్స్
-      </div>
-
-      {/* 1 & 2. పేపర్ సైజ్ మరియు పేజీల సంఖ్య సెలెక్టర్లు */}
-      <div style={{ background: '#3a3a3a', padding: '6px', borderRadius: '4px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        <div>
-          <label style={{ fontSize: '10px', color: '#ffcc00', fontWeight: 'bold', display: 'block' }}>పేపర్ సైజ్:</label>
-          <select 
-            value={paperSize} 
-            onChange={(e) => { setPaperSize(e.target.value); if(onPageSizeChange) onPageSizeChange(e.target.value); }}
-            style={{ width: '100%', background: '#222', color: '#fff', border: '1px solid #555', padding: '3px', fontSize: '11px', borderRadius: '3px' }}
-          >
-            <option value="బ్రాడ్ షీట్">బ్రాడ్ షీట్</option>
-            <option value="మీడియం సైజ్">మీడియం సైజ్</option>
-            <option value="A3 సైజ్">A3 సైజ్</option>
-            <option value="జిల్లా టాబ్లెట్">జిల్లా టాబ్లెట్ షీట్</option>
-          </select>
-        </div>
-
-        <div>
-          <label style={{ fontSize: '10px', color: '#ffcc00', fontWeight: 'bold', display: 'block' }}>పేజీలు (1-16):</label>
-          <select 
-            value={pageCount} 
-            onChange={(e) => { setPageCount(e.target.value); if(onPageCountChange) onPageCountChange(e.target.value); }}
-            style={{ width: '100%', background: '#222', color: '#fff', border: '1px solid #555', padding: '3px', fontSize: '11px', borderRadius: '3px' }}
-          >
-            {[...Array(16)].map((_, i) => (
-              <option key={i + 1} value={i + 1}>{i + 1} పేజీ</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* 2-Column Grid Layout */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
-        
-        <button 
-          onClick={() => handleToolClick('POINTER', null)}
-          title="పాయింటర్ టూల్ (మౌస్ సెలెక్షన్ & మూవింగ్)"
-          style={{ background: activeTool === 'POINTER' ? '#d32f2f' : '#3a3a3a', color: '#fff', border: '1px solid #555', padding: '6px', borderRadius: '3px', cursor: 'pointer', fontSize: '13px', textAlign: 'center' }}
-        >
-          ↖️
-        </button>
-
-        <button 
-          onClick={() => handleToolClick('TEXT', null)}
-          title="టెక్స్ట్ ఎడిటింగ్ టూల్ (T)"
-          style={{ background: activeTool === 'TEXT' ? '#d32f2f' : '#3a3a3a', color: '#fff', border: '1px solid #555', padding: '6px', borderRadius: '3px', cursor: 'pointer', fontSize: '13px', textAlign: 'center', fontWeight: 'bold' }}
-        >
-          T
-import React, { useState } from 'react';
 import { BULLET_STYLES, DARK_COLORS, LIGHT_COLORS } from '../../constants/themeConstants';
 
-export const LeftToolPanel = ({
+export function LeftToolPanel({
   onSelectTool,
   onSelectShape,
   onPageSizeChange,
   onPageCountChange,
   onAutoPageSetup,
   onColorSelect
-}) => {
-  const [selectedBullet, setSelectedBullet] = useState(BULLET_STYLES?.[0] || '•');
-
-  const darkPalette = ['#000000', ...(DARK_COLORS || [])];
-  const lightPalette = ['#ffffff', ...(LIGHT_COLORS || [])];
+}) {
+  const [selectedBullet, setSelectedBullet] = useState((typeof BULLET_STYLES !== 'undefined' && BULLET_STYLES[0]) || '•');
+  const darkPalette = ['#000000', ...(typeof DARK_COLORS !== 'undefined' ? DARK_COLORS : [])];
+  const lightPalette = ['#ffffff', ...(typeof LIGHT_COLORS !== 'undefined' ? LIGHT_COLORS : [])];
 
   const handleBulletChange = (e) => {
-    const bulletChar = e.target.value;
-    setSelectedBullet(bulletChar);
+    const bullet = e.target.value;
+    setSelectedBullet(bullet);
     window.dispatchEvent(
-      new CustomEvent('SATHVIKA_INSERT_BULLET', { detail: { bullet: bulletChar } })
+      new CustomEvent('SATHVIKA_INSERT_BULLET', { detail: { bullet } })
     );
   };
 
@@ -162,8 +82,7 @@ export const LeftToolPanel = ({
           H2 సబ్‌హెడ్‌లైన్
         </button>
       </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
         <button
           onClick={() => {
             if (onSelectShape) onSelectShape('RECTANGLE');
@@ -300,4 +219,5 @@ export const LeftToolPanel = ({
       </button>
     </div>
   );
-};
+                      }
+
