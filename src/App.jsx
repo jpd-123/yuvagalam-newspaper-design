@@ -245,7 +245,7 @@ export default function App() {
       x: linkedX,
       y: nextY,
       width: isCirclePhoto ? 140 : linkedWidth,
-      height: selectedShape === 'DIVIDER' ? 4 : (isCirclePhoto ? 140 : (isHeadline ? 48 : (isSubHeadline ? 36 : 140))),
+      height: selectedShape === 'DIVIDER' ? 4 : (isCirclePhoto ? 140 : (isHeadline ? 34 : (isSubHeadline ? 26 : 140))),
       color: isHeadline ? '#b71c1c' : (isSubHeadline ? '#0d47a1' : (textColor || '#000000')),
       text: isHeadline
         ? defaultHeadlineText
@@ -554,4 +554,4 @@ export default function App() {
       {showPdfModal && <ExportPdfModal pageRef={pageRef} onClose={() => setShowPdfModal(false)} />}
     </div>
   );
-              }
+          }
