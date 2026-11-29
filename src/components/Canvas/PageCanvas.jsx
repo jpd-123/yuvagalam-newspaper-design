@@ -233,7 +233,7 @@ export default function PageCanvas({
             ? Math.min(maxAllowedWidth, rawWidth)
             : rawWidth;
 
-        const newHeight = Math.max(30, mouseY - targetEl.y);
+        const newHeight = Math.max(24, mouseY - targetEl.y);
         if (targetEl.type === 'CIRCLE_PHOTO' || targetEl.type === 'CIRCLE') {
           const size = Math.max(newWidth, newHeight);
           if (onUpdateElement) onUpdateElement(resizingId, { width: size, height: size });
@@ -348,11 +348,10 @@ export default function PageCanvas({
         {canvasElements.map((el) => {
           const isSelected = selectedElementId === el.id;
           const isTextEditableBox = el.type === 'RECTANGLE' || el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE';
-          const isEditing = editingId === el.id || (activeTool === 'TEXT' && isSelected) || (el.type === 'RECTANGLE' && isSelected);
           const overlappingImages = el.type === 'RECTANGLE' ? getOverlappingImages(el) : [];
           const isPageOne = pageNumber === 1;
 
-          // ఈ వార్త గ్రిడ్‌కు సంబంధించిన హెడ్‌లైన్ / సబ్-హెడ్‌లైన్ ఉన్నాయా అని తనిఖీ చేయడం
+          // ఈ వార్త గ్రిడ్‌కు సంబంధించిన హెడ్‌లైన్ / సబ్-హెడ్‌లైన్‌లు
           const linkedHeaders = el.type === 'RECTANGLE'
             ? canvasElements.filter(
                 h =>
@@ -366,13 +365,13 @@ export default function PageCanvas({
             ? Math.max(...linkedHeaders.map(h => h.y + h.height))
             : el.y;
 
-          // హెడ్‌లైన్ / సబ్-హెడ్‌లైన్ పెట్టిన తర్వాత వార్త టెక్స్ట్ వాటి వెనక/కిందకి వెళ్లకుండా ఖచ్చితమైన top & height
-          const effectiveY = el.type === 'RECTANGLE' && hasLinkedHeaders
-            ? Math.max(el.y, headersBottom)
-            : el.y;
+          // వార్త టెక్స్ట్ ఎల్లప్పుడూ హెడ్‌లైన్ / సబ్-హెడ్‌లైన్‌ల కింద నుండి మొదలయ్యేలా topPadding & effectiveHeight
+          const topOffsetForNewsText = el.type === 'RECTANGLE' && hasLinkedHeaders
+            ? Math.max(4, (headersBottom - el.y) + 4)
+            : 4;
 
           const effectiveHeight = el.type === 'RECTANGLE' && hasLinkedHeaders
-            ? Math.max(90, (el.y + el.height) - effectiveY)
+            ? Math.max(90, (el.y + el.height) - headersBottom)
             : el.height;
 
           const flowResult = (el.type === 'RECTANGLE' && isPageOne && el.text)
@@ -382,15 +381,18 @@ export default function PageCanvas({
           const currentZoom = el.photoZoom || 1;
           const currentOffsetY = el.photoOffsetY || 0;
 
+          // హెడ్‌లైన్ మరియు సబ్-హెడ్‌లైన్ మధ్య గ్యాప్ లేకుండా కాంపాక్ట్ హైట్
           const computedHeight =
-            el.type === 'SUB_HEADLINE'
-              ? Math.max(el.height || 34, ((el.text || '').split('\n').length) * ((el.fontSize || 16) * 1.25) + 8)
-              : effectiveHeight;
+            el.type === 'HEADLINE'
+              ? Math.min(el.height || 34, 36)
+              : el.type === 'SUB_HEADLINE'
+                ? Math.max(24, ((el.text || '').split('\n').length) * ((el.fontSize || 15) * 1.1) + 4)
+                : el.height;
 
           // హెడ్‌లైన్ / సబ్-హెడ్‌లైన్ పెట్టిన తర్వాత లేదా సెలెక్ట్ చేయనప్పుడు గ్రిడ్ గీతలు కనిపించకుండా 'none'
           const borderStyle = isSelected
             ? '1.5px solid #1976d2'
-            : (isTextEditableBox && !hasLinkedHeaders && el.type === 'RECTANGLE'
+            : (el.type === 'RECTANGLE' && !hasLinkedHeaders
                 ? '1px dashed #bbb'
                 : 'none');
 
@@ -432,18 +434,24 @@ export default function PageCanvas({
               style={{
                 position: 'absolute',
                 left: `${el.x}px`,
-                top: `${effectiveY}px`,
+                top: `${el.y}px`,
                 width: `${el.width}px`,
                 height: (el.type === 'RECTANGLE' && !isPageOne) ? 'auto' : `${computedHeight}px`,
-                minHeight: `${effectiveHeight}px`,
+                minHeight: `${computedHeight}px`,
                 border: borderStyle,
                 background: el.bgColor || (el.type === 'PICTURE' || el.type === 'CIRCLE_PHOTO' ? '#f0f0f0' : 'transparent'),
                 color: el.color || '#000',
                 borderRadius: el.type === 'CIRCLE' || el.type === 'CIRCLE_PHOTO' ? '50%' : el.type === 'OVAL' ? '50% / 30%' : '0px',
-                padding: el.type === 'CIRCLE_PHOTO' ? '0px' : '4px 6px',
+                padding: el.type === 'CIRCLE_PHOTO'
+                  ? '0px'
+                  : (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE')
+                    ? '1px 6px'
+                    : `${topOffsetForNewsText}px 6px 4px 6px`,
                 boxSizing: 'border-box',
                 cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' && isTextEditableBox ? 'text' : (activeTool === 'POINTER' ? 'move' : 'default')),
-                zIndex: (el.type === 'PICTURE' || el.type === 'CIRCLE_PHOTO') ? 10 : (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE' ? 7 : 5),
+                zIndex: (el.type === 'PICTURE' || el.type === 'CIRCLE_PHOTO')
+                  ? 10
+                  : (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE' ? 8 : 4),
                 overflow: 'hidden',
                 userSelect: 'text'
               }}
@@ -599,7 +607,7 @@ export default function PageCanvas({
                     height: '100%',
                     position: 'relative',
                     textAlign: el.textAlign || (el.type === 'RECTANGLE' ? 'justify' : 'left'),
-                    lineHeight: (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') ? '1.15' : '1.35',
+                    lineHeight: (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') ? '1.08' : '1.35',
                     overflow: 'hidden'
                   }}
                 >
@@ -681,7 +689,7 @@ export default function PageCanvas({
                       fontSize: `${el.fontSize || fontSize}pt`,
                       color: el.color || '#000',
                       fontWeight: el.type === 'HEADLINE' ? '900' : (el.type === 'SUB_HEADLINE' ? '600' : 'normal'),
-                      lineHeight: (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') ? '1.15' : '1.35',
+                      lineHeight: (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') ? '1.08' : '1.35',
                       wordBreak: el.singleLine ? 'normal' : 'break-word',
                       cursor: selectedShape ? 'crosshair' : 'text',
                       userSelect: 'text',
@@ -711,5 +719,5 @@ export default function PageCanvas({
       </div>
     </div>
   );
-               }
-                      
+                }
+                          
