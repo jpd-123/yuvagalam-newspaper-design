@@ -621,7 +621,6 @@ export default function PageCanvas({
                     overflow: 'hidden'
                   }}
                 >
-                  {/* వార్త ఫోటో చుట్టూ వార్త అక్షరాలు ఫ్లో అయ్యేలా స్పేసర్ ఫ్లోట్ బాక్స్ */}
                   {overlappingImages.map(imgEl => {
                     const relLeft = imgEl.x - el.x;
                     const isRightSide = relLeft > (el.width / 2);
@@ -738,4 +737,6 @@ export default function PageCanvas({
                   onMouseDown={(e) => {
                     e.stopPropagation();
                     setResizingId(el.id);
-                            
+                  }}
+                  title="లాగి సైజ్ పెంచండి / తగ్గించండి"
+                
