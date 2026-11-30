@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
-import { BULLET_STYLES, DARK_COLORS, LIGHT_COLORS } from '../../constants/themeConstants';
-
-const FALLBACK_BULLETS = ['•', '▪', '▸', '❖', '✦', '➤'];
+import { BULLET_TYPES, DARK_COLORS, LIGHT_COLORS } from '../../constants/themeConstants';
 
 export function LeftToolPanel({
   onSelectTool,
@@ -11,10 +9,9 @@ export function LeftToolPanel({
   onAutoPageSetup,
   onColorSelect
 }) {
-  const bulletOptions =
-    Array.isArray(BULLET_STYLES) && BULLET_STYLES.length > 0
-      ? BULLET_STYLES
-      : FALLBACK_BULLETS;
+  const bulletOptions = Array.isArray(BULLET_TYPES) && BULLET_TYPES.length > 0
+    ? BULLET_TYPES
+    : ['•', '■', '◆', '▲', '►', '★'];
 
   const [selectedBullet, setSelectedBullet] = useState(bulletOptions[0]);
   const darkPalette = ['#000000', ...(Array.isArray(DARK_COLORS) ? DARK_COLORS : [])];
@@ -130,7 +127,7 @@ export function LeftToolPanel({
           — డివైడర్
         </button>
       </div>
-            {/* బుల్లెట్ గుర్తులు (6 రకాలు) */}
+              {/* బుల్లెట్ గుర్తులు (6 రకాలు) */}
       <div>
         <label style={{ display: 'block', marginBottom: '4px', fontWeight: 'bold' }}>
           బుల్లెట్ గుర్తులు (సబ్-హెడ్‌లైన్):
@@ -225,4 +222,4 @@ export function LeftToolPanel({
       </button>
     </div>
   );
-        }
+                      }
