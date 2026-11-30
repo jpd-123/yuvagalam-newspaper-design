@@ -738,9 +738,8 @@ export default function PageCanvas({
                     e.stopPropagation();
                     setResizingId(el.id);
                   }}
-                  title="లాగి సైజ్ పెంచండి / తగ్గించండి"
-                
-style={{ position: 'absolute', right: '-6px', bottom: '-6px', width: '12px', height: '12px', background: '#1976d2', border: '2px solid #fff', borderRadius: '50%', cursor: 'nwse-resize', zIndex: 60 }}
+                title="లాగి సైజ్ పెంచండి / తగ్గించండి"
+                  style={{ position: 'absolute', right: '-6px', bottom: '-6px', width: '12px', height: '12px', background: '#1976d2', border: '2px solid #fff', borderRadius: '50%', cursor: 'nwse-resize', zIndex: 60 }}
                 />
               )}
             </div>
