@@ -313,7 +313,7 @@ export default function PageCanvas({
       other.y + other.height > textEl.y
     );
   };
-  return (
+    return (
     <div 
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
