@@ -22,15 +22,47 @@ export const isDarkHexColor = (hex) => {
 
 export const calculateSingleLineFontSize = (text, boxWidth, isSubHeadline = false) => {
   const usableWidth = Math.max(70, (boxWidth || 300) - 20);
-  const cleanText = (text || '').trim();
+  const cleanText = (text || '').replace(/\s+/g, ' ').trim();
   const cleanLength = Math.max(1, cleanText.length);
   const maxAllowed = isSubHeadline ? 22 : 30;
-  const minAllowed = isSubHeadline ? 9 : 11;
+  const minAllowed = isSubHeadline ? 8 : 10;
 
-  const estimatedPt = Math.floor((usableWidth / cleanLength) * 1.05);
+  const estimatedPt = Math.floor((usableWidth / cleanLength) * 1.08);
   return Math.max(minAllowed, Math.min(maxAllowed, estimatedPt));
 };
 
+export const splitPageOneNewsAndContinuation = (fullText, gridWidth, gridHeight, ptSize = 12, hasPhoto = false) => {
+  const text = fullText || '';
+  if (!text.trim()) {
+    return { page1Text: '', continuedText: '', hasContinuation: false };
+  }
+
+  const effectiveWidth = Math.max(120, hasPhoto ? (gridWidth - 130) : gridWidth);
+  const charsPerLine = Math.max(18, Math.floor((effectiveWidth - 14) / ((ptSize || 12) * 0.78)));
+  const lineHeightPx = (ptSize || 12) * 1.35;
+  const maxLines = Math.max(3, Math.floor((Math.max(70, gridHeight || 140) - 26) / lineHeightPx));
+  const maxChars = charsPerLine * maxLines;
+
+  if (text.length <= maxChars) {
+    return { page1Text: text, continuedText: '', hasContinuation: false };
+  }
+
+  const sliceAt = text.lastIndexOf(' ', maxChars);
+  const cutIndex = sliceAt > Math.floor(maxChars * 0.6) ? sliceAt : maxChars;
+
+  const firstPart = text.slice(0, cutIndex).trim();
+  const restPart = text.slice(cutIndex).trim();
+
+  if (!restPart) {
+    return { page1Text: text, continuedText: '', hasContinuation: false };
+  }
+
+  return {
+    page1Text: `${firstPart} ... (తరువాయి భాగం 2 లో)`,
+    continuedText: `(మొదటి పేజీ తరువాయి) ${restPart}`,
+    hasContinuation: true
+  };
+};
 export default function App() {
   const { activeMode, openDailyLayout, setActiveMode } = useMasterStore();
   const [showPdfModal, setShowPdfModal] = useState(false);
@@ -54,8 +86,8 @@ export default function App() {
     typeof window !== 'undefined' ? window.innerWidth : 1200
   );
   const isMobileView = screenWidth < 768;
-  const [mobilePanel, setMobilePanel] = useState('CANVAS'); // 'CANVAS' | 'LEFT' | 'RIGHT'
-  const [zoomBoost, setZoomBoost] = useState(0); // -0.2 నుండి +0.5 వరకు
+  const [mobilePanel, setMobilePanel] = useState('CANVAS');
+  const [zoomBoost, setZoomBoost] = useState(0);
 
   useEffect(() => {
     const onResize = () => setScreenWidth(window.innerWidth);
@@ -75,7 +107,6 @@ export default function App() {
   const rawPaperWidth = parseInt(dimensions.width, 10) || 820;
   const rawPaperHeight = parseInt(dimensions.minHeight, 10) || 1160;
 
-  // మొబైల్ స్క్రీన్‌లో వైట్ పేపర్ మొత్తం వెడల్పు పట్టేలా ఆటో స్కేల్
   const fitScale = isMobileView
     ? Math.max(0.25, Math.min(1, (screenWidth - 24) / rawPaperWidth))
     : 1;
@@ -83,7 +114,110 @@ export default function App() {
     ? Math.max(0.25, Math.min(1.5, +(fitScale + zoomBoost).toFixed(2)))
     : 1;
 
-  const currentCanvasElements = pagesElements[currentPage] || [];
+  const buildPageTwoFlowElements = (page1Els) => {
+    const page1Rects = (page1Els || []).filter(el => el.type === 'RECTANGLE');
+    const page1Photos = (page1Els || []).filter(el => el.type === 'PICTURE' || el.type === 'CIRCLE_PHOTO');
+    const page1Headers = (page1Els || []).filter(el => el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE');
+
+    const flowedEls = [];
+    let currentFlowY = 70;
+
+    page1Rects.forEach((rectEl) => {
+      const hasPhotoInside = page1Photos.some(
+        p =>
+          p.x < rectEl.x + rectEl.width &&
+          p.x + p.width > rectEl.x &&
+          p.y < rectEl.y + rectEl.height &&
+          p.y + p.height > rectEl.y
+      );
+
+      const flowInfo = splitPageOneNewsAndContinuation(
+        rectEl.text || '',
+        rectEl.width,
+        rectEl.height,
+        12,
+        hasPhotoInside
+      );
+
+      if (flowInfo.hasContinuation && flowInfo.continuedText) {
+        const linkedHeadlines = page1Headers.filter(
+          h => h.parentRectId === rectEl.id || Math.abs(h.x - rectEl.x) < 25
+        );
+
+        linkedHeadlines.forEach((hEl, idx) => {
+          flowedEls.push({
+            ...hEl,
+            id: `p2-hdr-${rectEl.id}-${hEl.id}-${idx}`,
+            isContinuedHeader: true,
+            x: 40,
+            y: currentFlowY,
+            width: Math.max(280, rectEl.width),
+            fontSize: calculateSingleLineFontSize(hEl.text, Math.max(280, rectEl.width), hEl.type === 'SUB_HEADLINE')
+          });
+          currentFlowY += (hEl.height || 34);
+        });
+
+        flowedEls.push({
+          ...rectEl,
+          id: `p2-news-${rectEl.id}`,
+          isContinuedNews: true,
+          x: 40,
+          y: currentFlowY + 4,
+          width: Math.max(280, rectEl.width),
+          height: 220,
+          fontSize: 12,
+          text: flowInfo.continuedText
+        });
+        currentFlowY += 245;
+      }
+    });
+
+    return flowedEls;
+  };
+
+  const syncPageTwoFromPageOne = (nextPage1Els) => {
+    const continuedItems = buildPageTwoFlowElements(nextPage1Els);
+    setPagesElements(prev => {
+      const existingPage2 = (prev[2] || []).filter(el => !el.isContinuedHeader && !el.isContinuedNews);
+      const nextPageCount = continuedItems.length > 0 ? Math.max(Number(pageCount) || 1, 2) : pageCount;
+      if (nextPageCount !== pageCount) {
+        setPageCount(nextPageCount);
+      }
+      return {
+        ...prev,
+        1: nextPage1Els,
+        2: [...continuedItems, ...existingPage2]
+      };
+    });
+  };
+
+  const currentCanvasElements = currentPage === 1
+    ? (pagesElements[1] || []).map(el => {
+        if (el.type !== 'RECTANGLE') return el;
+        const page1Photos = (pagesElements[1] || []).filter(
+          p => p.type === 'PICTURE' || p.type === 'CIRCLE_PHOTO'
+        );
+        const hasPhotoInside = page1Photos.some(
+          p =>
+            p.x < el.x + el.width &&
+            p.x + p.width > el.x &&
+            p.y < el.y + el.height &&
+            p.y + p.height > el.y
+        );
+        const info = splitPageOneNewsAndContinuation(
+          el.text || '',
+          el.width,
+          el.height,
+          12,
+          hasPhotoInside
+        );
+        return {
+          ...el,
+          fontSize: 12,
+          text: info.hasContinuation ? info.page1Text : el.text
+        };
+      })
+    : (pagesElements[currentPage] || []);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -91,28 +225,35 @@ export default function App() {
         if (document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'INPUT' || document.activeElement.isContentEditable) {
           return;
         }
-        setPagesElements(prev => ({
-          ...prev,
-          [currentPage]: (prev[currentPage] || []).filter(el => el.id !== selectedElementId)
-        }));
+        const filtered = (pagesElements[currentPage] || []).filter(el => el.id !== selectedElementId);
+        if (currentPage === 1) {
+          syncPageTwoFromPageOne(filtered);
+        } else {
+          setPagesElements(prev => ({
+            ...prev,
+            [currentPage]: filtered
+          }));
+        }
         setSelectedElementId(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedElementId, currentPage]);
+  }, [selectedElementId, currentPage, pagesElements, pageCount]);
 
   const handleFontSizeChange = (newSize) => {
     setFontSize(newSize);
     if (selectedElementId !== null) {
-      setPagesElements(prev => ({
-        ...prev,
-        [currentPage]: (prev[currentPage] || []).map(el =>
-          el.id === selectedElementId
-            ? { ...el, fontSize: newSize, manualFontSize: true }
-            : el
-        )
-      }));
+      const nextEls = (pagesElements[currentPage] || []).map(el =>
+        el.id === selectedElementId
+          ? { ...el, fontSize: newSize, manualFontSize: true }
+          : el
+      );
+      if (currentPage === 1) {
+        syncPageTwoFromPageOne(nextEls);
+      } else {
+        setPagesElements(prev => ({ ...prev, [currentPage]: nextEls }));
+      }
     }
   };
 
@@ -122,12 +263,14 @@ export default function App() {
       new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'FONT_FAMILY', value: font } })
     );
     if (selectedElementId !== null) {
-      setPagesElements(prev => ({
-        ...prev,
-        [currentPage]: (prev[currentPage] || []).map(el =>
-          el.id === selectedElementId ? { ...el, fontFamily: font } : el
-        )
-      }));
+      const nextEls = (pagesElements[currentPage] || []).map(el =>
+        el.id === selectedElementId ? { ...el, fontFamily: font } : el
+      );
+      if (currentPage === 1) {
+        syncPageTwoFromPageOne(nextEls);
+      } else {
+        setPagesElements(prev => ({ ...prev, [currentPage]: nextEls }));
+      }
     }
   };
 
@@ -138,24 +281,22 @@ export default function App() {
         new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'COLOR', value: color } })
       );
       if (selectedElementId !== null) {
-        setPagesElements(prev => ({
-          ...prev,
-          [currentPage]: (prev[currentPage] || []).map(el =>
-            el.id === selectedElementId ? { ...el, color } : el
-          )
-        }));
+        const nextEls = (pagesElements[currentPage] || []).map(el =>
+          el.id === selectedElementId ? { ...el, color } : el
+        );
+        if (currentPage === 1) syncPageTwoFromPageOne(nextEls);
+        else setPagesElements(prev => ({ ...prev, [currentPage]: nextEls }));
       }
       return;
     }
 
     if (type === 'LIGHT') {
       if (selectedElementId !== null) {
-        setPagesElements(prev => ({
-          ...prev,
-          [currentPage]: (prev[currentPage] || []).map(el =>
-            el.id === selectedElementId ? { ...el, bgColor: color } : el
-          )
-        }));
+        const nextEls = (pagesElements[currentPage] || []).map(el =>
+          el.id === selectedElementId ? { ...el, bgColor: color } : el
+        );
+        if (currentPage === 1) syncPageTwoFromPageOne(nextEls);
+        else setPagesElements(prev => ({ ...prev, [currentPage]: nextEls }));
       } else {
         setBgColor(color);
       }
@@ -170,18 +311,17 @@ export default function App() {
         );
       } else if (selectedElementId !== null) {
         const darkBg = isDarkHexColor(color);
-        setPagesElements(prev => ({
-          ...prev,
-          [currentPage]: (prev[currentPage] || []).map(el =>
-            el.id === selectedElementId
-              ? {
-                  ...el,
-                  bgColor: color,
-                  color: darkBg ? '#ffffff' : (el.color === '#ffffff' ? '#000000' : el.color)
-                }
-              : el
-          )
-        }));
+        const nextEls = (pagesElements[currentPage] || []).map(el =>
+          el.id === selectedElementId
+            ? {
+                ...el,
+                bgColor: color,
+                color: darkBg ? '#ffffff' : (el.color === '#ffffff' ? '#000000' : el.color)
+              }
+            : el
+        );
+        if (currentPage === 1) syncPageTwoFromPageOne(nextEls);
+        else setPagesElements(prev => ({ ...prev, [currentPage]: nextEls }));
       } else {
         setTextColor(color);
         window.dispatchEvent(
@@ -213,15 +353,15 @@ export default function App() {
     const isHeadline = selectedShape === 'HEADLINE';
     const isSubHeadline = selectedShape === 'SUB_HEADLINE';
     const isCirclePhoto = selectedShape === 'CIRCLE_PHOTO';
-    const targetGrid = (isHeadline || isSubHeadline) ? findTargetNewsGrid(currentCanvasElements, x, y) : null;
+    const basePageEls = pagesElements[currentPage] || [];
+    const targetGrid = (isHeadline || isSubHeadline) ? findTargetNewsGrid(basePageEls, x, y) : null;
 
     const linkedWidth = targetGrid ? targetGrid.width : (isHeadline || isSubHeadline ? 320 : 240);
     const linkedX = targetGrid ? targetGrid.x : Math.max(10, x - 120);
 
-    // హెడ్‌లైన్ / సబ్-హెడ్‌లైన్ మధ్య 0px గ్యాప్ ఉండేలా మరియు వార్త గ్రిడ్ పైభాగం నుండి వరుసగా వచ్చేలా nextY లెక్కింపు
     let nextY = targetGrid ? targetGrid.y : Math.max(10, y - 25);
     if ((isHeadline || isSubHeadline) && targetGrid) {
-      const existingHeaders = currentCanvasElements.filter(
+      const existingHeaders = basePageEls.filter(
         el =>
           (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') &&
           (el.parentRectId === targetGrid.id || Math.abs(el.x - targetGrid.x) < 25)
@@ -236,7 +376,7 @@ export default function App() {
 
     const autoSize = isHeadline
       ? calculateSingleLineFontSize(defaultHeadlineText, linkedWidth, false)
-      : (isSubHeadline ? calculateSingleLineFontSize(defaultSubHeadlineText, linkedWidth, true) : fontSize);
+      : (isSubHeadline ? calculateSingleLineFontSize(defaultSubHeadlineText, linkedWidth, true) : (currentPage === 1 ? 12 : fontSize));
 
     const newElement = {
       id: Date.now(),
@@ -260,10 +400,15 @@ export default function App() {
       photoOffsetY: 0
     };
 
-    setPagesElements(prev => ({
-      ...prev,
-      [currentPage]: [...(prev[currentPage] || []), newElement]
-    }));
+    const nextEls = [...basePageEls, newElement];
+    if (currentPage === 1) {
+      syncPageTwoFromPageOne(nextEls);
+    } else {
+      setPagesElements(prev => ({
+        ...prev,
+        [currentPage]: nextEls
+      }));
+    }
     setSelectedElementId(newElement.id);
     setSelectedShape(null);
     setActiveTool('POINTER');
@@ -280,20 +425,14 @@ export default function App() {
         if (el.id === id) {
           const nextEl = { ...el, ...updates };
           if ((nextEl.type === 'HEADLINE' || nextEl.type === 'SUB_HEADLINE') && nextEl.singleLine) {
-            if (typeof updates.text === 'string' && updates.text !== el.text) {
-              nextEl.fontSize = calculateSingleLineFontSize(
-                nextEl.text,
-                nextEl.width,
-                nextEl.type === 'SUB_HEADLINE'
-              );
-              nextEl.manualFontSize = false;
-            } else if (typeof updates.width === 'number' && !nextEl.manualFontSize) {
-              nextEl.fontSize = calculateSingleLineFontSize(
-                nextEl.text,
-                nextEl.width,
-                nextEl.type === 'SUB_HEADLINE'
-              );
-            }
+            nextEl.fontSize = calculateSingleLineFontSize(
+              nextEl.text,
+              nextEl.width,
+              nextEl.type === 'SUB_HEADLINE'
+            );
+            nextEl.manualFontSize = false;
+          } else if (nextEl.type === 'RECTANGLE' && currentPage === 1) {
+            nextEl.fontSize = 12;
           }
           return nextEl;
         }
@@ -305,9 +444,11 @@ export default function App() {
         ) {
           const nextWidth = updates.width;
           const nextX = typeof updates.x === 'number' ? updates.x : el.x;
-          const nextFontSize = (el.singleLine && !el.manualFontSize)
-            ? calculateSingleLineFontSize(el.text, nextWidth, el.type === 'SUB_HEADLINE')
-            : el.fontSize;
+          const nextFontSize = calculateSingleLineFontSize(
+            el.text,
+            nextWidth,
+            el.type === 'SUB_HEADLINE'
+          );
 
           return {
             ...el,
@@ -320,6 +461,19 @@ export default function App() {
         return el;
       });
 
+      if (currentPage === 1) {
+        const continuedItems = buildPageTwoFlowElements(updatedEls);
+        const existingPage2 = (prev[2] || []).filter(el => !el.isContinuedHeader && !el.isContinuedNews);
+        if (continuedItems.length > 0 && Number(pageCount) < 2) {
+          setPageCount(2);
+        }
+        return {
+          ...prev,
+          1: updatedEls,
+          2: [...continuedItems, ...existingPage2]
+        };
+      }
+
       return {
         ...prev,
         [currentPage]: updatedEls
@@ -328,10 +482,15 @@ export default function App() {
   };
 
   const handleDeleteElement = (id) => {
-    setPagesElements(prev => ({
-      ...prev,
-      [currentPage]: (prev[currentPage] || []).filter(el => el.id !== id)
-    }));
+    const filtered = (pagesElements[currentPage] || []).filter(el => el.id !== id);
+    if (currentPage === 1) {
+      syncPageTwoFromPageOne(filtered);
+    } else {
+      setPagesElements(prev => ({
+        ...prev,
+        [currentPage]: filtered
+      }));
+    }
     if (selectedElementId === id) setSelectedElementId(null);
   };
   return (
@@ -476,7 +635,7 @@ export default function App() {
                     }}
                   >
                     <PageCanvas 
-                      pageTitle={`మాస్టర్ లేఅవుట్ - పేజీ ${currentPage}`}
+                      pageTitle={currentPage === 2 ? "మాస్టర్ లేఅవుట్ - పేజీ 2 (మొదటి పేజీ తరువాయి)" : `మాస్టర్ లేఅవుట్ - పేజీ ${currentPage}`}
                       pageNumber={currentPage}
                       bgColor={bgColor}
                       selectedFont={selectedFont}
@@ -487,7 +646,7 @@ export default function App() {
                       onDeleteElement={handleDeleteElement}
                       selectedElementId={selectedElementId}
                       onSelectElement={(id) => setSelectedElementId(id)}
-                      fontSize={fontSize}
+                      fontSize={currentPage === 1 ? 12 : fontSize}
                       isMasterDesignMode={activeMode === 'MASTER'}
                       activeTool={activeTool}
                       selectedShape={selectedShape}
@@ -545,7 +704,7 @@ export default function App() {
           </div>
 
           <BottomStyleBar 
-            fontSize={fontSize} 
+            fontSize={currentPage === 1 ? 12 : fontSize} 
             setFontSize={handleFontSizeChange} 
           />
         </>
@@ -554,4 +713,4 @@ export default function App() {
       {showPdfModal && <ExportPdfModal pageRef={pageRef} onClose={() => setShowPdfModal(false)} />}
     </div>
   );
-          }
+                  }
