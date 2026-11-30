@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { BULLET_STYLES, DARK_COLORS, LIGHT_COLORS } from '../../constants/themeConstants';
 
+const FALLBACK_BULLETS = ['•', '▪', '▸', '❖', '✦', '➤'];
+
 export function LeftToolPanel({
   onSelectTool,
   onSelectShape,
@@ -9,9 +11,14 @@ export function LeftToolPanel({
   onAutoPageSetup,
   onColorSelect
 }) {
-  const [selectedBullet, setSelectedBullet] = useState((typeof BULLET_STYLES !== 'undefined' && BULLET_STYLES[0]) || '•');
-  const darkPalette = ['#000000', ...(typeof DARK_COLORS !== 'undefined' ? DARK_COLORS : [])];
-  const lightPalette = ['#ffffff', ...(typeof LIGHT_COLORS !== 'undefined' ? LIGHT_COLORS : [])];
+  const bulletOptions =
+    Array.isArray(BULLET_STYLES) && BULLET_STYLES.length > 0
+      ? BULLET_STYLES
+      : FALLBACK_BULLETS;
+
+  const [selectedBullet, setSelectedBullet] = useState(bulletOptions[0]);
+  const darkPalette = ['#000000', ...(Array.isArray(DARK_COLORS) ? DARK_COLORS : [])];
+  const lightPalette = ['#ffffff', ...(Array.isArray(LIGHT_COLORS) ? LIGHT_COLORS : [])];
 
   const handleBulletChange = (e) => {
     const bullet = e.target.value;
@@ -20,7 +27,6 @@ export function LeftToolPanel({
       new CustomEvent('SATHVIKA_INSERT_BULLET', { detail: { bullet } })
     );
   };
-
   return (
     <div
       onMouseDown={(e) => {
@@ -82,7 +88,8 @@ export function LeftToolPanel({
           H2 సబ్‌హెడ్‌లైన్
         </button>
       </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
         <button
           onClick={() => {
             if (onSelectShape) onSelectShape('RECTANGLE');
@@ -123,8 +130,7 @@ export function LeftToolPanel({
           — డివైడర్
         </button>
       </div>
-
-      {/* బుల్లెట్ గుర్తులు (6 రకాలు) */}
+            {/* బుల్లెట్ గుర్తులు (6 రకాలు) */}
       <div>
         <label style={{ display: 'block', marginBottom: '4px', fontWeight: 'bold' }}>
           బుల్లెట్ గుర్తులు (సబ్-హెడ్‌లైన్):
@@ -135,7 +141,7 @@ export function LeftToolPanel({
             onChange={handleBulletChange}
             style={{ flex: 1, padding: '5px', background: '#1e1e1e', color: '#fff', border: '1px solid #555', borderRadius: '4px' }}
           >
-            {(BULLET_STYLES || ['•', '▪', '▸', '❖', '✦', '➤']).map((b, i) => (
+            {bulletOptions.map((b, i) => (
               <option key={i} value={b}>
                 {b} బుల్లెట్ ({i + 1})
               </option>
@@ -219,5 +225,4 @@ export function LeftToolPanel({
       </button>
     </div>
   );
-                      }
-
+        }
