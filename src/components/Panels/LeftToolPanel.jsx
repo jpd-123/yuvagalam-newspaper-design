@@ -1,21 +1,20 @@
 import React, { useState } from 'react';
-import { BULLET_TYPES, DARK_COLORS, LIGHT_COLORS } from '../../constants/themeConstants';
+import { BULLET_TYPES } from '../../constants/themeConstants';
 
 export function LeftToolPanel({
+  activeTool = 'POINTER',
+  selectedShape = null,
   onSelectTool,
   onSelectShape,
   onPageSizeChange,
   onPageCountChange,
-  onAutoPageSetup,
-  onColorSelect
+  onAutoPageSetup
 }) {
   const bulletOptions = Array.isArray(BULLET_TYPES) && BULLET_TYPES.length > 0
     ? BULLET_TYPES
     : ['•', '■', '◆', '▲', '►', '★'];
 
   const [selectedBullet, setSelectedBullet] = useState(bulletOptions[0]);
-  const darkPalette = ['#000000', ...(Array.isArray(DARK_COLORS) ? DARK_COLORS : [])];
-  const lightPalette = ['#ffffff', ...(Array.isArray(LIGHT_COLORS) ? LIGHT_COLORS : [])];
 
   const handleBulletChange = (e) => {
     const bullet = e.target.value;
@@ -24,6 +23,22 @@ export function LeftToolPanel({
       new CustomEvent('SATHVIKA_INSERT_BULLET', { detail: { bullet } })
     );
   };
+
+  const activatePointer = () => {
+    if (onSelectShape) onSelectShape(null);
+    if (onSelectTool) onSelectTool('POINTER');
+  };
+
+  const activateText = () => {
+    if (onSelectShape) onSelectShape(null);
+    if (onSelectTool) onSelectTool('TEXT');
+  };
+
+  const activateShape = (shapeName) => {
+    if (onSelectShape) onSelectShape(shapeName);
+    if (onSelectTool) onSelectTool('SHAPE');
+  };
+
   return (
     <div
       onMouseDown={(e) => {
@@ -32,102 +47,202 @@ export function LeftToolPanel({
         }
       }}
       style={{
-        width: '230px',
+        width: '220px',
         background: '#2c2c2c',
         color: '#fff',
         padding: '12px',
+        paddingBottom: '120px',
         borderRight: '1px solid #444',
         overflowY: 'auto',
         display: 'flex',
         flexDirection: 'column',
         gap: '10px',
         fontSize: '12px',
-        boxSizing: 'border-box'
+        boxSizing: 'border-box',
+        flexShrink: 0
       }}
     >
+      <div style={{ fontWeight: 'bold', color: '#ffcc00', borderBottom: '1px solid #444', paddingBottom: '4px' }}>
+        టూల్స్ & వార్త గ్రిడ్స్
+      </div>
+
+      {/* పాయింటర్ & టెక్స్ట్ టూల్స్ */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
         <button
-          onClick={() => {
-            if (onSelectTool) onSelectTool('TEXT');
+          onClick={activatePointer}
+          style={{
+            background: activeTool === 'POINTER' && !selectedShape ? '#1976d2' : '#444',
+            color: '#fff',
+            border: activeTool === 'POINTER' && !selectedShape ? '1px solid #90caf9' : '1px solid #555',
+            padding: '8px',
+            borderRadius: '4px',
+            cursor: 'pointer',
+            fontWeight: 'bold'
           }}
-          style={{ background: '#d32f2f', color: '#fff', border: 'none', padding: '8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
-        >
-          T (టెక్స్ట్)
-        </button>
-        <button
-          onClick={() => {
-            if (onSelectTool) onSelectTool('POINTER');
-            if (onSelectShape) onSelectShape(null);
-          }}
-          style={{ background: '#444', color: '#fff', border: 'none', padding: '8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
         >
           ↖ పాయింటర్
         </button>
+        <button
+          onClick={activateText}
+          style={{
+            background: activeTool === 'TEXT' ? '#d32f2f' : '#444',
+            color: '#fff',
+            border: activeTool === 'TEXT' ? '1px solid #ef9a9a' : '1px solid #555',
+            padding: '8px',
+            borderRadius: '4px',
+            cursor: 'pointer',
+            fontWeight: 'bold'
+          }}
+        >
+          T టెక్స్ట్
+        </button>
       </div>
 
+      {/* హెడ్‌లైన్ & సబ్-హెడ్‌లైన్ */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
         <button
-          onClick={() => {
-            if (onSelectShape) onSelectShape('HEADLINE');
-            if (onSelectTool) onSelectTool('HEADLINE_BOX');
+          onClick={() => activateShape('HEADLINE')}
+          style={{
+            background: selectedShape === 'HEADLINE' ? '#b71c1c' : '#3d3d3d',
+            color: '#fff',
+            border: '1px solid #555',
+            padding: '7px',
+            borderRadius: '4px',
+            cursor: 'pointer',
+            fontWeight: 'bold'
           }}
-          style={{ background: '#3d3d3d', color: '#fff', border: '1px solid #555', padding: '7px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
         >
           H1 హెడ్‌లైన్
         </button>
         <button
-          onClick={() => {
-            if (onSelectShape) onSelectShape('SUB_HEADLINE');
-            if (onSelectTool) onSelectTool('SUB_HEADLINE_BOX');
+          onClick={() => activateShape('SUB_HEADLINE')}
+          style={{
+            background: selectedShape === 'SUB_HEADLINE' ? '#0d47a1' : '#3d3d3d',
+            color: '#fff',
+            border: '1px solid #555',
+            padding: '7px',
+            borderRadius: '4px',
+            cursor: 'pointer',
+            fontWeight: 'bold'
           }}
-          style={{ background: '#3d3d3d', color: '#fff', border: '1px solid #555', padding: '7px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
         >
-          H2 సబ్‌హెడ్‌లైన్
+          H2 సబ్‌హెడ్
+        </button>
+      </div>
+      {/* 4 రకాల వార్త గ్రిడ్స్ */}
+      <div style={{ fontWeight: 'bold', color: '#90caf9', marginTop: '2px' }}>
+        4 రకాల వార్త గ్రిడ్స్:
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+        <button
+          onClick={() => activateShape('SINGLE_COL')}
+          style={{
+            background: selectedShape === 'SINGLE_COL' ? '#2e7d32' : '#3d3d3d',
+            color: '#fff',
+            border: '1px solid #555',
+            padding: '7px 4px',
+            borderRadius: '4px',
+            cursor: 'pointer',
+            fontSize: '11px',
+            fontWeight: 'bold'
+          }}
+        >
+          ▮ సింగిల్ కాలం
+        </button>
+        <button
+          onClick={() => activateShape('DOUBLE_COL')}
+          style={{
+            background: selectedShape === 'DOUBLE_COL' ? '#2e7d32' : '#3d3d3d',
+            color: '#fff',
+            border: '1px solid #555',
+            padding: '7px 4px',
+            borderRadius: '4px',
+            cursor: 'pointer',
+            fontSize: '11px',
+            fontWeight: 'bold'
+          }}
+        >
+          ▮▮ డబుల్ కాలం
+        </button>
+        <button
+          onClick={() => activateShape('L_SHAPE')}
+          style={{
+            background: selectedShape === 'L_SHAPE' ? '#2e7d32' : '#3d3d3d',
+            color: '#fff',
+            border: '1px solid #555',
+            padding: '7px 4px',
+            borderRadius: '4px',
+            cursor: 'pointer',
+            fontSize: '11px',
+            fontWeight: 'bold'
+          }}
+        >
+          ⌊ L-షేప్ వార్త
+        </button>
+        <button
+          onClick={() => activateShape('L_SHAPE_OPP')}
+          style={{
+            background: selectedShape === 'L_SHAPE_OPP' ? '#2e7d32' : '#3d3d3d',
+            color: '#fff',
+            border: '1px solid #555',
+            padding: '7px 4px',
+            borderRadius: '4px',
+            cursor: 'pointer',
+            fontSize: '11px',
+            fontWeight: 'bold'
+          }}
+        >
+          ⌋ L-ఆపోజిట్
         </button>
       </div>
 
+      {/* ఫోటో & డివైడర్ టూల్స్ */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
         <button
-          onClick={() => {
-            if (onSelectShape) onSelectShape('RECTANGLE');
-            if (onSelectTool) onSelectTool('SHAPE');
+          onClick={() => activateShape('PICTURE')}
+          style={{
+            background: selectedShape === 'PICTURE' ? '#ef6c00' : '#3d3d3d',
+            color: '#fff',
+            border: '1px solid #555',
+            padding: '7px',
+            borderRadius: '4px',
+            cursor: 'pointer',
+            fontSize: '11px'
           }}
-          style={{ background: '#3d3d3d', color: '#fff', border: '1px solid #555', padding: '7px', borderRadius: '4px', cursor: 'pointer' }}
-        >
-          ▭ వార్త గ్రిడ్
-        </button>
-        <button
-          onClick={() => {
-            if (onSelectShape) onSelectShape('PICTURE');
-            if (onSelectTool) onSelectTool('SHAPE');
-          }}
-          style={{ background: '#3d3d3d', color: '#fff', border: '1px solid #555', padding: '7px', borderRadius: '4px', cursor: 'pointer' }}
         >
           🖼 ఫోటో బాక్స్
         </button>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
         <button
-          onClick={() => {
-            if (onSelectShape) onSelectShape('CIRCLE_PHOTO');
-            if (onSelectTool) onSelectTool('SHAPE');
+          onClick={() => activateShape('CIRCLE_PHOTO')}
+          style={{
+            background: selectedShape === 'CIRCLE_PHOTO' ? '#ef6c00' : '#3d3d3d',
+            color: '#fff',
+            border: '1px solid #555',
+            padding: '7px',
+            borderRadius: '4px',
+            cursor: 'pointer',
+            fontSize: '11px'
           }}
-          style={{ background: '#3d3d3d', color: '#fff', border: '1px solid #555', padding: '7px', borderRadius: '4px', cursor: 'pointer' }}
         >
           ⊗ రౌండ్ ఫోటో
         </button>
-        <button
-          onClick={() => {
-            if (onSelectShape) onSelectShape('DIVIDER');
-            if (onSelectTool) onSelectTool('SHAPE');
-          }}
-          style={{ background: '#3d3d3d', color: '#fff', border: '1px solid #555', padding: '7px', borderRadius: '4px', cursor: 'pointer' }}
-        >
-          — డివైడర్
-        </button>
       </div>
-              {/* బుల్లెట్ గుర్తులు (6 రకాలు) */}
+
+      <button
+        onClick={() => activateShape('DIVIDER')}
+        style={{
+          background: selectedShape === 'DIVIDER' ? '#555' : '#3d3d3d',
+          color: '#fff',
+          border: '1px solid #555',
+          padding: '6px',
+          borderRadius: '4px',
+          cursor: 'pointer'
+        }}
+      >
+        — డివైడర్ లైన్
+      </button>
+
+      {/* బుల్లెట్ గుర్తులు (6 రకాలు) */}
       <div>
         <label style={{ display: 'block', marginBottom: '4px', fontWeight: 'bold' }}>
           బుల్లెట్ గుర్తులు (సబ్-హెడ్‌లైన్):
@@ -184,36 +299,6 @@ export function LeftToolPanel({
         </select>
       </div>
 
-      {/* ముదురు రంగులు (బ్లాక్ కలర్‌తో సహా) */}
-      <div>
-        <label style={{ display: 'block', marginBottom: '4px', fontWeight: 'bold' }}>ముదురు రంగులు (బ్లాక్ సహా):</label>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '4px' }}>
-          {darkPalette.map((color, i) => (
-            <div
-              key={i}
-              onClick={() => onColorSelect && onColorSelect('DARK', color)}
-              title={color === '#000000' ? 'బ్లాక్ కలర్' : color}
-              style={{ width: '100%', height: '22px', background: color, border: '1px solid #777', cursor: 'pointer', borderRadius: '2px' }}
-            />
-          ))}
-        </div>
-      </div>
-
-      {/* లేత రంగులు (వైట్ కలర్‌తో సహా) */}
-      <div>
-        <label style={{ display: 'block', marginBottom: '4px', fontWeight: 'bold' }}>లేత రంగులు (వైట్ సహా):</label>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '4px' }}>
-          {lightPalette.map((color, i) => (
-            <div
-              key={i}
-              onClick={() => onColorSelect && onColorSelect('LIGHT', color)}
-              title={color === '#ffffff' ? 'వైట్ కలర్' : color}
-              style={{ width: '100%', height: '22px', background: color, border: '1px solid #777', cursor: 'pointer', borderRadius: '2px' }}
-            />
-          ))}
-        </div>
-      </div>
-
       <button
         onClick={() => onAutoPageSetup && onAutoPageSetup()}
         style={{ background: '#2e7d32', color: '#fff', border: 'none', padding: '8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', marginTop: '4px' }}
@@ -222,4 +307,4 @@ export function LeftToolPanel({
       </button>
     </div>
   );
-                      }
+            }
