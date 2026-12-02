@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { getWrapStyle, handleTextFlow } from '../../utils/gridEngine';
 import { getNewspaperDate } from '../../utils/dateEngine';
-import { calculateSingleLineFontSize } from '../../App';
+import { calculateSingleLineFontSize, isNewsGridType } from '../../App';
 
 export default function PageCanvas({ 
   pageTitle, 
@@ -66,6 +66,19 @@ export default function PageCanvas({
     return null;
   };
 
+  const getBoldCssValues = (boldType) => {
+    if (boldType === 'EXTRA_BOLD') {
+      return { fontWeight: '900', webkitTextStroke: '0.6px currentColor', textShadow: '0.6px 0.6px 0px rgba(0,0,0,0.35)' };
+    }
+    if (boldType === 'MEDIUM_BOLD') {
+      return { fontWeight: '700', webkitTextStroke: '0.25px currentColor', textShadow: '0.2px 0.2px 0px rgba(0,0,0,0.2)' };
+    }
+    if (boldType === 'NORMAL_BOLD') {
+      return { fontWeight: '700', webkitTextStroke: '0px', textShadow: 'none' };
+    }
+    return { fontWeight: '400', webkitTextStroke: '0px', textShadow: 'none' };
+  };
+
   const applyStyleToSelectedWords = (styleFn) => {
     const selection = window.getSelection();
     let targetRange = null;
@@ -76,7 +89,7 @@ export default function PageCanvas({
       targetRange = savedRangeRef.current.cloneRange();
     }
 
-    if (!targetRange || targetRange.collapsed) return;
+    if (!targetRange || targetRange.collapsed) return false;
 
     const commonAncestor = targetRange.commonAncestorContainer;
     const existingSpan =
@@ -87,7 +100,7 @@ export default function PageCanvas({
     if (existingSpan && existingSpan.innerText === targetRange.toString()) {
       styleFn(existingSpan);
       lastStyledSpanRef.current = existingSpan;
-      return;
+      return true;
     }
 
     const span = document.createElement('span');
@@ -111,6 +124,7 @@ export default function PageCanvas({
       selection.addRange(newRange);
       savedRangeRef.current = newRange.cloneRange();
     }
+    return true;
   };
 
   useEffect(() => {
@@ -139,9 +153,9 @@ export default function PageCanvas({
   useEffect(() => {
     const handleExternalFormat = (e) => {
       const { kind, value } = e.detail || {};
+      const targetId = selectedElementId || editingId;
 
       if (kind === 'ALIGN') {
-        const targetId = selectedElementId || editingId;
         if (targetId && onUpdateElement) {
           const alignMap = {
             justifyLeft: 'left',
@@ -154,24 +168,19 @@ export default function PageCanvas({
       }
 
       if (kind === 'FONT_FAMILY') {
-        if (savedRangeRef.current || lastStyledSpanRef.current) {
-          applyStyleToSelectedWords((span) => {
-            span.style.fontFamily = value;
-          });
-        } else if (selectedElementId && onUpdateElement) {
-          onUpdateElement(selectedElementId, { fontFamily: value });
+        const appliedToWords = applyStyleToSelectedWords((span) => {
+          span.style.fontFamily = value;
+        });
+        if (!appliedToWords && targetId && onUpdateElement) {
+          onUpdateElement(targetId, { fontFamily: value });
         }
         return;
       }
 
       if (kind === 'FONT_SIZE') {
-        const hasSelection = savedRangeRef.current || lastStyledSpanRef.current;
-        if (hasSelection) {
-          applyStyleToSelectedWords((span) => {
-            span.style.fontSize = `${value}pt`;
-          });
-        }
-        const targetId = selectedElementId || editingId;
+        applyStyleToSelectedWords((span) => {
+          span.style.fontSize = `${value}pt`;
+        });
         if (targetId && editableRefs.current[targetId]) {
           editableRefs.current[targetId].style.fontSize = `${value}pt`;
         }
@@ -181,45 +190,46 @@ export default function PageCanvas({
         return;
       }
 
-      if (!savedRangeRef.current && !lastStyledSpanRef.current) return;
-
       if (kind === 'COLOR') {
-        applyStyleToSelectedWords((span) => {
+        const appliedToWords = applyStyleToSelectedWords((span) => {
           span.style.color = value;
           if (span.style.textDecorationLine && span.style.textDecorationLine.includes('underline')) {
             span.style.textDecorationColor = value;
           }
         });
+        if (!appliedToWords && targetId && onUpdateElement) {
+          onUpdateElement(targetId, { color: value });
+        }
       } else if (kind === 'UNDERLINE') {
-        applyStyleToSelectedWords((span) => {
+        const appliedToWords = applyStyleToSelectedWords((span) => {
           const activeColor = span.style.color || '#000000';
           span.style.textDecoration = 'underline';
           span.style.textDecorationColor = activeColor;
-          span.style.textUnderlineOffset = '2px';
+          span.style.textUnderlineOffset = '3px';
         });
+        if (!appliedToWords && targetId && onUpdateElement) {
+          const currentEl = canvasElements.find(item => item.id === targetId);
+          onUpdateElement(targetId, { underline: !(currentEl && currentEl.underline) });
+        }
       } else if (kind === 'BOLD') {
-        applyStyleToSelectedWords((span) => {
-          if (value === 'EXTRA_BOLD') {
-            span.style.fontWeight = '900';
-            span.style.textShadow = '0.5px 0.5px 0px rgba(0,0,0,0.4)';
-          } else if (value === 'MEDIUM_BOLD') {
-            span.style.fontWeight = '600';
-            span.style.textShadow = 'none';
-          } else if (value === 'NORMAL_BOLD') {
-            span.style.fontWeight = 'bold';
-            span.style.textShadow = 'none';
-          } else {
-            span.style.fontWeight = 'normal';
-            span.style.textShadow = 'none';
-          }
+        const bCss = getBoldCssValues(value);
+        const appliedToWords = applyStyleToSelectedWords((span) => {
+          span.style.fontWeight = bCss.fontWeight;
+          span.style.webkitTextStroke = bCss.webkitTextStroke;
+          span.style.textShadow = bCss.textShadow;
         });
+        if (!appliedToWords && targetId && onUpdateElement) {
+          onUpdateElement(targetId, {
+            boldStyle: value,
+            fontWeight: bCss.fontWeight
+          });
+        }
       }
     };
 
     window.addEventListener('SATHVIKA_APPLY_FORMAT', handleExternalFormat);
     return () => window.removeEventListener('SATHVIKA_APPLY_FORMAT', handleExternalFormat);
-  }, [selectedElementId, editingId, onUpdateElement]);
-
+  }, [selectedElementId, editingId, onUpdateElement, canvasElements]);
   const handleMouseMove = (e) => {
     if (!canvasRef.current || activeTool === 'TEXT' || selectedShape) return;
     const rect = canvasRef.current.getBoundingClientRect();
@@ -235,17 +245,17 @@ export default function PageCanvas({
       if (targetEl) {
         const parentGrid =
           (targetEl.type === 'HEADLINE' || targetEl.type === 'SUB_HEADLINE')
-            ? canvasElements.find(g => g.type === 'RECTANGLE' && (g.id === targetEl.parentRectId || Math.abs(g.x - targetEl.x) < 25))
+            ? canvasElements.find(g => isNewsGridType(g.type) && (g.id === targetEl.parentRectId || Math.abs(g.x - targetEl.x) < 25))
             : null;
 
-        const maxAllowedWidth = parentGrid ? parentGrid.width : targetEl.width;
+        const maxAllowedWidth = parentGrid ? parentGrid.width : Math.max(120, mouseX - targetEl.x);
         const rawWidth = Math.max(60, mouseX - targetEl.x);
         const newWidth =
           (targetEl.type === 'HEADLINE' || targetEl.type === 'SUB_HEADLINE') && parentGrid
             ? Math.min(maxAllowedWidth, rawWidth)
             : rawWidth;
 
-        const newHeight = Math.max(24, mouseY - targetEl.y);
+        const newHeight = Math.max(28, mouseY - targetEl.y);
         if (targetEl.type === 'CIRCLE_PHOTO' || targetEl.type === 'CIRCLE') {
           const size = Math.max(newWidth, newHeight);
           if (onUpdateElement) onUpdateElement(resizingId, { width: size, height: size });
@@ -313,7 +323,8 @@ export default function PageCanvas({
       other.y + other.height > textEl.y
     );
   };
-    return (
+
+  return (
     <div 
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -347,6 +358,12 @@ export default function PageCanvas({
           userSelect: 'text'
         }}
       >
+        {pageNumber === 2 && (
+          <div style={{ background: '#fff8e1', borderLeft: '4px solid #d32f2f', padding: '5px 10px', marginBottom: '10px', fontSize: '12px', fontWeight: 'bold', color: '#b71c1c' }}>
+            మొదటి పేజీ తరువాయి
+          </div>
+        )}
+
         {!isMasterDesignMode && (
           <div style={{ borderBottom: '2px solid #333', paddingBottom: '8px', marginBottom: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 'bold', color: '#333' }}>
             <div>సంపుటి: {volume} | సంచిక: {issue}</div>
@@ -359,11 +376,12 @@ export default function PageCanvas({
 
         {canvasElements.map((el) => {
           const isSelected = selectedElementId === el.id;
-          const isTextEditableBox = el.type === 'RECTANGLE' || el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE';
-          const overlappingImages = el.type === 'RECTANGLE' ? getOverlappingImages(el) : [];
+          const isGrid = isNewsGridType(el.type);
+          const isTextEditableBox = isGrid || el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE';
+          const overlappingImages = isGrid ? getOverlappingImages(el) : [];
           const isPageOne = pageNumber === 1;
 
-          const linkedHeaders = el.type === 'RECTANGLE'
+          const linkedHeaders = isGrid
             ? canvasElements.filter(
                 h =>
                   (h.type === 'HEADLINE' || h.type === 'SUB_HEADLINE') &&
@@ -376,17 +394,18 @@ export default function PageCanvas({
             ? Math.max(...linkedHeaders.map(h => h.y + h.height))
             : el.y;
 
-          const topOffsetForNewsText = el.type === 'RECTANGLE' && hasLinkedHeaders
-            ? Math.max(4, (headersBottom - el.y) + 4)
-            : 4;
+          const topOffsetForNewsText = isGrid && hasLinkedHeaders
+            ? Math.max(6, (headersBottom - el.y) + 6)
+            : 6;
 
-          const effectiveHeight = el.type === 'RECTANGLE' && hasLinkedHeaders
+          const effectiveHeight = isGrid && hasLinkedHeaders
             ? Math.max(90, (el.y + el.height) - headersBottom)
             : el.height;
 
           const activePtSize = isSelected ? fontSize : (el.fontSize || fontSize);
+          const elBoldCss = getBoldCssValues(el.boldStyle || (el.type === 'HEADLINE' ? 'EXTRA_BOLD' : (el.type === 'SUB_HEADLINE' ? 'MEDIUM_BOLD' : 'NORMAL')));
 
-          const flowResult = (el.type === 'RECTANGLE' && isPageOne && el.text)
+          const flowResult = (isGrid && isPageOne && el.text)
             ? handleTextFlow(el.text, effectiveHeight, activePtSize, 1)
             : { page1Content: el.text, hasOverflow: false };
 
@@ -395,18 +414,19 @@ export default function PageCanvas({
 
           const computedHeight =
             el.type === 'HEADLINE'
-              ? Math.min(el.height || 34, 36)
+              ? Math.max(42, el.height || 44)
               : el.type === 'SUB_HEADLINE'
-                ? Math.max(24, ((el.text || '').split('\n').length) * (activePtSize * 1.1) + 4)
+                ? Math.max(32, ((el.text || '').split('\n').length) * (activePtSize * 1.35) + 8)
                 : el.height;
 
-          const borderStyle = isSelected
-            ? '1.5px solid #1976d2'
-            : (el.type === 'RECTANGLE' && !hasLinkedHeaders
-                ? '1px dashed #bbb'
-                : 'none');
+          const gridBorderStyle = el.type === 'DOUBLE_COL'
+            ? '1px solid #888'
+            : (el.type === 'L_SHAPE' || el.type === 'L_SHAPE_OPP')
+              ? '1px solid #666'
+              : (isGrid && !hasLinkedHeaders ? '1px dashed #bbb' : 'none');
 
-          return (
+          const borderStyle = isSelected ? '1.5px solid #1976d2' : gridBorderStyle;
+              return (
             <div
               key={el.id}
               onMouseDown={(e) => {
@@ -446,7 +466,7 @@ export default function PageCanvas({
                 left: `${el.x}px`,
                 top: `${el.y}px`,
                 width: `${el.width}px`,
-                height: (el.type === 'RECTANGLE' && !isPageOne) ? 'auto' : `${computedHeight}px`,
+                height: (isGrid && !isPageOne) ? 'auto' : `${computedHeight}px`,
                 minHeight: `${computedHeight}px`,
                 border: borderStyle,
                 background: el.bgColor || (el.type === 'PICTURE' || el.type === 'CIRCLE_PHOTO' ? '#f0f0f0' : 'transparent'),
@@ -455,14 +475,14 @@ export default function PageCanvas({
                 padding: el.type === 'CIRCLE_PHOTO'
                   ? '0px'
                   : (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE')
-                    ? '1px 6px'
-                    : `${topOffsetForNewsText}px 6px 4px 6px`,
+                    ? '4px 8px'
+                    : `${topOffsetForNewsText}px 8px 6px 8px`,
                 boxSizing: 'border-box',
                 cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' && isTextEditableBox ? 'text' : (activeTool === 'POINTER' ? 'move' : 'default')),
                 zIndex: (el.type === 'PICTURE' || el.type === 'CIRCLE_PHOTO')
                   ? 10
                   : (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE' ? 8 : 4),
-                overflow: 'hidden',
+                overflow: 'visible',
                 userSelect: 'text'
               }}
             >
@@ -531,7 +551,6 @@ export default function PageCanvas({
                       const nextSize = Math.max(60, el.width - 15);
                       onUpdateElement(el.id, { width: nextSize, height: nextSize });
                     }}
-                    title="రౌండ్ ఫోటో సైజ్ తగ్గించండి"
                     style={{ background: '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 5px', cursor: 'pointer' }}
                   >
                     సైజ్-
@@ -541,35 +560,30 @@ export default function PageCanvas({
                       const nextSize = Math.min(360, el.width + 15);
                       onUpdateElement(el.id, { width: nextSize, height: nextSize });
                     }}
-                    title="రౌండ్ ఫోటో సైజ్ పెంచండి"
                     style={{ background: '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 5px', cursor: 'pointer' }}
                   >
                     సైజ్+
                   </button>
                   <button
                     onClick={() => onUpdateElement(el.id, { photoZoom: Math.max(1, +(currentZoom - 0.2).toFixed(1)) })}
-                    title="లోపలి ఫోటో జూమ్ అవుట్"
                     style={{ background: '#1976d2', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 5px', cursor: 'pointer' }}
                   >
                     🔍-
                   </button>
                   <button
                     onClick={() => onUpdateElement(el.id, { photoZoom: Math.min(3, +(currentZoom + 0.2).toFixed(1)) })}
-                    title="లోపలి ఫోటో జూమ్ ఇన్"
                     style={{ background: '#1976d2', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 5px', cursor: 'pointer' }}
                   >
                     🔍+
                   </button>
                   <button
                     onClick={() => onUpdateElement(el.id, { photoOffsetY: currentOffsetY - 8 })}
-                    title="లోపలి ఫోటో పైకి జరపండి"
                     style={{ background: '#555', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 5px', cursor: 'pointer' }}
                   >
                     ▲
                   </button>
                   <button
                     onClick={() => onUpdateElement(el.id, { photoOffsetY: currentOffsetY + 8 })}
-                    title="లోపలి ఫోటో కిందకి జరపండి"
                     style={{ background: '#555', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 5px', cursor: 'pointer' }}
                   >
                     ▼
@@ -616,9 +630,9 @@ export default function PageCanvas({
                     width: '100%',
                     height: '100%',
                     position: 'relative',
-                    textAlign: el.textAlign || (el.type === 'RECTANGLE' ? 'justify' : 'left'),
-                    lineHeight: (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') ? '1.08' : '1.35',
-                    overflow: 'hidden'
+                    textAlign: el.textAlign || (isGrid ? 'justify' : 'left'),
+                    lineHeight: (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') ? '1.38' : '1.4',
+                    overflow: 'visible'
                   }}
                 >
                   {overlappingImages.map(imgEl => {
@@ -629,7 +643,9 @@ export default function PageCanvas({
                       imgEl.type === 'CIRCLE_PHOTO' ? 'CIRCLE' : 'RECTANGLE',
                       imgEl.isVerticalPhoto
                     );
-                    const floatSide = isRightSide ? 'right' : 'left';
+                    const floatSide = el.type === 'L_SHAPE'
+                      ? 'left'
+                      : (el.type === 'L_SHAPE_OPP' ? 'right' : (isRightSide ? 'right' : 'left'));
                     return (
                       <div
                         key={`wrap-${imgEl.id}`}
@@ -711,20 +727,24 @@ export default function PageCanvas({
                       width: '100%',
                       minHeight: '100%',
                       margin: 0,
-                      padding: 0,
+                      padding: '2px 0',
                       outline: 'none',
                       caretColor: '#000000',
                       fontFamily: el.fontFamily || selectedFont,
                       fontSize: `${activePtSize}pt`,
                       color: el.color || '#000',
-                      fontWeight: el.type === 'HEADLINE' ? '900' : (el.type === 'SUB_HEADLINE' ? '600' : 'normal'),
-                      lineHeight: (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') ? '1.08' : '1.35',
+                      fontWeight: elBoldCss.fontWeight,
+                      WebkitTextStroke: elBoldCss.webkitTextStroke,
+                      textShadow: elBoldCss.textShadow,
+                      textDecoration: el.underline ? 'underline' : 'none',
+                      columnCount: el.type === 'DOUBLE_COL' ? 2 : 1,
+                      columnGap: el.type === 'DOUBLE_COL' ? '14px' : '0px',
+                      lineHeight: (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') ? '1.38' : '1.4',
                       wordBreak: el.singleLine ? 'normal' : 'break-word',
                       cursor: selectedShape ? 'crosshair' : 'text',
                       userSelect: 'text',
                       whiteSpace: el.singleLine ? 'nowrap' : 'normal',
-                      overflow: el.singleLine ? 'hidden' : 'visible',
-                      textOverflow: el.singleLine ? 'clip' : 'clip'
+                      overflow: el.singleLine ? 'visible' : 'visible'
                     }}
                   >
                     {flowResult.page1Content || (el.type === 'HEADLINE' ? "ఇక్కడ హెడ్‌లైన్ టైప్ చేయండి..." : (el.type === 'SUB_HEADLINE' ? "ఇక్కడ సబ్-హెడ్‌లైన్ టైప్ చేయండి..." : "ఇక్కడ మీ వార్త టైప్ చేయండి..."))}
@@ -738,7 +758,7 @@ export default function PageCanvas({
                     e.stopPropagation();
                     setResizingId(el.id);
                   }}
-                title="లాగి సైజ్ పెంచండి / తగ్గించండి"
+                  title="లాగి సైజ్ పెంచండి / తగ్గించండి"
                   style={{ position: 'absolute', right: '-6px', bottom: '-6px', width: '12px', height: '12px', background: '#1976d2', border: '2px solid #fff', borderRadius: '50%', cursor: 'nwse-resize', zIndex: 60 }}
                 />
               )}
@@ -748,4 +768,4 @@ export default function PageCanvas({
       </div>
     </div>
   );
-}
+                }
