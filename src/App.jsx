@@ -531,3 +531,225 @@ export default function App() {
     if (selectedElementId === id) setSelectedElementId(null);
   };
         
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', fontFamily: 'sans-serif' }}>
+      
+      <div style={{ background: '#222', color: '#fff', padding: '8px 15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+        <h2 style={{ margin: 0, fontSize: '16px', color: '#ff4444' }}>సాత్విక పబ్లిషర్</h2>
+        <div style={{ display: 'flex', gap: '8px', fontSize: '12px' }}>
+          <button onClick={() => setActiveMode('MASTER')} style={{ background: activeMode === 'MASTER' ? '#d32f2f' : '#555', color: '#fff', border: 'none', padding: '5px 10px', cursor: 'pointer', borderRadius: '4px' }}>మాస్టర్ డిజైన్</button>
+          <button onClick={() => openDailyLayout('MASTER_1')} style={{ background: activeMode === 'DAILY' ? '#d32f2f' : '#555', color: '#fff', border: 'none', padding: '5px 10px', cursor: 'pointer', borderRadius: '4px' }}>డైలీ డిజైన్</button>
+          <button onClick={() => setActiveMode('MOBILE')} style={{ background: activeMode === 'MOBILE' ? '#d32f2f' : '#555', color: '#fff', border: 'none', padding: '5px 10px', cursor: 'pointer', borderRadius: '4px' }}>మొబైల్ అప్‌లోడ్</button>
+        </div>
+      </div>
+
+      {activeMode === 'MOBILE' ? (
+        <div style={{ flex: 1, background: '#f9f9f9', padding: '20px', maxWidth: '500px', margin: '20px auto', width: '100%', boxShadow: '0 0 10px rgba(0,0,0,0.1)', borderRadius: '8px', overflowY: 'auto' }}>
+          <h3 style={{ borderBottom: '1px solid #ddd', paddingBottom: '10px', color: '#333', marginTop: 0 }}>మొబైల్ వార్తల అప్‌లోడ్ టూల్‌బార్</h3>
+          <MobileToolbar onUploadClick={() => alert('వార్త విజయవంతంగా అప్‌లోడ్ అయింది!')} />
+        </div>
+      ) : (
+        <>
+          {activeMode === 'MASTER' && (
+            <MasterToolbar onSaveMaster={() => alert('మాస్టర్ లేఅవుట్ భద్రపరచబడింది!')} onUploadLogo={() => alert('లోగో అప్‌లోడర్ ఓపెన్ అయింది')} />
+          )}
+          {activeMode === 'DAILY' && (
+            <DailyToolbar onExportPdfClick={() => setShowPdfModal(true)} />
+          )}
+
+          <div style={{ background: '#eee', padding: '5px 12px', fontSize: '12px', display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ fontWeight: 'bold' }}>వర్క్‌స్పేస్: {paperSize}</span>
+
+            {isMobileView && mobilePanel === 'CANVAS' && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <button
+                  onClick={() => setZoomBoost(b => Math.max(-0.2, +(b - 0.1).toFixed(2)))}
+                  style={{ padding: '2px 7px', background: '#444', color: '#fff', border: 'none', borderRadius: '3px', cursor: 'pointer' }}
+                >
+                  -
+                </button>
+                <span style={{ fontWeight: 'bold' }}>{Math.round(effectiveScale * 100)}%</span>
+                <button
+                  onClick={() => setZoomBoost(b => Math.min(0.6, +(b + 0.1).toFixed(2)))}
+                  style={{ padding: '2px 7px', background: '#444', color: '#fff', border: 'none', borderRadius: '3px', cursor: 'pointer' }}
+                >
+                  +
+                </button>
+                <button
+                  onClick={() => setZoomBoost(0)}
+                  style={{ padding: '2px 6px', background: '#1976d2', color: '#fff', border: 'none', borderRadius: '3px', cursor: 'pointer', fontSize: '11px' }}
+                >
+                  Fit
+                </button>
+              </div>
+            )}
+
+            <span style={{ marginLeft: 'auto' }}>
+              ప్రస్తుత పేజీ: 
+              {[...Array(Number(pageCount))].map((_, i) => (
+                <button 
+                  key={i + 1} 
+                  onClick={() => {
+                    setCurrentPage(i + 1);
+                    setSelectedElementId(null);
+                  }} 
+                  style={{ fontWeight: currentPage === (i + 1) ? 'bold' : 'normal', marginLeft: '4px', background: currentPage === (i + 1) ? '#d32f2f' : '#ccc', color: currentPage === (i + 1) ? '#fff' : '#000', border: 'none', padding: '2px 6px', borderRadius: '3px', cursor: 'pointer' }}
+                >
+                  {i + 1}
+                </button>
+              ))}
+            </span>
+          </div>
+
+          {isMobileView && (
+            <div style={{ display: 'flex', background: '#333', borderBottom: '1px solid #555' }}>
+              <button
+                onClick={() => setMobilePanel('CANVAS')}
+                style={{ flex: 1, padding: '8px', background: mobilePanel === 'CANVAS' ? '#2e7d32' : '#333', color: '#fff', border: 'none', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
+              >
+                📄 వైట్ పేపర్ వ్యూ
+              </button>
+              <button
+                onClick={() => setMobilePanel('LEFT')}
+                style={{ flex: 1, padding: '8px', background: mobilePanel === 'LEFT' ? '#1976d2' : '#333', color: '#fff', border: 'none', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
+              >
+                🛠 టూల్స్ & గ్రిడ్స్
+              </button>
+              <button
+                onClick={() => setMobilePanel('RIGHT')}
+                style={{ flex: 1, padding: '8px', background: mobilePanel === 'RIGHT' ? '#1976d2' : '#333', color: '#fff', border: 'none', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
+              >
+                🎨 ఫాంట్ & కలర్స్
+              </button>
+            </div>
+          )}
+
+          <div style={{ display: 'flex', flex: 1, overflow: 'hidden', position: 'relative' }}>
+            {(!isMobileView || mobilePanel === 'LEFT') && (
+              <LeftToolPanel 
+                activeTool={activeTool}
+                selectedShape={selectedShape}
+                onSelectTool={(tool) => {
+                  setActiveTool(tool);
+                  if (isMobileView && tool === 'TEXT') setMobilePanel('CANVAS');
+                }}
+                onSelectShape={(shape) => {
+                  setSelectedShape(shape);
+                  if (isMobileView && shape) setMobilePanel('CANVAS');
+                }}
+                onPageSizeChange={(size) => setPaperSize(size)}
+                onPageCountChange={(count) => setPageCount(count)}
+                onAutoPageSetup={() => alert('ఆటో పేజీ సెటప్ రన్ అయింది!')}
+              />
+            )}
+
+            {(!isMobileView || mobilePanel === 'CANVAS') && (
+              <div
+                style={{
+                  flex: 1,
+                  background: '#444',
+                  overflow: 'auto',
+                  display: 'flex',
+                  justifyContent: isMobileView && effectiveScale <= fitScale ? 'center' : 'flex-start',
+                  alignItems: 'flex-start',
+                  padding: isMobileView ? '12px' : '0px',
+                  position: 'relative'
+                }}
+              >
+                <div
+                  style={{
+                    width: isMobileView ? `${Math.round(rawPaperWidth * effectiveScale)}px` : '100%',
+                    height: isMobileView ? `${Math.round(rawPaperHeight * effectiveScale)}px` : '100%',
+                    position: 'relative',
+                    flexShrink: 0
+                  }}
+                >
+                  <div
+                    style={{
+                      transform: isMobileView ? `scale(${effectiveScale})` : 'none',
+                      transformOrigin: 'top left',
+                      width: dimensions.width,
+                      minHeight: dimensions.minHeight,
+                      display: 'flex'
+                    }}
+                  >
+                    <PageCanvas 
+                      pageTitle={currentPage === 2 ? "మాస్టర్ లేఅవుట్ - పేజీ 2 (మొదటి పేజీ తరువాయి)" : `మాస్టర్ లేఅవుట్ - పేజీ ${currentPage}`}
+                      pageNumber={currentPage}
+                      bgColor={bgColor}
+                      selectedFont={selectedFont}
+                      dimensions={dimensions}
+                      onCanvasClick={handleCanvasClick}
+                      canvasElements={currentCanvasElements}
+                      onUpdateElement={handleUpdateElement}
+                      onDeleteElement={handleDeleteElement}
+                      selectedElementId={selectedElementId}
+                      onSelectElement={handleSelectElement}
+                      fontSize={activeDisplayFontSize}
+                      isMasterDesignMode={activeMode === 'MASTER'}
+                      activeTool={activeTool}
+                      selectedShape={selectedShape}
+                      onClearShape={() => setSelectedShape(null)}
+                    />
+                  </div>
+                </div>
+
+                {isMobileView && (
+                  <div
+                    style={{
+                      position: 'sticky',
+                      bottom: '10px',
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      background: 'rgba(34,34,34,0.95)',
+                      padding: '6px 10px',
+                      borderRadius: '20px',
+                      display: 'flex',
+                      gap: '6px',
+                      zIndex: 80,
+                      boxShadow: '0 3px 10px rgba(0,0,0,0.5)'
+                    }}
+                  >
+                    <button
+                      onClick={() => { setSelectedShape('HEADLINE'); setActiveTool('SHAPE'); }}
+                      style={{ background: '#d32f2f', color: '#fff', border: 'none', borderRadius: '12px', padding: '5px 9px', fontSize: '11px', fontWeight: 'bold' }}
+                    >
+                      + H1
+                    </button>
+                    <button
+                      onClick={() => { setSelectedShape('SUB_HEADLINE'); setActiveTool('SHAPE'); }}
+                      style={{ background: '#1976d2', color: '#fff', border: 'none', borderRadius: '12px', padding: '5px 9px', fontSize: '11px', fontWeight: 'bold' }}
+                    >
+                      + H2
+                    </button>
+                    <button
+                      onClick={() => { setSelectedShape('SINGLE_COL'); setActiveTool('SHAPE'); }}
+                      style={{ background: '#2e7d32', color: '#fff', border: 'none', borderRadius: '12px', padding: '5px 9px', fontSize: '11px', fontWeight: 'bold' }}
+                    >
+                      + గ్రిడ్
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {(!isMobileView || mobilePanel === 'RIGHT') && (
+              <RightStylePanel 
+                selectedFont={selectedFont}
+                onColorSelect={handleColorSelect} 
+                onFontSelect={handleFontSelect} 
+              />
+            )}
+          </div>
+
+          <BottomStyleBar 
+            fontSize={activeDisplayFontSize} 
+            setFontSize={handleFontSizeChange} 
+          />
+        </>
+      )}
+
+      {showPdfModal && <ExportPdfModal pageRef={pageRef} onClose={() => setShowPdfModal(false)} />}
+    </div>
+  );
+                        }
