@@ -9,6 +9,10 @@ import { BottomStyleBar } from './components/Panels/BottomStyleBar';
 import PageCanvas from './components/Canvas/PageCanvas';
 import { ExportPdfModal } from './components/Modals/ExportPdfModal';
 
+const NEWS_GRID_TYPES = ['RECTANGLE', 'SINGLE_COL', 'DOUBLE_COL', 'L_SHAPE', 'L_SHAPE_OPP'];
+
+export const isNewsGridType = (type) => NEWS_GRID_TYPES.includes(type);
+
 export const isDarkHexColor = (hex) => {
   if (!hex || typeof hex !== 'string') return false;
   const clean = hex.replace('#', '');
@@ -21,13 +25,13 @@ export const isDarkHexColor = (hex) => {
 };
 
 export const calculateSingleLineFontSize = (text, boxWidth, isSubHeadline = false) => {
-  const usableWidth = Math.max(70, (boxWidth || 300) - 20);
+  const usableWidth = Math.max(70, (boxWidth || 300) - 24);
   const cleanText = (text || '').replace(/\s+/g, ' ').trim();
   const cleanLength = Math.max(1, cleanText.length);
-  const maxAllowed = isSubHeadline ? 22 : 30;
+  const maxAllowed = isSubHeadline ? 20 : 28;
   const minAllowed = isSubHeadline ? 8 : 10;
 
-  const estimatedPt = Math.floor((usableWidth / cleanLength) * 1.08);
+  const estimatedPt = Math.floor((usableWidth / cleanLength) * 1.05);
   return Math.max(minAllowed, Math.min(maxAllowed, estimatedPt));
 };
 
@@ -39,7 +43,7 @@ export const splitPageOneNewsAndContinuation = (fullText, gridWidth, gridHeight,
 
   const effectiveWidth = Math.max(120, hasPhoto ? (gridWidth - 130) : gridWidth);
   const charsPerLine = Math.max(18, Math.floor((effectiveWidth - 14) / ((ptSize || 12) * 0.78)));
-  const lineHeightPx = (ptSize || 12) * 1.35;
+  const lineHeightPx = (ptSize || 12) * 1.4;
   const maxLines = Math.max(3, Math.floor((Math.max(70, gridHeight || 140) - 26) / lineHeightPx));
   const maxChars = charsPerLine * maxLines;
 
@@ -115,7 +119,7 @@ export default function App() {
     : 1;
 
   const buildPageTwoFlowElements = (page1Els) => {
-    const page1Rects = (page1Els || []).filter(el => el.type === 'RECTANGLE');
+    const page1Rects = (page1Els || []).filter(el => isNewsGridType(el.type));
     const page1Photos = (page1Els || []).filter(el => el.type === 'PICTURE' || el.type === 'CIRCLE_PHOTO');
     const page1Headers = (page1Els || []).filter(el => el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE');
 
@@ -154,7 +158,7 @@ export default function App() {
             width: Math.max(280, rectEl.width),
             fontSize: calculateSingleLineFontSize(hEl.text, Math.max(280, rectEl.width), hEl.type === 'SUB_HEADLINE')
           });
-          currentFlowY += (hEl.height || 34);
+          currentFlowY += (hEl.height || 42);
         });
 
         flowedEls.push({
@@ -193,7 +197,7 @@ export default function App() {
 
   const currentCanvasElements = currentPage === 1
     ? (pagesElements[1] || []).map(el => {
-        if (el.type !== 'RECTANGLE') return el;
+        if (!isNewsGridType(el.type)) return el;
         const page1Photos = (pagesElements[1] || []).filter(
           p => p.type === 'PICTURE' || p.type === 'CIRCLE_PHOTO'
         );
@@ -219,6 +223,19 @@ export default function App() {
       })
     : (pagesElements[currentPage] || []);
 
+  const selectedElementObj = currentCanvasElements.find(el => el.id === selectedElementId) || null;
+  const activeDisplayFontSize = selectedElementObj && typeof selectedElementObj.fontSize === 'number'
+    ? selectedElementObj.fontSize
+    : (currentPage === 1 ? 12 : fontSize);
+
+  const handleSelectElement = (id) => {
+    setSelectedElementId(id);
+    const found = (pagesElements[currentPage] || []).find(el => el.id === id);
+    if (found && typeof found.fontSize === 'number') {
+      setFontSize(found.fontSize);
+    }
+  };
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedElementId !== null) {
@@ -243,6 +260,9 @@ export default function App() {
 
   const handleFontSizeChange = (newSize) => {
     setFontSize(newSize);
+    window.dispatchEvent(
+      new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'FONT_SIZE', value: newSize } })
+    );
     if (selectedElementId !== null) {
       const nextEls = (pagesElements[currentPage] || []).map(el =>
         el.id === selectedElementId
@@ -315,8 +335,7 @@ export default function App() {
           el.id === selectedElementId
             ? {
                 ...el,
-                bgColor: color,
-                color: darkBg ? '#ffffff' : (el.color === '#ffffff' ? '#000000' : el.color)
+                color: darkBg ? color : '#000000'
               }
             : el
         );
@@ -332,7 +351,7 @@ export default function App() {
   };
 
   const findTargetNewsGrid = (elements, clickX, clickY) => {
-    const rectGrids = elements.filter(el => el.type === 'RECTANGLE');
+    const rectGrids = elements.filter(el => isNewsGridType(el.type));
     if (rectGrids.length === 0) return null;
 
     const containing = rectGrids.find(
@@ -353,11 +372,27 @@ export default function App() {
     const isHeadline = selectedShape === 'HEADLINE';
     const isSubHeadline = selectedShape === 'SUB_HEADLINE';
     const isCirclePhoto = selectedShape === 'CIRCLE_PHOTO';
+    const isGrid = isNewsGridType(selectedShape);
     const basePageEls = pagesElements[currentPage] || [];
     const targetGrid = (isHeadline || isSubHeadline) ? findTargetNewsGrid(basePageEls, x, y) : null;
 
-    const linkedWidth = targetGrid ? targetGrid.width : (isHeadline || isSubHeadline ? 320 : 240);
-    const linkedX = targetGrid ? targetGrid.x : Math.max(10, x - 120);
+    let defaultGridWidth = 240;
+    let defaultGridHeight = 160;
+    if (selectedShape === 'SINGLE_COL') {
+      defaultGridWidth = 185;
+      defaultGridHeight = 220;
+    } else if (selectedShape === 'DOUBLE_COL') {
+      defaultGridWidth = 380;
+      defaultGridHeight = 220;
+    } else if (selectedShape === 'L_SHAPE' || selectedShape === 'L_SHAPE_OPP') {
+      defaultGridWidth = 380;
+      defaultGridHeight = 260;
+    }
+
+    const linkedWidth = targetGrid
+      ? targetGrid.width
+      : (isHeadline || isSubHeadline ? 340 : (isGrid ? defaultGridWidth : 240));
+    const linkedX = targetGrid ? targetGrid.x : Math.max(10, x - 90);
 
     let nextY = targetGrid ? targetGrid.y : Math.max(10, y - 25);
     if ((isHeadline || isSubHeadline) && targetGrid) {
@@ -385,11 +420,13 @@ export default function App() {
       x: linkedX,
       y: nextY,
       width: isCirclePhoto ? 140 : linkedWidth,
-      height: selectedShape === 'DIVIDER' ? 4 : (isCirclePhoto ? 140 : (isHeadline ? 34 : (isSubHeadline ? 26 : 140))),
+      height: selectedShape === 'DIVIDER'
+        ? 4
+        : (isCirclePhoto ? 140 : (isHeadline ? 44 : (isSubHeadline ? 34 : (isGrid ? defaultGridHeight : 140)))),
       color: isHeadline ? '#b71c1c' : (isSubHeadline ? '#0d47a1' : (textColor || '#000000')),
       text: isHeadline
         ? defaultHeadlineText
-        : (isSubHeadline ? defaultSubHeadlineText : (selectedShape === 'RECTANGLE' ? 'ఇక్కడ మీ వార్త టైప్ చేయండి...' : '')),
+        : (isSubHeadline ? defaultSubHeadlineText : (isGrid ? 'ఇక్కడ మీ వార్త టైప్ చేయండి...' : '')),
       fontSize: autoSize,
       singleLine: isHeadline || isSubHeadline,
       manualFontSize: false,
@@ -410,6 +447,7 @@ export default function App() {
       }));
     }
     setSelectedElementId(newElement.id);
+    setFontSize(autoSize);
     setSelectedShape(null);
     setActiveTool('POINTER');
     if (isMobileView) setMobilePanel('CANVAS');
@@ -419,36 +457,35 @@ export default function App() {
     setPagesElements(prev => {
       const pageEls = prev[currentPage] || [];
       const targetEl = pageEls.find(el => el.id === id);
-      const isResizingRectangle = targetEl && targetEl.type === 'RECTANGLE' && typeof updates.width === 'number';
+      const isResizingGrid = targetEl && isNewsGridType(targetEl.type) && typeof updates.width === 'number';
 
       const updatedEls = pageEls.map(el => {
         if (el.id === id) {
           const nextEl = { ...el, ...updates };
           if ((nextEl.type === 'HEADLINE' || nextEl.type === 'SUB_HEADLINE') && nextEl.singleLine) {
-            nextEl.fontSize = calculateSingleLineFontSize(
-              nextEl.text,
-              nextEl.width,
-              nextEl.type === 'SUB_HEADLINE'
-            );
-            nextEl.manualFontSize = false;
-          } else if (nextEl.type === 'RECTANGLE' && currentPage === 1) {
+            if (!updates.manualFontSize) {
+              nextEl.fontSize = calculateSingleLineFontSize(
+                nextEl.text,
+                nextEl.width,
+                nextEl.type === 'SUB_HEADLINE'
+              );
+            }
+          } else if (isNewsGridType(nextEl.type) && currentPage === 1 && !updates.manualFontSize) {
             nextEl.fontSize = 12;
           }
           return nextEl;
         }
 
         if (
-          isResizingRectangle &&
+          isResizingGrid &&
           (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') &&
           (el.parentRectId === id || Math.abs(el.x - targetEl.x) < 25)
         ) {
           const nextWidth = updates.width;
           const nextX = typeof updates.x === 'number' ? updates.x : el.x;
-          const nextFontSize = calculateSingleLineFontSize(
-            el.text,
-            nextWidth,
-            el.type === 'SUB_HEADLINE'
-          );
+          const nextFontSize = !el.manualFontSize
+            ? calculateSingleLineFontSize(el.text, nextWidth, el.type === 'SUB_HEADLINE')
+            : el.fontSize;
 
           return {
             ...el,
@@ -493,224 +530,4 @@ export default function App() {
     }
     if (selectedElementId === id) setSelectedElementId(null);
   };
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', fontFamily: 'sans-serif' }}>
-      
-      <div style={{ background: '#222', color: '#fff', padding: '8px 15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-        <h2 style={{ margin: 0, fontSize: '16px', color: '#ff4444' }}>సాత్విక పబ్లిషర్</h2>
-        <div style={{ display: 'flex', gap: '8px', fontSize: '12px' }}>
-          <button onClick={() => setActiveMode('MASTER')} style={{ background: activeMode === 'MASTER' ? '#d32f2f' : '#555', color: '#fff', border: 'none', padding: '5px 10px', cursor: 'pointer', borderRadius: '4px' }}>మాస్టర్ డిజైన్</button>
-          <button onClick={() => openDailyLayout('MASTER_1')} style={{ background: activeMode === 'DAILY' ? '#d32f2f' : '#555', color: '#fff', border: 'none', padding: '5px 10px', cursor: 'pointer', borderRadius: '4px' }}>డైలీ డిజైన్</button>
-          <button onClick={() => setActiveMode('MOBILE')} style={{ background: activeMode === 'MOBILE' ? '#d32f2f' : '#555', color: '#fff', border: 'none', padding: '5px 10px', cursor: 'pointer', borderRadius: '4px' }}>మొబైల్ అప్‌లోడ్</button>
-        </div>
-      </div>
-
-      {activeMode === 'MOBILE' ? (
-        <div style={{ flex: 1, background: '#f9f9f9', padding: '20px', maxWidth: '500px', margin: '20px auto', width: '100%', boxShadow: '0 0 10px rgba(0,0,0,0.1)', borderRadius: '8px', overflowY: 'auto' }}>
-          <h3 style={{ borderBottom: '1px solid #ddd', paddingBottom: '10px', color: '#333', marginTop: 0 }}>మొబైల్ వార్తల అప్‌లోడ్ టూల్‌బార్</h3>
-          <MobileToolbar onUploadClick={() => alert('వార్త విజయవంతంగా అప్‌లోడ్ అయింది!')} />
-        </div>
-      ) : (
-        <>
-          {activeMode === 'MASTER' && (
-            <MasterToolbar onSaveMaster={() => alert('మాస్టర్ లేఅవుట్ భద్రపరచబడింది!')} onUploadLogo={() => alert('లోగో అప్‌లోడర్ ఓపెన్ అయింది')} />
-          )}
-          {activeMode === 'DAILY' && (
-            <DailyToolbar onExportPdfClick={() => setShowPdfModal(true)} />
-          )}
-
-          <div style={{ background: '#eee', padding: '5px 12px', fontSize: '12px', display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-            <span style={{ fontWeight: 'bold' }}>వర్క్‌స్పేస్: {paperSize}</span>
-
-            {isMobileView && mobilePanel === 'CANVAS' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <button
-                  onClick={() => setZoomBoost(b => Math.max(-0.2, +(b - 0.1).toFixed(2)))}
-                  style={{ padding: '2px 7px', background: '#444', color: '#fff', border: 'none', borderRadius: '3px', cursor: 'pointer' }}
-                >
-                  -
-                </button>
-                <span style={{ fontWeight: 'bold' }}>{Math.round(effectiveScale * 100)}%</span>
-                <button
-                  onClick={() => setZoomBoost(b => Math.min(0.6, +(b + 0.1).toFixed(2)))}
-                  style={{ padding: '2px 7px', background: '#444', color: '#fff', border: 'none', borderRadius: '3px', cursor: 'pointer' }}
-                >
-                  +
-                </button>
-                <button
-                  onClick={() => setZoomBoost(0)}
-                  style={{ padding: '2px 6px', background: '#1976d2', color: '#fff', border: 'none', borderRadius: '3px', cursor: 'pointer', fontSize: '11px' }}
-                >
-                  Fit
-                </button>
-              </div>
-            )}
-
-            <span style={{ marginLeft: 'auto' }}>
-              ప్రస్తుత పేజీ: 
-              {[...Array(Number(pageCount))].map((_, i) => (
-                <button 
-                  key={i + 1} 
-                  onClick={() => {
-                    setCurrentPage(i + 1);
-                    setSelectedElementId(null);
-                  }} 
-                  style={{ fontWeight: currentPage === (i + 1) ? 'bold' : 'normal', marginLeft: '4px', background: currentPage === (i + 1) ? '#d32f2f' : '#ccc', color: currentPage === (i + 1) ? '#fff' : '#000', border: 'none', padding: '2px 6px', borderRadius: '3px', cursor: 'pointer' }}
-                >
-                  {i + 1}
-                </button>
-              ))}
-            </span>
-          </div>
-
-          {isMobileView && (
-            <div style={{ display: 'flex', background: '#333', borderBottom: '1px solid #555' }}>
-              <button
-                onClick={() => setMobilePanel('CANVAS')}
-                style={{ flex: 1, padding: '8px', background: mobilePanel === 'CANVAS' ? '#2e7d32' : '#333', color: '#fff', border: 'none', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
-              >
-                📄 వైట్ పేపర్ వ్యూ
-              </button>
-              <button
-                onClick={() => setMobilePanel('LEFT')}
-                style={{ flex: 1, padding: '8px', background: mobilePanel === 'LEFT' ? '#1976d2' : '#333', color: '#fff', border: 'none', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
-              >
-                🛠 టూల్స్ & గ్రిడ్స్
-              </button>
-              <button
-                onClick={() => setMobilePanel('RIGHT')}
-                style={{ flex: 1, padding: '8px', background: mobilePanel === 'RIGHT' ? '#1976d2' : '#333', color: '#fff', border: 'none', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
-              >
-                🎨 ఫాంట్ & కలర్స్
-              </button>
-            </div>
-          )}
-
-          <div style={{ display: 'flex', flex: 1, overflow: 'hidden', position: 'relative' }}>
-            {(!isMobileView || mobilePanel === 'LEFT') && (
-              <LeftToolPanel 
-                onSelectTool={(tool) => {
-                  setActiveTool(tool);
-                  if (isMobileView && tool === 'TEXT') setMobilePanel('CANVAS');
-                }}
-                onSelectShape={(shape) => {
-                  setSelectedShape(shape);
-                  if (isMobileView && shape) setMobilePanel('CANVAS');
-                }}
-                onPageSizeChange={(size) => setPaperSize(size)}
-                onPageCountChange={(count) => setPageCount(count)}
-                onAutoPageSetup={() => alert('ఆటో పేజీ సెటప్ రన్ అయింది!')}
-                onColorSelect={handleColorSelect}
-              />
-            )}
-
-            {(!isMobileView || mobilePanel === 'CANVAS') && (
-              <div
-                style={{
-                  flex: 1,
-                  background: '#444',
-                  overflow: 'auto',
-                  display: 'flex',
-                  justifyContent: isMobileView && effectiveScale <= fitScale ? 'center' : 'flex-start',
-                  alignItems: 'flex-start',
-                  padding: isMobileView ? '12px' : '0px',
-                  position: 'relative'
-                }}
-              >
-                <div
-                  style={{
-                    width: isMobileView ? `${Math.round(rawPaperWidth * effectiveScale)}px` : '100%',
-                    height: isMobileView ? `${Math.round(rawPaperHeight * effectiveScale)}px` : '100%',
-                    position: 'relative',
-                    flexShrink: 0
-                  }}
-                >
-                  <div
-                    style={{
-                      transform: isMobileView ? `scale(${effectiveScale})` : 'none',
-                      transformOrigin: 'top left',
-                      width: dimensions.width,
-                      minHeight: dimensions.minHeight,
-                      display: 'flex'
-                    }}
-                  >
-                    <PageCanvas 
-                      pageTitle={currentPage === 2 ? "మాస్టర్ లేఅవుట్ - పేజీ 2 (మొదటి పేజీ తరువాయి)" : `మాస్టర్ లేఅవుట్ - పేజీ ${currentPage}`}
-                      pageNumber={currentPage}
-                      bgColor={bgColor}
-                      selectedFont={selectedFont}
-                      dimensions={dimensions}
-                      onCanvasClick={handleCanvasClick}
-                      canvasElements={currentCanvasElements}
-                      onUpdateElement={handleUpdateElement}
-                      onDeleteElement={handleDeleteElement}
-                      selectedElementId={selectedElementId}
-                      onSelectElement={(id) => setSelectedElementId(id)}
-                      fontSize={currentPage === 1 ? 12 : fontSize}
-                      isMasterDesignMode={activeMode === 'MASTER'}
-                      activeTool={activeTool}
-                      selectedShape={selectedShape}
-                      onClearShape={() => setSelectedShape(null)}
-                    />
-                  </div>
-                </div>
-
-                {isMobileView && (
-                  <div
-                    style={{
-                      position: 'sticky',
-                      bottom: '10px',
-                      left: '50%',
-                      transform: 'translateX(-50%)',
-                      background: 'rgba(34,34,34,0.95)',
-                      padding: '6px 10px',
-                      borderRadius: '20px',
-                      display: 'flex',
-                      gap: '6px',
-                      zIndex: 80,
-                      boxShadow: '0 3px 10px rgba(0,0,0,0.5)'
-                    }}
-                  >
-                    <button
-                      onClick={() => { setSelectedShape('HEADLINE'); setActiveTool('HEADLINE_BOX'); }}
-                      style={{ background: '#d32f2f', color: '#fff', border: 'none', borderRadius: '12px', padding: '5px 9px', fontSize: '11px', fontWeight: 'bold' }}
-                    >
-                      + H1
-                    </button>
-                    <button
-                      onClick={() => { setSelectedShape('SUB_HEADLINE'); setActiveTool('SUB_HEADLINE_BOX'); }}
-                      style={{ background: '#1976d2', color: '#fff', border: 'none', borderRadius: '12px', padding: '5px 9px', fontSize: '11px', fontWeight: 'bold' }}
-                    >
-                      + H2
-                    </button>
-                    <button
-                      onClick={() => { setSelectedShape('RECTANGLE'); setActiveTool('SHAPE'); }}
-                      style={{ background: '#2e7d32', color: '#fff', border: 'none', borderRadius: '12px', padding: '5px 9px', fontSize: '11px', fontWeight: 'bold' }}
-                    >
-                      + గ్రిడ్
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {(!isMobileView || mobilePanel === 'RIGHT') && (
-              <RightStylePanel 
-                selectedFont={selectedFont}
-                onColorSelect={handleColorSelect} 
-                onFontSelect={handleFontSelect} 
-              />
-            )}
-          </div>
-
-          <BottomStyleBar 
-            fontSize={currentPage === 1 ? 12 : fontSize} 
-            setFontSize={handleFontSizeChange} 
-          />
-        </>
-      )}
-
-      {showPdfModal && <ExportPdfModal pageRef={pageRef} onClose={() => setShowPdfModal(false)} />}
-    </div>
-  );
-                  }
+        
