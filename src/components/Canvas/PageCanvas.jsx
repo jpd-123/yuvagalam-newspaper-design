@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { getWrapStyle, handleTextFlow } from '../../utils/gridEngine';
+import { handleTextFlow } from '../../utils/gridEngine';
 import { getNewspaperDate } from '../../utils/dateEngine';
 import { calculateSingleLineFontSize, isNewsGridType } from '../../App';
 
@@ -154,15 +154,16 @@ export default function PageCanvas({
     const handleExternalFormat = (e) => {
       const { kind, value } = e.detail || {};
       const targetId = selectedElementId || editingId;
+      if (!targetId) return;
 
       if (kind === 'ALIGN') {
-        if (targetId && onUpdateElement) {
+        if (onUpdateElement) {
           const alignMap = {
             justifyLeft: 'left',
             justifyCenter: 'center',
             justifyRight: 'right'
           };
-          onUpdateElement(targetId, { textAlign: alignMap[value] || 'justify' });
+          onUpdateElement(targetId, { textAlign: alignMap[value] || 'left' });
         }
         return;
       }
@@ -171,8 +172,11 @@ export default function PageCanvas({
         const appliedToWords = applyStyleToSelectedWords((span) => {
           span.style.fontFamily = value;
         });
-        if (!appliedToWords && targetId && onUpdateElement) {
-          onUpdateElement(targetId, { fontFamily: value });
+        if (editableRefs.current[targetId]) {
+          editableRefs.current[targetId].style.fontFamily = value;
+        }
+        if (onUpdateElement) {
+          onUpdateElement(targetId, { fontFamily: value, htmlContent: editableRefs.current[targetId]?.innerHTML });
         }
         return;
       }
@@ -181,10 +185,10 @@ export default function PageCanvas({
         applyStyleToSelectedWords((span) => {
           span.style.fontSize = `${value}pt`;
         });
-        if (targetId && editableRefs.current[targetId]) {
+        if (editableRefs.current[targetId]) {
           editableRefs.current[targetId].style.fontSize = `${value}pt`;
         }
-        if (targetId && onUpdateElement) {
+        if (onUpdateElement) {
           onUpdateElement(targetId, { fontSize: value, manualFontSize: true });
         }
         return;
@@ -197,7 +201,7 @@ export default function PageCanvas({
             span.style.textDecorationColor = value;
           }
         });
-        if (!appliedToWords && targetId && onUpdateElement) {
+        if (!appliedToWords && onUpdateElement) {
           onUpdateElement(targetId, { color: value });
         }
       } else if (kind === 'UNDERLINE') {
@@ -207,7 +211,7 @@ export default function PageCanvas({
           span.style.textDecorationColor = activeColor;
           span.style.textUnderlineOffset = '3px';
         });
-        if (!appliedToWords && targetId && onUpdateElement) {
+        if (!appliedToWords && onUpdateElement) {
           const currentEl = canvasElements.find(item => item.id === targetId);
           onUpdateElement(targetId, { underline: !(currentEl && currentEl.underline) });
         }
@@ -218,7 +222,7 @@ export default function PageCanvas({
           span.style.webkitTextStroke = bCss.webkitTextStroke;
           span.style.textShadow = bCss.textShadow;
         });
-        if (!appliedToWords && targetId && onUpdateElement) {
+        if (!appliedToWords && onUpdateElement) {
           onUpdateElement(targetId, {
             boldStyle: value,
             fontWeight: bCss.fontWeight
@@ -287,7 +291,7 @@ export default function PageCanvas({
         const aspectRatio = img.width / img.height;
 
         if (el.type === 'CIRCLE_PHOTO') {
-          const diameter = Math.max(el.width || 140, el.height || 140, 120);
+          const diameter = Math.max(el.width || 120, el.height || 120, 110);
           if (onUpdateElement) {
             onUpdateElement(el.id, { 
               imageUrl: event.target.result,
@@ -377,6 +381,7 @@ export default function PageCanvas({
         {canvasElements.map((el) => {
           const isSelected = selectedElementId === el.id;
           const isGrid = isNewsGridType(el.type);
+          const isPhoto = el.type === 'PICTURE' || el.type === 'CIRCLE_PHOTO';
           const isTextEditableBox = isGrid || el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE';
           const overlappingImages = isGrid ? getOverlappingImages(el) : [];
           const isPageOne = pageNumber === 1;
@@ -395,15 +400,17 @@ export default function PageCanvas({
             : el.y;
 
           const topOffsetForNewsText = isGrid && hasLinkedHeaders
-            ? Math.max(6, (headersBottom - el.y) + 6)
-            : 6;
+            ? Math.max(4, (headersBottom - el.y) + 4)
+            : 4;
 
           const effectiveHeight = isGrid && hasLinkedHeaders
             ? Math.max(90, (el.y + el.height) - headersBottom)
             : el.height;
 
-          const activePtSize = isSelected ? fontSize : (el.fontSize || fontSize);
-          const elBoldCss = getBoldCssValues(el.boldStyle || (el.type === 'HEADLINE' ? 'EXTRA_BOLD' : (el.type === 'SUB_HEADLINE' ? 'MEDIUM_BOLD' : 'NORMAL')));
+          const activePtSize = typeof el.fontSize === 'number' ? el.fontSize : (isSelected ? fontSize : 12);
+          const elBoldCss = getBoldCssValues(
+            el.boldStyle || (el.type === 'HEADLINE' ? 'EXTRA_BOLD' : (el.type === 'SUB_HEADLINE' ? 'MEDIUM_BOLD' : 'NORMAL'))
+          );
 
           const flowResult = (isGrid && isPageOne && el.text)
             ? handleTextFlow(el.text, effectiveHeight, activePtSize, 1)
@@ -426,7 +433,7 @@ export default function PageCanvas({
               : (isGrid && !hasLinkedHeaders ? '1px dashed #bbb' : 'none');
 
           const borderStyle = isSelected ? '1.5px solid #1976d2' : gridBorderStyle;
-              return (
+                        return (
             <div
               key={el.id}
               onMouseDown={(e) => {
@@ -466,59 +473,144 @@ export default function PageCanvas({
                 left: `${el.x}px`,
                 top: `${el.y}px`,
                 width: `${el.width}px`,
-                height: (isGrid && !isPageOne) ? 'auto' : `${computedHeight}px`,
+                height: `${computedHeight}px`,
                 minHeight: `${computedHeight}px`,
                 border: borderStyle,
-                background: el.bgColor || (el.type === 'PICTURE' || el.type === 'CIRCLE_PHOTO' ? '#f0f0f0' : 'transparent'),
+                background: isPhoto ? '#f0f0f0' : (el.bgColor || 'transparent'),
                 color: el.color || '#000',
                 borderRadius: el.type === 'CIRCLE' || el.type === 'CIRCLE_PHOTO' ? '50%' : el.type === 'OVAL' ? '50% / 30%' : '0px',
-                padding: el.type === 'CIRCLE_PHOTO'
+                padding: isPhoto
                   ? '0px'
                   : (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE')
-                    ? '4px 8px'
-                    : `${topOffsetForNewsText}px 8px 6px 8px`,
+                    ? '3px 6px'
+                    : `${topOffsetForNewsText}px 6px 4px 6px`,
                 boxSizing: 'border-box',
                 cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' && isTextEditableBox ? 'text' : (activeTool === 'POINTER' ? 'move' : 'default')),
-                zIndex: (el.type === 'PICTURE' || el.type === 'CIRCLE_PHOTO')
-                  ? 10
+                zIndex: isPhoto
+                  ? 12
                   : (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE' ? 8 : 4),
-                overflow: 'visible',
+                overflow: 'hidden',
                 userSelect: 'text'
               }}
             >
+              {/* సెలెక్ట్ చేసిన వార్త గ్రిడ్‌ను 4 ఆకారాల్లోకి మార్చే బటన్లు */}
+              {isSelected && isGrid && activeTool === 'POINTER' && !selectedShape && (
+                <div
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    position: 'absolute',
+                    top: '-26px',
+                    left: '0px',
+                    display: 'flex',
+                    gap: '3px',
+                    background: '#222',
+                    padding: '2px 5px',
+                    borderRadius: '4px 4px 0 0',
+                    zIndex: 60,
+                    alignItems: 'center',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {[
+                    { key: 'SINGLE_COL', label: '1-Col' },
+                    { key: 'DOUBLE_COL', label: '2-Col' },
+                    { key: 'L_SHAPE', label: 'L-Shape' },
+                    { key: 'L_SHAPE_OPP', label: 'L-Opp' }
+                  ].map((m) => (
+                    <button
+                      key={m.key}
+                      onClick={() => onUpdateElement && onUpdateElement(el.id, { type: m.key })}
+                      style={{
+                        background: el.type === m.key ? '#2e7d32' : '#444',
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: '2px',
+                        fontSize: '10px',
+                        padding: '2px 4px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* సెలెక్ట్ చేసిన ఫోటోను రౌండ్ లేదా స్క్వేర్ గా మార్చే బటన్ & డిలీట్ */}
               {isSelected && activeTool === 'POINTER' && !selectedShape && (
                 <div 
                   onMouseDown={(e) => e.stopPropagation()}
                   style={{
                     position: 'absolute',
-                    top: '-24px',
+                    top: '-26px',
                     right: '0px',
                     display: 'flex',
-                    gap: '6px',
+                    gap: '4px',
                     background: '#1976d2',
-                    padding: '3px 8px',
+                    padding: '2px 6px',
                     borderRadius: '4px 4px 0 0',
-                    zIndex: 50,
-                    alignItems: 'center'
+                    zIndex: 60,
+                    alignItems: 'center',
+                    whiteSpace: 'nowrap'
                   }}
                 >
-                  <span style={{ fontSize: '10px', color: '#fff' }}>బాక్స్ కలర్:</span>
-                  <input 
-                    type="color" 
-                    value={el.bgColor || '#ffffff'}
-                    onChange={(e) => {
-                      e.stopPropagation();
-                      if (onUpdateElement) onUpdateElement(el.id, { bgColor: e.target.value });
-                    }}
-                    title="ఈ గ్రిడ్ బాక్స్ బ్యాక్‌గ్రౌండ్ కలర్ మారుతుంది"
-                    style={{ width: '18px', height: '18px', border: 'none', padding: 0, cursor: 'pointer', background: 'transparent' }}
-                  />
+                  {isPhoto && (
+                    <>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const size = Math.max(90, Math.min(el.width, el.height) || 120);
+                          onUpdateElement && onUpdateElement(el.id, {
+                            type: 'CIRCLE_PHOTO',
+                            width: size,
+                            height: size,
+                            photoZoom: el.photoZoom || 1,
+                            photoOffsetY: el.photoOffsetY || 0
+                          });
+                        }}
+                        title="రౌండ్ షేప్ ఫోటోగా మార్చండి"
+                        style={{ background: el.type === 'CIRCLE_PHOTO' ? '#004d40' : '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}
+                      >
+                        రౌండ్
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onUpdateElement && onUpdateElement(el.id, {
+                            type: 'PICTURE',
+                            width: Math.max(120, el.width || 140),
+                            height: Math.max(90, el.height || 110)
+                          });
+                        }}
+                        title="స్క్వేర్ షేప్ ఫోటోగా మార్చండి"
+                        style={{ background: el.type === 'PICTURE' ? '#004d40' : '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}
+                      >
+                        స్క్వేర్
+                      </button>
+                    </>
+                  )}
+                  {!isPhoto && (
+                    <>
+                      <span style={{ fontSize: '10px', color: '#fff' }}>BG:</span>
+                      <input 
+                        type="color" 
+                        value={el.bgColor && el.bgColor !== 'transparent' ? el.bgColor : '#ffffff'}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          if (onUpdateElement) onUpdateElement(el.id, { bgColor: e.target.value });
+                        }}
+                        title="ఈ గ్రిడ్ బాక్స్ బ్యాక్‌గ్రౌండ్ కలర్"
+                        style={{ width: '16px', height: '16px', border: 'none', padding: 0, cursor: 'pointer', background: 'transparent' }}
+                      />
+                    </>
+                  )}
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       if (onDeleteElement) onDeleteElement(el.id);
                     }}
-                    title="ఈ గ్రిడ్ డిలీట్ చేయండి"
+                    title="డిలీట్ చేయండి"
                     style={{ background: '#d32f2f', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', padding: '0 5px' }}
                   >
                     ×
@@ -591,13 +683,13 @@ export default function PageCanvas({
                 </div>
               )}
 
-              {(el.type === 'PICTURE' || el.type === 'CIRCLE_PHOTO') && (
-                <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative', overflow: 'hidden', borderRadius: el.type === 'CIRCLE_PHOTO' ? '50%' : '0px' }}>
+              {isPhoto && (
+                <div style={{ width: '100%', height: '100%', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative', overflow: 'hidden', borderRadius: el.type === 'CIRCLE_PHOTO' ? '50%' : '0px' }}>
                   {!el.imageUrl ? (
                     <label style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', margin: 0 }}>
                       <input type="file" accept="image/*" onChange={(e) => handleImageUpload(e, el)} style={{ display: 'none' }} />
                       <span style={{ fontSize: '11px', color: '#555', textAlign: 'center', padding: '4px' }}>
-                        {el.type === 'CIRCLE_PHOTO' ? '⊗ బంతి ఆకారం ఫోటో' : '📷 ఫోటో అప్‌లోడ్ చేయండి'}
+                        {el.type === 'CIRCLE_PHOTO' ? '⊗ రౌండ్ ఫోటో' : '📷 స్క్వేర్ ఫోటో'}
                       </span>
                     </label>
                   ) : (
@@ -608,6 +700,9 @@ export default function PageCanvas({
                       style={{
                         width: '100%',
                         height: '100%',
+                        margin: 0,
+                        padding: 0,
+                        display: 'block',
                         objectFit: 'cover',
                         borderRadius: el.type === 'CIRCLE_PHOTO' ? '50%' : '0px',
                         transform: el.type === 'CIRCLE_PHOTO'
@@ -630,35 +725,34 @@ export default function PageCanvas({
                     width: '100%',
                     height: '100%',
                     position: 'relative',
-                    textAlign: el.textAlign || (isGrid ? 'justify' : 'left'),
+                    textAlign: el.textAlign || 'left',
                     lineHeight: (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') ? '1.38' : '1.4',
-                    overflow: 'visible'
+                    overflow: 'hidden'
                   }}
                 >
                   {overlappingImages.map(imgEl => {
                     const relLeft = imgEl.x - el.x;
                     const isRightSide = relLeft > (el.width / 2);
-                    const wrapCSS = getWrapStyle(
-                      isRightSide ? 'FLOAT_RIGHT' : 'FLOAT_LEFT',
-                      imgEl.type === 'CIRCLE_PHOTO' ? 'CIRCLE' : 'RECTANGLE',
-                      imgEl.isVerticalPhoto
-                    );
                     const floatSide = el.type === 'L_SHAPE'
                       ? 'left'
                       : (el.type === 'L_SHAPE_OPP' ? 'right' : (isRightSide ? 'right' : 'left'));
+                    const isCircle = imgEl.type === 'CIRCLE_PHOTO';
+                    const wrapW = Math.min(imgEl.width, el.width * 0.65);
+                    const wrapH = Math.min(imgEl.height, effectiveHeight * 0.8);
                     return (
                       <div
                         key={`wrap-${imgEl.id}`}
                         style={{
-                          ...wrapCSS,
                           float: floatSide,
-                          marginLeft: floatSide === 'right' ? '10px' : '0px',
-                          marginRight: floatSide === 'left' ? '10px' : '0px',
-                          marginBottom: '6px',
-                          width: `${Math.min(imgEl.width + 6, el.width * 0.65)}px`,
-                          height: `${imgEl.height + 6}px`,
-                          shapeOutside: imgEl.type === 'CIRCLE_PHOTO' ? 'circle(50%)' : 'margin-box',
-                          shapeMargin: '8px',
+                          margin: 0,
+                          padding: 0,
+                          marginLeft: floatSide === 'right' ? '4px' : '0px',
+                          marginRight: floatSide === 'left' ? '4px' : '0px',
+                          marginBottom: '2px',
+                          width: `${wrapW}px`,
+                          height: `${wrapH}px`,
+                          shapeOutside: isCircle ? 'circle(50%)' : 'inset(0px)',
+                          shapeMargin: '2px',
                           pointerEvents: 'none'
                         }}
                       />
@@ -744,7 +838,7 @@ export default function PageCanvas({
                       cursor: selectedShape ? 'crosshair' : 'text',
                       userSelect: 'text',
                       whiteSpace: el.singleLine ? 'nowrap' : 'normal',
-                      overflow: el.singleLine ? 'visible' : 'visible'
+                      overflow: 'hidden'
                     }}
                   >
                     {flowResult.page1Content || (el.type === 'HEADLINE' ? "ఇక్కడ హెడ్‌లైన్ టైప్ చేయండి..." : (el.type === 'SUB_HEADLINE' ? "ఇక్కడ సబ్-హెడ్‌లైన్ టైప్ చేయండి..." : "ఇక్కడ మీ వార్త టైప్ చేయండి..."))}
@@ -759,13 +853,4 @@ export default function PageCanvas({
                     setResizingId(el.id);
                   }}
                   title="లాగి సైజ్ పెంచండి / తగ్గించండి"
-                  style={{ position: 'absolute', right: '-6px', bottom: '-6px', width: '12px', height: '12px', background: '#1976d2', border: '2px solid #fff', borderRadius: '50%', cursor: 'nwse-resize', zIndex: 60 }}
-                />
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-                }
+   
