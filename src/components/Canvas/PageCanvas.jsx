@@ -116,14 +116,6 @@ export default function PageCanvas({
     }
 
     lastStyledSpanRef.current = span;
-
-    if (selection) {
-      const newRange = document.createRange();
-      newRange.selectNodeContents(span);
-      selection.removeAllRanges();
-      selection.addRange(newRange);
-      savedRangeRef.current = newRange.cloneRange();
-    }
     return true;
   };
 
@@ -142,7 +134,7 @@ export default function PageCanvas({
 
       boxNode.innerText = prefixedText;
       if (onUpdateElement && targetId) {
-        onUpdateElement(targetId, { text: prefixedText, htmlContent: boxNode.innerHTML });
+        onUpdateElement(targetId, { text: prefixedText });
       }
     };
 
@@ -152,8 +144,8 @@ export default function PageCanvas({
 
   useEffect(() => {
     const handleExternalFormat = (e) => {
-      const { kind, value } = e.detail || {};
-      const targetId = selectedElementId || editingId;
+      const { kind, value, targetId: eventTargetId } = e.detail || {};
+      const targetId = eventTargetId || selectedElementId || editingId;
       if (!targetId) return;
 
       if (kind === 'ALIGN') {
@@ -169,25 +161,25 @@ export default function PageCanvas({
       }
 
       if (kind === 'FONT_FAMILY') {
-        const appliedToWords = applyStyleToSelectedWords((span) => {
-          span.style.fontFamily = value;
-        });
         if (editableRefs.current[targetId]) {
           editableRefs.current[targetId].style.fontFamily = value;
         }
+        applyStyleToSelectedWords((span) => {
+          span.style.fontFamily = value;
+        });
         if (onUpdateElement) {
-          onUpdateElement(targetId, { fontFamily: value, htmlContent: editableRefs.current[targetId]?.innerHTML });
+          onUpdateElement(targetId, { fontFamily: value });
         }
         return;
       }
 
       if (kind === 'FONT_SIZE') {
-        applyStyleToSelectedWords((span) => {
-          span.style.fontSize = `${value}pt`;
-        });
         if (editableRefs.current[targetId]) {
           editableRefs.current[targetId].style.fontSize = `${value}pt`;
         }
+        applyStyleToSelectedWords((span) => {
+          span.style.fontSize = `${value}pt`;
+        });
         if (onUpdateElement) {
           onUpdateElement(targetId, { fontSize: value, manualFontSize: true });
         }
@@ -279,6 +271,7 @@ export default function PageCanvas({
     saveCurrentSelection();
   };
 
+  // వార్త గ్రిడ్ ఆధారంగా ఫోటో ఆటో-సెట్ సైజ్ & పొజిషన్ (వార్త కనుమరుగవకుండా)
   const handleImageUpload = (e, el) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -290,24 +283,56 @@ export default function PageCanvas({
         const isVertical = img.height > img.width;
         const aspectRatio = img.width / img.height;
 
+        const parentGrid = canvasElements.find(
+          g =>
+            isNewsGridType(g.type) &&
+            el.x >= g.x - 15 &&
+            el.x <= g.x + g.width + 15 &&
+            el.y >= g.y - 15 &&
+            el.y <= g.y + g.height + 15
+        );
+
         if (el.type === 'CIRCLE_PHOTO') {
-          const diameter = Math.max(el.width || 120, el.height || 120, 110);
+          const maxDiam = parentGrid
+            ? Math.max(80, Math.min(Math.round(parentGrid.width * 0.36), Math.round(parentGrid.height * 0.55), 140))
+            : Math.max(el.width || 110, 110);
+          const nextX = parentGrid
+            ? parentGrid.x + Math.max(4, parentGrid.width - maxDiam - 6)
+            : el.x;
+          const nextY = parentGrid ? parentGrid.y + 4 : el.y;
+
           if (onUpdateElement) {
-            onUpdateElement(el.id, { 
+            onUpdateElement(el.id, {
               imageUrl: event.target.result,
-              width: diameter,
-              height: diameter,
+              x: nextX,
+              y: nextY,
+              width: maxDiam,
+              height: maxDiam,
               photoZoom: 1,
               photoOffsetY: 0,
               isVerticalPhoto: isVertical
             });
           }
         } else {
-          const adjustedHeight = Math.round(el.width / aspectRatio);
+          const targetW = parentGrid
+            ? Math.max(85, Math.min(Math.round(parentGrid.width * 0.4), 165))
+            : (el.width || 135);
+          const rawH = Math.round(targetW / (aspectRatio || 1.2));
+          const targetH = parentGrid
+            ? Math.max(70, Math.min(rawH, Math.round(parentGrid.height * 0.55), 145))
+            : rawH;
+          const nextX = parentGrid
+            ? parentGrid.x + Math.max(4, parentGrid.width - targetW - 6)
+            : el.x;
+          const nextY = parentGrid ? parentGrid.y + 4 : el.y;
+
           if (onUpdateElement) {
             onUpdateElement(el.id, {
               imageUrl: event.target.result,
-              height: adjustedHeight,
+              x: nextX,
+              y: nextY,
+              width: targetW,
+              height: targetH,
               isVerticalPhoto: isVertical
             });
           }
@@ -408,6 +433,7 @@ export default function PageCanvas({
             : el.height;
 
           const activePtSize = typeof el.fontSize === 'number' ? el.fontSize : (isSelected ? fontSize : 12);
+          const activeElFont = el.fontFamily || selectedFont;
           const elBoldCss = getBoldCssValues(
             el.boldStyle || (el.type === 'HEADLINE' ? 'EXTRA_BOLD' : (el.type === 'SUB_HEADLINE' ? 'MEDIUM_BOLD' : 'NORMAL'))
           );
@@ -433,7 +459,7 @@ export default function PageCanvas({
               : (isGrid && !hasLinkedHeaders ? '1px dashed #bbb' : 'none');
 
           const borderStyle = isSelected ? '1.5px solid #1976d2' : gridBorderStyle;
-                        return (
+                                                         return (
             <div
               key={el.id}
               onMouseDown={(e) => {
@@ -476,14 +502,11 @@ export default function PageCanvas({
                 height: `${computedHeight}px`,
                 minHeight: `${computedHeight}px`,
                 border: borderStyle,
-                background: isPhoto ? '#f0f0f0' : (el.bgColor || 'transparent'),
+                background: isPhoto ? 'transparent' : (el.bgColor || 'transparent'),
                 color: el.color || '#000',
                 borderRadius: el.type === 'CIRCLE' || el.type === 'CIRCLE_PHOTO' ? '50%' : el.type === 'OVAL' ? '50% / 30%' : '0px',
-                padding: isPhoto
-                  ? '0px'
-                  : (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE')
-                    ? '3px 6px'
-                    : `${topOffsetForNewsText}px 6px 4px 6px`,
+                padding: '0px',
+                margin: '0px',
                 boxSizing: 'border-box',
                 cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' && isTextEditableBox ? 'text' : (activeTool === 'POINTER' ? 'move' : 'default')),
                 zIndex: isPhoto
@@ -500,7 +523,7 @@ export default function PageCanvas({
                   onClick={(e) => e.stopPropagation()}
                   style={{
                     position: 'absolute',
-                    top: '-26px',
+                    top: '-24px',
                     left: '0px',
                     display: 'flex',
                     gap: '3px',
@@ -537,13 +560,13 @@ export default function PageCanvas({
                 </div>
               )}
 
-              {/* సెలెక్ట్ చేసిన ఫోటోను రౌండ్ లేదా స్క్వేర్ గా మార్చే బటన్ & డిలీట్ */}
+              {/* సెలెక్ట్ చేసిన ఫోటోను రౌండ్/స్క్వేర్ మార్చే బటన్ (కలర్ బాక్స్ లేకుండా) లేదా గ్రిడ్ BG కలర్ & డిలీట్ */}
               {isSelected && activeTool === 'POINTER' && !selectedShape && (
                 <div 
                   onMouseDown={(e) => e.stopPropagation()}
                   style={{
                     position: 'absolute',
-                    top: '-26px',
+                    top: '-24px',
                     right: '0px',
                     display: 'flex',
                     gap: '4px',
@@ -560,7 +583,7 @@ export default function PageCanvas({
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          const size = Math.max(90, Math.min(el.width, el.height) || 120);
+                          const size = Math.max(85, Math.min(el.width, el.height) || 110);
                           onUpdateElement && onUpdateElement(el.id, {
                             type: 'CIRCLE_PHOTO',
                             width: size,
@@ -579,8 +602,8 @@ export default function PageCanvas({
                           e.stopPropagation();
                           onUpdateElement && onUpdateElement(el.id, {
                             type: 'PICTURE',
-                            width: Math.max(120, el.width || 140),
-                            height: Math.max(90, el.height || 110)
+                            width: Math.max(100, el.width || 125),
+                            height: Math.max(75, el.height || 100)
                           });
                         }}
                         title="స్క్వేర్ షేప్ ఫోటోగా మార్చండి"
@@ -590,7 +613,7 @@ export default function PageCanvas({
                       </button>
                     </>
                   )}
-                  {!isPhoto && (
+                  {isGrid && (
                     <>
                       <span style={{ fontSize: '10px', color: '#fff' }}>BG:</span>
                       <input 
@@ -624,13 +647,13 @@ export default function PageCanvas({
                   onClick={(e) => e.stopPropagation()}
                   style={{
                     position: 'absolute',
-                    bottom: '-28px',
+                    bottom: '-26px',
                     left: '50%',
                     transform: 'translateX(-50%)',
                     display: 'flex',
                     gap: '3px',
                     background: '#222',
-                    padding: '3px 6px',
+                    padding: '2px 5px',
                     borderRadius: '4px',
                     zIndex: 70,
                     alignItems: 'center',
@@ -640,43 +663,43 @@ export default function PageCanvas({
                 >
                   <button
                     onClick={() => {
-                      const nextSize = Math.max(60, el.width - 15);
+                      const nextSize = Math.max(60, el.width - 12);
                       onUpdateElement(el.id, { width: nextSize, height: nextSize });
                     }}
-                    style={{ background: '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 5px', cursor: 'pointer' }}
+                    style={{ background: '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}
                   >
                     సైజ్-
                   </button>
                   <button
                     onClick={() => {
-                      const nextSize = Math.min(360, el.width + 15);
+                      const nextSize = Math.min(360, el.width + 12);
                       onUpdateElement(el.id, { width: nextSize, height: nextSize });
                     }}
-                    style={{ background: '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 5px', cursor: 'pointer' }}
+                    style={{ background: '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}
                   >
                     సైజ్+
                   </button>
                   <button
                     onClick={() => onUpdateElement(el.id, { photoZoom: Math.max(1, +(currentZoom - 0.2).toFixed(1)) })}
-                    style={{ background: '#1976d2', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 5px', cursor: 'pointer' }}
+                    style={{ background: '#1976d2', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}
                   >
                     🔍-
                   </button>
                   <button
                     onClick={() => onUpdateElement(el.id, { photoZoom: Math.min(3, +(currentZoom + 0.2).toFixed(1)) })}
-                    style={{ background: '#1976d2', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 5px', cursor: 'pointer' }}
+                    style={{ background: '#1976d2', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}
                   >
                     🔍+
                   </button>
                   <button
-                    onClick={() => onUpdateElement(el.id, { photoOffsetY: currentOffsetY - 8 })}
-                    style={{ background: '#555', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 5px', cursor: 'pointer' }}
+                    onClick={() => onUpdateElement(el.id, { photoOffsetY: currentOffsetY - 6 })}
+                    style={{ background: '#555', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}
                   >
                     ▲
                   </button>
                   <button
-                    onClick={() => onUpdateElement(el.id, { photoOffsetY: currentOffsetY + 8 })}
-                    style={{ background: '#555', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 5px', cursor: 'pointer' }}
+                    onClick={() => onUpdateElement(el.id, { photoOffsetY: currentOffsetY + 6 })}
+                    style={{ background: '#555', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}
                   >
                     ▼
                   </button>
@@ -684,11 +707,11 @@ export default function PageCanvas({
               )}
 
               {isPhoto && (
-                <div style={{ width: '100%', height: '100%', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative', overflow: 'hidden', borderRadius: el.type === 'CIRCLE_PHOTO' ? '50%' : '0px' }}>
+                <div style={{ width: '100%', height: '100%', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative', overflow: 'hidden', borderRadius: el.type === 'CIRCLE_PHOTO' ? '50%' : '0px', background: '#f5f5f5' }}>
                   {!el.imageUrl ? (
-                    <label style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', margin: 0 }}>
+                    <label style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', margin: 0, padding: 0 }}>
                       <input type="file" accept="image/*" onChange={(e) => handleImageUpload(e, el)} style={{ display: 'none' }} />
-                      <span style={{ fontSize: '11px', color: '#555', textAlign: 'center', padding: '4px' }}>
+                      <span style={{ fontSize: '11px', color: '#444', textAlign: 'center', padding: '2px' }}>
                         {el.type === 'CIRCLE_PHOTO' ? '⊗ రౌండ్ ఫోటో' : '📷 స్క్వేర్ ఫోటో'}
                       </span>
                     </label>
@@ -725,6 +748,10 @@ export default function PageCanvas({
                     width: '100%',
                     height: '100%',
                     position: 'relative',
+                    padding: (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE')
+                      ? '2px 6px'
+                      : `${topOffsetForNewsText}px 6px 4px 6px`,
+                    boxSizing: 'border-box',
                     textAlign: el.textAlign || 'left',
                     lineHeight: (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') ? '1.38' : '1.4',
                     overflow: 'hidden'
@@ -746,13 +773,10 @@ export default function PageCanvas({
                           float: floatSide,
                           margin: 0,
                           padding: 0,
-                          marginLeft: floatSide === 'right' ? '4px' : '0px',
-                          marginRight: floatSide === 'left' ? '4px' : '0px',
-                          marginBottom: '2px',
                           width: `${wrapW}px`,
                           height: `${wrapH}px`,
                           shapeOutside: isCircle ? 'circle(50%)' : 'inset(0px)',
-                          shapeMargin: '2px',
+                          shapeMargin: '0px',
                           pointerEvents: 'none'
                         }}
                       />
@@ -814,7 +838,7 @@ export default function PageCanvas({
                       saveCurrentSelection();
                       const finalText = e.currentTarget.innerText;
                       if (onUpdateElement) {
-                        onUpdateElement(el.id, { text: finalText, htmlContent: e.currentTarget.innerHTML });
+                        onUpdateElement(el.id, { text: finalText });
                       }
                     }}
                     style={{
@@ -824,7 +848,7 @@ export default function PageCanvas({
                       padding: '2px 0',
                       outline: 'none',
                       caretColor: '#000000',
-                      fontFamily: el.fontFamily || selectedFont,
+                      fontFamily: activeElFont,
                       fontSize: `${activePtSize}pt`,
                       color: el.color || '#000',
                       fontWeight: elBoldCss.fontWeight,
@@ -853,4 +877,4 @@ export default function PageCanvas({
                     setResizingId(el.id);
                   }}
                   title="లాగి సైజ్ పెంచండి / తగ్గించండి"
-   
+                  style={{ position: 'absolute', right: '-6px', bottom: '-6px', width: '12px', height: '12px', background: '#197
