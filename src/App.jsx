@@ -41,10 +41,10 @@ export const splitPageOneNewsAndContinuation = (fullText, gridWidth, gridHeight,
     return { page1Text: '', continuedText: '', hasContinuation: false };
   }
 
-  const effectiveWidth = Math.max(120, hasPhoto ? (gridWidth - 130) : gridWidth);
-  const charsPerLine = Math.max(18, Math.floor((effectiveWidth - 14) / ((ptSize || 12) * 0.78)));
-  const lineHeightPx = (ptSize || 12) * 1.4;
-  const maxLines = Math.max(3, Math.floor((Math.max(70, gridHeight || 140) - 26) / lineHeightPx));
+  const effectiveWidth = Math.max(110, hasPhoto ? (gridWidth - 110) : gridWidth);
+  const charsPerLine = Math.max(18, Math.floor((effectiveWidth - 12) / ((ptSize || 12) * 0.78)));
+  const lineHeightPx = (ptSize || 12) * 1.38;
+  const maxLines = Math.max(3, Math.floor((Math.max(70, gridHeight || 140) - 24) / lineHeightPx));
   const maxChars = charsPerLine * maxLines;
 
   if (text.length <= maxChars) {
@@ -139,7 +139,7 @@ export default function App() {
         rectEl.text || '',
         rectEl.width,
         rectEl.height,
-        12,
+        rectEl.fontSize || 12,
         hasPhotoInside
       );
 
@@ -169,7 +169,7 @@ export default function App() {
           y: currentFlowY + 4,
           width: Math.max(280, rectEl.width),
           height: 220,
-          fontSize: 12,
+          fontSize: rectEl.fontSize || 12,
           text: flowInfo.continuedText
         });
         currentFlowY += 245;
@@ -198,6 +198,7 @@ export default function App() {
   const currentCanvasElements = currentPage === 1
     ? (pagesElements[1] || []).map(el => {
         if (!isNewsGridType(el.type)) return el;
+        const gridPt = el.fontSize || 12;
         const page1Photos = (pagesElements[1] || []).filter(
           p => p.type === 'PICTURE' || p.type === 'CIRCLE_PHOTO'
         );
@@ -212,12 +213,12 @@ export default function App() {
           el.text || '',
           el.width,
           el.height,
-          12,
+          gridPt,
           hasPhotoInside
         );
         return {
           ...el,
-          fontSize: 12,
+          fontSize: gridPt,
           text: info.hasContinuation ? info.page1Text : el.text
         };
       })
@@ -226,14 +227,59 @@ export default function App() {
   const selectedElementObj = currentCanvasElements.find(el => el.id === selectedElementId) || null;
   const activeDisplayFontSize = selectedElementObj && typeof selectedElementObj.fontSize === 'number'
     ? selectedElementObj.fontSize
-    : (currentPage === 1 ? 12 : fontSize);
+    : fontSize;
+
+  const activeDisplayFont = selectedElementObj && selectedElementObj.fontFamily
+    ? selectedElementObj.fontFamily
+    : selectedFont;
 
   const handleSelectElement = (id) => {
     setSelectedElementId(id);
+    if (!id) return;
     const found = (pagesElements[currentPage] || []).find(el => el.id === id);
-    if (found && typeof found.fontSize === 'number') {
-      setFontSize(found.fontSize);
+    if (found) {
+      if (typeof found.fontSize === 'number') {
+        setFontSize(found.fontSize);
+      }
+      if (found.fontFamily) {
+        setSelectedFont(found.fontFamily);
+      }
     }
+  };
+
+  // ఆటోమేటిక్ పేజీ సెటప్: వార్తల నిడివికి తగ్గట్టుగా గ్రిడ్స్ సర్దుబాటు & పేజీ సైజ్ ఆధారంగా అన్ని వార్తల బాడీ pt ఒకే సైజ్‌లోకి మార్పు
+  const handleAutoPageSetup = () => {
+    const pageEls = pagesElements[currentPage] || [];
+    const baseBodyPt = paperSize === 'BROADSHEET' ? 11 : (paperSize === 'A3 సైజ్' ? 10 : 11);
+
+    let yCursor = 75;
+    const fittedEls = pageEls.map((el) => {
+      if (!isNewsGridType(el.type)) return el;
+      const textLen = (el.text || '').length;
+      const w = el.width || 240;
+      const charsPerLine = Math.max(18, Math.floor((w - 16) / (baseBodyPt * 0.78)));
+      const neededLines = Math.max(5, Math.ceil(textLen / charsPerLine) + 1);
+      const neededHeight = Math.max(140, neededLines * (baseBodyPt * 1.4) + 28);
+
+      const updatedGrid = {
+        ...el,
+        x: el.x || 30,
+        y: yCursor,
+        height: neededHeight,
+        fontSize: baseBodyPt,
+        manualFontSize: true
+      };
+      yCursor += neededHeight + 18;
+      return updatedGrid;
+    });
+
+    if (currentPage === 1) {
+      syncPageTwoFromPageOne(fittedEls);
+    } else {
+      setPagesElements(prev => ({ ...prev, [currentPage]: fittedEls }));
+    }
+    setFontSize(baseBodyPt);
+    alert(`ఆటో పేజీ సెటప్ పూర్తయింది! ఈ పేజీ వార్తల బాడీ సైజ్ ${baseBodyPt}pt గా సెట్ అయింది.`);
   };
 
   useEffect(() => {
@@ -260,9 +306,6 @@ export default function App() {
 
   const handleFontSizeChange = (newSize) => {
     setFontSize(newSize);
-    window.dispatchEvent(
-      new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'FONT_SIZE', value: newSize } })
-    );
     if (selectedElementId !== null) {
       const nextEls = (pagesElements[currentPage] || []).map(el =>
         el.id === selectedElementId
@@ -279,9 +322,6 @@ export default function App() {
 
   const handleFontSelect = (font) => {
     setSelectedFont(font);
-    window.dispatchEvent(
-      new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'FONT_FAMILY', value: font } })
-    );
     if (selectedElementId !== null) {
       const nextEls = (pagesElements[currentPage] || []).map(el =>
         el.id === selectedElementId ? { ...el, fontFamily: font } : el
@@ -292,14 +332,16 @@ export default function App() {
         setPagesElements(prev => ({ ...prev, [currentPage]: nextEls }));
       }
     }
+    window.dispatchEvent(
+      new CustomEvent('SATHVIKA_APPLY_FORMAT', {
+        detail: { kind: 'FONT_FAMILY', value: font, targetId: selectedElementId }
+      })
+    );
   };
 
   const handleColorSelect = (type, color, targetMode = 'AUTO') => {
     if (targetMode === 'TEXT_ONLY') {
       setTextColor(color);
-      window.dispatchEvent(
-        new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'COLOR', value: color } })
-      );
       if (selectedElementId !== null) {
         const nextEls = (pagesElements[currentPage] || []).map(el =>
           el.id === selectedElementId ? { ...el, color } : el
@@ -307,6 +349,11 @@ export default function App() {
         if (currentPage === 1) syncPageTwoFromPageOne(nextEls);
         else setPagesElements(prev => ({ ...prev, [currentPage]: nextEls }));
       }
+      window.dispatchEvent(
+        new CustomEvent('SATHVIKA_APPLY_FORMAT', {
+          detail: { kind: 'COLOR', value: color, targetId: selectedElementId }
+        })
+      );
       return;
     }
 
@@ -327,24 +374,22 @@ export default function App() {
       if (hasTextSelected) {
         setTextColor(color);
         window.dispatchEvent(
-          new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'COLOR', value: color } })
+          new CustomEvent('SATHVIKA_APPLY_FORMAT', {
+            detail: { kind: 'COLOR', value: color, targetId: selectedElementId }
+          })
         );
       } else if (selectedElementId !== null) {
-        const darkBg = isDarkHexColor(color);
         const nextEls = (pagesElements[currentPage] || []).map(el =>
-          el.id === selectedElementId
-            ? {
-                ...el,
-                color: darkBg ? color : '#000000'
-              }
-            : el
+          el.id === selectedElementId ? { ...el, color } : el
         );
         if (currentPage === 1) syncPageTwoFromPageOne(nextEls);
         else setPagesElements(prev => ({ ...prev, [currentPage]: nextEls }));
       } else {
         setTextColor(color);
         window.dispatchEvent(
-          new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'COLOR', value: color } })
+          new CustomEvent('SATHVIKA_APPLY_FORMAT', {
+            detail: { kind: 'COLOR', value: color, targetId: selectedElementId }
+          })
         );
       }
     }
@@ -371,13 +416,32 @@ export default function App() {
 
     const isHeadline = selectedShape === 'HEADLINE';
     const isSubHeadline = selectedShape === 'SUB_HEADLINE';
+    const isPhoto = selectedShape === 'PICTURE' || selectedShape === 'CIRCLE_PHOTO';
     const isCirclePhoto = selectedShape === 'CIRCLE_PHOTO';
     const isGrid = isNewsGridType(selectedShape);
     const basePageEls = pagesElements[currentPage] || [];
-    const targetGrid = (isHeadline || isSubHeadline) ? findTargetNewsGrid(basePageEls, x, y) : null;
+
+    const targetGrid = (isHeadline || isSubHeadline || isPhoto)
+      ? findTargetNewsGrid(basePageEls, x, y)
+      : null;
+
+    // వార్త గ్రిడ్ ఆధారంగా ఫోటో ఆటో-సెట్ సైజ్ & పొజిషన్
+    let photoWidth = isCirclePhoto ? 115 : 135;
+    let photoHeight = isCirclePhoto ? 115 : 110;
+    let photoX = Math.max(10, x - 60);
+    let photoY = Math.max(10, y - 50);
+
+    if (isPhoto && targetGrid) {
+      const autoW = Math.max(85, Math.min(Math.round(targetGrid.width * 0.42), 180));
+      const autoH = isCirclePhoto ? autoW : Math.max(75, Math.min(Math.round(targetGrid.height * 0.55), 150));
+      photoWidth = isCirclePhoto ? autoW : autoW;
+      photoHeight = isCirclePhoto ? autoW : autoH;
+      photoX = targetGrid.x + Math.max(4, targetGrid.width - photoWidth - 6);
+      photoY = targetGrid.y + 4;
+    }
 
     let defaultGridWidth = 240;
-    let defaultGridHeight = 160;
+    let defaultGridHeight = 180;
     if (selectedShape === 'SINGLE_COL') {
       defaultGridWidth = 185;
       defaultGridHeight = 220;
@@ -391,7 +455,7 @@ export default function App() {
 
     const linkedWidth = targetGrid
       ? targetGrid.width
-      : (isHeadline || isSubHeadline ? 340 : (isGrid ? defaultGridWidth : 240));
+      : (isHeadline || isSubHeadline ? 340 : (isGrid ? defaultGridWidth : photoWidth));
     const linkedX = targetGrid ? targetGrid.x : Math.max(10, x - 90);
 
     let nextY = targetGrid ? targetGrid.y : Math.max(10, y - 25);
@@ -411,26 +475,28 @@ export default function App() {
 
     const autoSize = isHeadline
       ? calculateSingleLineFontSize(defaultHeadlineText, linkedWidth, false)
-      : (isSubHeadline ? calculateSingleLineFontSize(defaultSubHeadlineText, linkedWidth, true) : (currentPage === 1 ? 12 : fontSize));
+      : (isSubHeadline ? calculateSingleLineFontSize(defaultSubHeadlineText, linkedWidth, true) : 12);
 
     const newElement = {
       id: Date.now(),
       type: selectedShape,
       parentRectId: targetGrid ? targetGrid.id : null,
-      x: linkedX,
-      y: nextY,
-      width: isCirclePhoto ? 140 : linkedWidth,
+      x: isPhoto ? photoX : linkedX,
+      y: isPhoto ? photoY : nextY,
+      width: isPhoto ? photoWidth : linkedWidth,
       height: selectedShape === 'DIVIDER'
         ? 4
-        : (isCirclePhoto ? 140 : (isHeadline ? 44 : (isSubHeadline ? 34 : (isGrid ? defaultGridHeight : 140)))),
+        : (isPhoto ? photoHeight : (isHeadline ? 44 : (isSubHeadline ? 34 : (isGrid ? defaultGridHeight : 140)))),
       color: isHeadline ? '#b71c1c' : (isSubHeadline ? '#0d47a1' : (textColor || '#000000')),
       text: isHeadline
         ? defaultHeadlineText
         : (isSubHeadline ? defaultSubHeadlineText : (isGrid ? 'ఇక్కడ మీ వార్త టైప్ చేయండి...' : '')),
       fontSize: autoSize,
+      fontFamily: selectedFont,
       singleLine: isHeadline || isSubHeadline,
       manualFontSize: false,
-      bgColor: isHeadline ? '#fff8e1' : (isSubHeadline ? '#f3f8ff' : '#ffffff'),
+      bgColor: 'transparent',
+      textAlign: 'left',
       imageUrl: null,
       isVerticalPhoto: false,
       photoZoom: 1,
@@ -463,15 +529,13 @@ export default function App() {
         if (el.id === id) {
           const nextEl = { ...el, ...updates };
           if ((nextEl.type === 'HEADLINE' || nextEl.type === 'SUB_HEADLINE') && nextEl.singleLine) {
-            if (!updates.manualFontSize) {
+            if (!updates.manualFontSize && typeof nextEl.fontSize !== 'number') {
               nextEl.fontSize = calculateSingleLineFontSize(
                 nextEl.text,
                 nextEl.width,
                 nextEl.type === 'SUB_HEADLINE'
               );
             }
-          } else if (isNewsGridType(nextEl.type) && currentPage === 1 && !updates.manualFontSize) {
-            nextEl.fontSize = 12;
           }
           return nextEl;
         }
@@ -492,6 +556,31 @@ export default function App() {
             width: nextWidth,
             x: nextX,
             fontSize: nextFontSize
+          };
+        }
+
+        // గ్రిడ్ ఆకారాలు (Single / Double / L-Shape / L-Opp) మారినప్పుడు లోపలి ఫోటో సైజ్ ఆటో-అడ్జస్ట్
+        if (
+          targetEl &&
+          isNewsGridType(targetEl.type) &&
+          updates.type &&
+          (el.type === 'PICTURE' || el.type === 'CIRCLE_PHOTO') &&
+          el.x >= targetEl.x - 10 &&
+          el.x <= targetEl.x + targetEl.width + 10 &&
+          el.y >= targetEl.y - 10 &&
+          el.y <= targetEl.y + targetEl.height + 10
+        ) {
+          const newGridW = updates.type === 'SINGLE_COL' ? 185 : 380;
+          const pW = Math.max(80, Math.min(Math.round(newGridW * 0.38), 165));
+          const pH = el.type === 'CIRCLE_PHOTO' ? pW : Math.max(70, Math.round(pW * 0.8));
+          const pX = updates.type === 'L_SHAPE'
+            ? targetEl.x + 4
+            : targetEl.x + Math.max(4, newGridW - pW - 6);
+          return {
+            ...el,
+            x: pX,
+            width: pW,
+            height: pH
           };
         }
 
@@ -530,8 +619,7 @@ export default function App() {
     }
     if (selectedElementId === id) setSelectedElementId(null);
   };
-        
-  return (
+            return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', fontFamily: 'sans-serif' }}>
       
       <div style={{ background: '#222', color: '#fff', padding: '8px 15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
@@ -639,7 +727,7 @@ export default function App() {
                 }}
                 onPageSizeChange={(size) => setPaperSize(size)}
                 onPageCountChange={(count) => setPageCount(count)}
-                onAutoPageSetup={() => alert('ఆటో పేజీ సెటప్ రన్ అయింది!')}
+                onAutoPageSetup={handleAutoPageSetup}
               />
             )}
 
@@ -677,7 +765,7 @@ export default function App() {
                       pageTitle={currentPage === 2 ? "మాస్టర్ లేఅవుట్ - పేజీ 2 (మొదటి పేజీ తరువాయి)" : `మాస్టర్ లేఅవుట్ - పేజీ ${currentPage}`}
                       pageNumber={currentPage}
                       bgColor={bgColor}
-                      selectedFont={selectedFont}
+                      selectedFont={activeDisplayFont}
                       dimensions={dimensions}
                       onCanvasClick={handleCanvasClick}
                       canvasElements={currentCanvasElements}
@@ -735,7 +823,7 @@ export default function App() {
 
             {(!isMobileView || mobilePanel === 'RIGHT') && (
               <RightStylePanel 
-                selectedFont={selectedFont}
+                selectedFont={activeDisplayFont}
                 onColorSelect={handleColorSelect} 
                 onFontSelect={handleFontSelect} 
               />
@@ -752,4 +840,4 @@ export default function App() {
       {showPdfModal && <ExportPdfModal pageRef={pageRef} onClose={() => setShowPdfModal(false)} />}
     </div>
   );
-                        }
+                  }
