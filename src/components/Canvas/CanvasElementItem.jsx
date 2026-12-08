@@ -73,3 +73,88 @@ export default function CanvasElementItem({
       }}
     >
       
+      {isSelected && isGrid && activeTool === 'POINTER' && !selectedShape && (
+        <div onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', top: '-24px', left: '0px', display: 'flex', gap: '3px', background: '#222', padding: '2px 5px', borderRadius: '4px 4px 0 0', zIndex: 60, alignItems: 'center', whiteSpace: 'nowrap' }}>
+          {[{ key: 'SINGLE_COL', label: '1-Col' }, { key: 'DOUBLE_COL', label: '2-Col' }, { key: 'L_SHAPE', label: 'L-Shape' }, { key: 'L_SHAPE_OPP', label: 'L-Opp' }].map((m) => (
+            <button key={m.key} onClick={() => onUpdateElement && onUpdateElement(el.id, { type: m.key })} style={{ background: el.type === m.key ? '#2e7d32' : '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 4px', cursor: 'pointer' }}>{m.label}</button>
+          ))}
+        </div>
+      )}
+
+      {isSelected && activeTool === 'POINTER' && !selectedShape && (
+        <div onMouseDown={(e) => e.stopPropagation()} style={{ position: 'absolute', top: '-24px', right: '0px', display: 'flex', gap: '4px', background: '#1976d2', padding: '2px 6px', borderRadius: '4px 4px 0 0', zIndex: 60, alignItems: 'center', whiteSpace: 'nowrap' }}>
+          {isPhoto && (
+            <>
+              <button onClick={(e) => { e.stopPropagation(); const size = Math.max(85, Math.min(clampedW, clampedH) || 110); onUpdateElement && onUpdateElement(el.id, { type: 'CIRCLE_PHOTO', width: size, height: size, photoZoom: el.photoZoom || 1, photoOffsetY: el.photoOffsetY || 0 }); }} style={{ background: el.type === 'CIRCLE_PHOTO' ? '#004d40' : '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}>రౌండ్</button>
+              <button onClick={(e) => { e.stopPropagation(); onUpdateElement && onUpdateElement(el.id, { type: 'PICTURE', width: Math.max(100, clampedW || 125), height: Math.max(75, clampedH || 100) }); }} style={{ background: el.type === 'PICTURE' ? '#004d40' : '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}>స్క్వేర్</button>
+            </>
+          )}
+          {isGrid && (
+            <>
+              <span style={{ fontSize: '10px', color: '#fff' }}>BG:</span>
+              <input type="color" value={el.bgColor && el.bgColor !== 'transparent' ? el.bgColor : '#ffffff'} onChange={(e) => { e.stopPropagation(); if (onUpdateElement) onUpdateElement(el.id, { bgColor: e.target.value }); }} style={{ width: '16px', height: '16px', border: 'none', padding: 0, cursor: 'pointer', background: 'transparent' }} />
+            </>
+          )}
+          <button onClick={(e) => { e.stopPropagation(); if (onDeleteElement) onDeleteElement(el.id); }} style={{ background: '#d32f2f', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', padding: '0 5px' }}>×</button>
+        </div>
+      )}
+
+      {isSelected && isMobileView && !selectedShape && (
+        <div onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', bottom: '2px', left: '2px', display: 'flex', gap: '3px', background: 'rgba(25,25,25,0.92)', padding: '2px 5px', borderRadius: '4px', zIndex: 75, alignItems: 'center', whiteSpace: 'nowrap' }}>
+          <button onClick={() => onUpdateElement && onUpdateElement(el.id, { width: Math.max(80, clampedW - 20) })} style={{ background: '#555', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 4px', cursor: 'pointer' }}>W-</button>
+          <button onClick={() => onUpdateElement && onUpdateElement(el.id, { width: Math.min(pageMaxW - 40, clampedW + 20) })} style={{ background: '#1976d2', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 4px', cursor: 'pointer' }}>W+</button>
+          <button onClick={() => onUpdateElement && onUpdateElement(el.id, { height: Math.max(30, clampedH - 20) })} style={{ background: '#555', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 4px', cursor: 'pointer' }}>H-</button>
+          <button onClick={() => onUpdateElement && onUpdateElement(el.id, { height: Math.min(pageMaxH - 40, clampedH + 20) })} style={{ background: '#2e7d32', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 4px', cursor: 'pointer' }}>H+</button>
+        </div>
+      )}
+
+      {isSelected && el.type === 'CIRCLE_PHOTO' && el.imageUrl && (
+        <div onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', bottom: '-26px', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: '3px', background: '#222', padding: '2px 5px', borderRadius: '4px', zIndex: 70, alignItems: 'center', whiteSpace: 'nowrap', boxShadow: '0 2px 6px rgba(0,0,0,0.4)' }}>
+          <button onClick={() => onUpdateElement(el.id, { width: Math.max(60, clampedW - 12), height: Math.max(60, clampedW - 12) })} style={{ background: '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}>సైజ్-</button>
+          <button onClick={() => onUpdateElement(el.id, { width: Math.min(320, clampedW + 12), height: Math.min(320, clampedW + 12) })} style={{ background: '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}>సైజ్+</button>
+          <button onClick={() => onUpdateElement(el.id, { photoZoom: Math.max(1, +(currentZoom - 0.2).toFixed(1)) })} style={{ background: '#1976d2', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}>🔍-</button>
+          <button onClick={() => onUpdateElement(el.id, { photoZoom: Math.min(3, +(currentZoom + 0.2).toFixed(1)) })} style={{ background: '#1976d2', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}>🔍+</button>
+          <button onClick={() => onUpdateElement(el.id, { photoOffsetY: currentOffsetY - 6 })} style={{ background: '#555', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}>▲</button>
+          <button onClick={() => onUpdateElement(el.id, { photoOffsetY: currentOffsetY + 6 })} style={{ background: '#555', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '1px 5px', cursor: 'pointer' }}>▼</button>
+        </div>
+      )}
+
+      {isPhoto && (
+        <div style={{ width: '100%', height: '100%', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative', overflow: 'hidden', borderRadius: el.type === 'CIRCLE_PHOTO' ? '50%' : '0px', background: '#f5f5f5' }}>
+          {!el.imageUrl ? (
+            <label style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', margin: 0, padding: 0 }}>
+              <input type="file" accept="image/*" onChange={(e) => onImageFileChange(e, el)} style={{ display: 'none' }} />
+              <span style={{ fontSize: '11px', color: '#444', textAlign: 'center', padding: '2px' }}>{el.type === 'CIRCLE_PHOTO' ? '⊗ రౌండ్ ఫోటో' : '📷 స్క్వేర్ ఫోటో'}</span>
+            </label>
+          ) : (
+            <img src={el.imageUrl} alt="Uploaded" draggable={false} style={{ width: '100%', height: '100%', margin: 0, padding: 0, display: 'block', objectFit: 'cover', borderRadius: el.type === 'CIRCLE_PHOTO' ? '50%' : '0px', transform: el.type === 'CIRCLE_PHOTO' ? `scale(${currentZoom}) translateY(${currentOffsetY}px)` : 'none', transformOrigin: 'center center', transition: 'transform 0.12s ease-out', pointerEvents: 'none' }} />
+          )}
+        </div>
+      )}
+
+      {el.type === 'DIVIDER' && <div style={{ width: '100%', height: '2px', background: el.color || '#000' }} />}
+
+      {isTextEditableBox && (
+        <div style={{ width: '100%', height: '100%', maxWidth: '100%', position: 'relative', padding: isHeader ? '2px 5px' : `${topOffsetForNewsText}px 6px 4px 6px`, boxSizing: 'border-box', textAlign: el.textAlign || 'left', lineHeight: isHeader ? '1.35' : '1.4', overflow: 'hidden' }}>
+          {overlappingImages.map(imgEl => {
+            const relLeft = imgEl.x - clampedX;
+            const isRightSide = relLeft > (clampedW / 2);
+            const floatSide = el.type === 'L_SHAPE' ? 'left' : (el.type === 'L_SHAPE_OPP' ? 'right' : (isRightSide ? 'right' : 'left'));
+            const isCircle = imgEl.type === 'CIRCLE_PHOTO';
+            const wrapW = Math.min(imgEl.width, clampedW * 0.65);
+            const wrapH = Math.min(imgEl.height, effectiveHeight * 0.8);
+            return <div key={`wrap-${imgEl.id}`} style={{ float: floatSide, margin: 0, padding: 0, width: `${wrapW}px`, height: `${wrapH}px`, shapeOutside: isCircle ? 'circle(50%)' : 'inset(0px)', shapeMargin: '0px', pointerEvents: 'none' }} />;
+          })}
+          <div ref={(node) => { editableRefs.current[el.id] = node; }} contentEditable={!selectedShape} suppressContentEditableWarning={true} onMouseDown={(e) => { if (selectedShape) return; e.stopPropagation(); if (onSelectElement) onSelectElement(el.id); setEditingId(el.id); }} onClick={(e) => { if (selectedShape) return; e.stopPropagation(); if (onSelectElement) onSelectElement(el.id); setEditingId(el.id); saveCurrentSelection(); e.currentTarget.focus(); }} onPaste={(e) => { if (!el.singleLine) return; e.preventDefault(); const pastedText = (e.clipboardData || window.clipboardData).getData('text/plain') || ''; const cleanSingleLine = pastedText.replace(/\s+/g, ' ').trim(); e.currentTarget.innerText = cleanSingleLine; const autoSize = calculateSingleLineFontSize(cleanSingleLine, clampedW, el.type === 'SUB_HEADLINE'); e.currentTarget.style.fontSize = `${autoSize}pt`; if (onUpdateElement) onUpdateElement(el.id, { text: cleanSingleLine, fontSize: autoSize, manualFontSize: false }); }} onInput={(e) => { const currentText = e.currentTarget.innerText || ''; if (el.singleLine) { const autoSize = calculateSingleLineFontSize(currentText, clampedW, el.type === 'SUB_HEADLINE'); e.currentTarget.style.fontSize = `${autoSize}pt`; } }} onMouseUp={() => saveCurrentSelection()} onKeyUp={() => saveCurrentSelection()} onBlur={(e) => { saveCurrentSelection(); if (onUpdateElement) onUpdateElement(el.id, { text: e.currentTarget.innerText }); }} style={{ width: '100%', maxWidth: '100%', minHeight: '100%', margin: 0, padding: '1px 0', outline: 'none', caretColor: '#000000', fontFamily: activeElFont, fontSize: `${activePtSize}pt`, color: el.color || '#000', fontWeight: elBoldCss.fontWeight, WebkitTextStroke: elBoldCss.webkitTextStroke, textShadow: elBoldCss.textShadow, textDecoration: el.underline ? 'underline' : 'none', columnCount: el.type === 'DOUBLE_COL' ? 2 : 1, columnGap: el.type === 'DOUBLE_COL' ? '12px' : '0px', lineHeight: isHeader ? '1.35' : '1.4', wordBreak: 'break-word', overflowWrap: 'anywhere', cursor: selectedShape ? 'crosshair' : 'text', userSelect: 'text', whiteSpace: isHeader ? 'nowrap' : 'normal', overflow: 'hidden', textOverflow: isHeader ? 'ellipsis' : 'clip' }}>
+            {flowResult.page1Content || (el.type === 'HEADLINE' ? "హెడ్‌లైన్ ఇక్కడ టైప్ చేయండి..." : (el.type === 'SUB_HEADLINE' ? "సబ్-హెడ్‌లైన్ టైప్ చేయండి..." : "ఇక్కడ మీ వార్త టైప్ చేయండి..."))}
+          </div>
+        </div>
+      )}
+
+      {isSelected && activeTool === 'POINTER' && !selectedShape && (
+        <div onMouseDown={(e) => { e.stopPropagation(); setResizingId(el.id); }} title="లాగి సైజ్ పెంచండి / తగ్గించండి" style={{ position: 'absolute', right: '-6px', bottom: '-6px', width: '12px', height: '12px', background: '#1976d2', border: '2px solid #fff', borderRadius: '50%', cursor: 'nwse-resize', zIndex: 60 }} />
+      )}
+    </div>
+  );
+              }
+                                                                                                                                                                                                                                                                                                                                                                                                    
