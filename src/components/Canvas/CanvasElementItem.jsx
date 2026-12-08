@@ -52,46 +52,49 @@ export default function CanvasElementItem({
     onUpdateElement(el.id, { type: nextType, width: nextWidth, x: nextX });
   };
 
+  const startDragAtClientPoint = (clientX, clientY, targetNode) => {
+    if (onSelectElement) onSelectElement(el.id);
+    setEditingId(null);
+    const rect = targetNode.getBoundingClientRect();
+    setDragOffset({ x: clientX - rect.left, y: clientY - rect.top });
+    setDraggingId(el.id);
+  };
+
   return (
     <div
       onMouseDown={(e) => {
         if (selectedShape) return;
-
         if (activeTool === 'POINTER') {
           e.stopPropagation();
-          if (onSelectElement) onSelectElement(el.id);
-          setEditingId(null);
-          const rect = e.currentTarget.getBoundingClientRect();
-          setDragOffset({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-          setDraggingId(el.id);
+          startDragAtClientPoint(e.clientX, e.clientY, e.currentTarget);
           return;
         }
-
         if (activeTool === 'TEXT') {
           e.stopPropagation();
           if (onSelectElement) onSelectElement(el.id);
-          if (isTextEditableBox) {
-            setEditingId(el.id);
-            setTimeout(() => editableRefs.current[el.id]?.focus(), 10);
-          }
+          if (isTextEditableBox) { setEditingId(el.id); setTimeout(() => editableRefs.current[el.id]?.focus(), 10); }
         }
+      }}
+      onTouchStart={(e) => {
+        if (selectedShape || activeTool !== 'POINTER') return;
+        const touch = e.touches?.[0];
+        if (!touch) return;
+        e.stopPropagation();
+        startDragAtClientPoint(touch.clientX, touch.clientY, e.currentTarget);
       }}
       onClick={(e) => {
         if (selectedShape) return;
         e.stopPropagation();
         if (onSelectElement) onSelectElement(el.id);
-        if (activeTool === 'POINTER') {
-          setEditingId(null);
-        } else if (activeTool === 'TEXT' && isTextEditableBox) {
-          setEditingId(el.id);
-          setTimeout(() => editableRefs.current[el.id]?.focus(), 10);
-        }
+        if (activeTool === 'POINTER') setEditingId(null);
+        else if (activeTool === 'TEXT' && isTextEditableBox) { setEditingId(el.id); setTimeout(() => editableRefs.current[el.id]?.focus(), 10); }
       }}
       style={{
         position: 'absolute', left: `${clampedX}px`, top: `${clampedY}px`, width: `${clampedW}px`, height: `${computedHeight}px`, minHeight: `${computedHeight}px`,
         maxWidth: `${pageMaxW - clampedX - 20}px`, border: isSelected ? '1.5px solid #1976d2' : gridBorderStyle, background: isPhoto ? 'transparent' : (el.bgColor || 'transparent'),
         color: el.color || '#000', borderRadius: el.type === 'CIRCLE' || el.type === 'CIRCLE_PHOTO' ? '50%' : el.type === 'OVAL' ? '50% / 30%' : '0px',
-        padding: '0px', margin: '0px', boxSizing: 'border-box', cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' && isTextEditableBox ? 'text' : (activeTool === 'POINTER' ? 'move' : 'default')),
+        padding: '0px', margin: '0px', boxSizing: 'border-box', touchAction: activeTool === 'POINTER' && !selectedShape ? 'none' : 'auto',
+        cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' && isTextEditableBox ? 'text' : (activeTool === 'POINTER' ? 'move' : 'default')),
         zIndex: isPhoto ? 12 : (isHeader ? 8 : 4), overflow: 'hidden', userSelect: 'text'
       }}
     >
@@ -178,5 +181,5 @@ export default function CanvasElementItem({
       )}
     </div>
   );
-          }
-      
+                                                                            }
+          
