@@ -190,6 +190,7 @@ function NewspaperStudioApp() {
     const newEl = { id: Date.now(), type: selectedShape, x: isPhoto ? photoX : linkedX, y: isPhoto ? photoY : nextY, width: isPhoto ? photoW : linkedWidth, height: Math.max(4, Math.min(Math.max(20, rawPaperHeight - 48 - (isPhoto ? photoY : nextY)), rawH)), text: '', fontSize: autoSize, manualFontSize: isHeadline || isSubHeadline, fontFamily: selectedFont, color: textColor, bgColor: 'transparent', parentRectId: targetGrid ? targetGrid.id : null, singleLine: isHeadline || isSubHeadline };
     updateElementsOnCurrentPage(els => [...els, newEl]);
     setSelectedElementId(newEl.id); setSelectedShape(null); setActiveTool('POINTER');
+    if (isMobileView) setMobilePanel('CANVAS');
   };
 
   return (
@@ -208,8 +209,15 @@ function NewspaperStudioApp() {
       )}
 
       {isMobileView && (
-        <PanelGuard label="మొబైల్ టూల్‌బార్">
-          <MobileToolbar activePanel={mobilePanel} onSelectPanel={setMobilePanel} zoomPercent={Math.round(effectiveScale * 100)} onZoomIn={() => setZoomBoost(z => Math.min(0.6, +(z + 0.1).toFixed(2)))} onZoomOut={() => setZoomBoost(z => Math.max(-0.5, +(z - 0.1).toFixed(2)))} onResetZoom={() => setZoomBoost(0)} />
+        <PanelGuard label="మొబైల్ ట్యాబ్ బార్">
+          <MobileToolbar
+            activePanel={mobilePanel}
+            onSelectPanel={(tab) => { setMobilePanel(tab === 'WHITE_PAPER' ? 'CANVAS' : tab); }}
+            zoomPercent={Math.round(effectiveScale * 100)}
+            onZoomIn={() => setZoomBoost(z => Math.min(0.6, +(z + 0.1).toFixed(2)))}
+            onZoomOut={() => setZoomBoost(z => Math.max(-0.5, +(z - 0.1).toFixed(2)))}
+            onResetZoom={() => setZoomBoost(0)}
+          />
         </PanelGuard>
       )}
 
@@ -223,7 +231,7 @@ function NewspaperStudioApp() {
         {(!isMobileView || mobilePanel === 'CANVAS') && (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
             <div style={{ padding: '6px 12px', background: '#252525', color: '#fff', display: 'flex', gap: '8px', alignItems: 'center', fontSize: '12px', flexWrap: 'wrap' }}>
-              <span>పేజీ:</span>
+              <span>ప్రస్తుత పేజీ:</span>
               {[...Array(Math.max(1, Number(pageCount) || 1))].map((_, i) => <button key={i + 1} onClick={() => setCurrentPage(i + 1)} style={{ padding: '3px 9px', borderRadius: '3px', border: 'none', cursor: 'pointer', background: currentPage === i + 1 ? '#d32f2f' : '#444', color: '#fff' }}>{i + 1}</button>)}
             </div>
             <div ref={pageRef} style={{ flex: 1, overflow: 'auto', display: 'flex', justifyContent: 'center' }}>
@@ -256,5 +264,5 @@ function NewspaperStudioApp() {
 
 export default function App() {
   return <PanelGuard label="మెయిన్ యాప్"><NewspaperStudioApp /></PanelGuard>;
-    }
-      
+        }
+            
