@@ -16,15 +16,14 @@ import { buildPageTwoFlowElements } from './utils/pageTwoFlowHelper';
 
 export { isNewsGridType, calculateSingleLineFontSize } from './utils/appLayoutHelpers';
 
-class SafeRenderBoundary extends React.Component {
+class PanelGuard extends React.Component {
   constructor(props) { super(props); this.state = { error: null }; }
   static getDerivedStateFromError(error) { return { error }; }
   render() {
     if (this.state.error) {
       return (
-        <div style={{ padding: '20px', color: '#fff', background: '#2b1212', minHeight: '100vh' }}>
-          <h3>కోడ్‌లో చిన్న లోపం వచ్చింది:</h3>
-          <pre style={{ whiteSpace: 'pre-wrap', color: '#ffcdd2' }}>{String(this.state.error?.message || this.state.error)}</pre>
+        <div style={{ padding: '10px', background: '#3b1515', color: '#ffcdd2', fontSize: '12px', border: '1px solid #ef5350', margin: '4px' }}>
+          <strong>{this.props.label || 'ప్యానెల్'} లోపం:</strong> {String(this.state.error?.message || this.state.error)}
         </div>
       );
     }
@@ -195,18 +194,32 @@ function NewspaperStudioApp() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: '#1e1e1e' }}>
-      {activeMode === 'MASTER'
-        ? <MasterToolbar paperSize={paperSize} pageCount={pageCount} savedMastersCount={savedMasters.length} onSaveMaster={handleSaveNamedMasterLayout} onToggleSavedMasters={() => setShowSavedMastersPanel(p => !p)} onOpenDaily={() => { openDailyLayout(selectedMasterId || 'default'); setActiveMode('DAILY'); }} onOpenPdf={() => setShowPdfModal(true)} />
-        : <DailyToolbar activeMasterName={savedMasters.find(m => m.id === selectedMasterId)?.name || 'మాస్టర్ లేఅవుట్'} onBackToMaster={() => setActiveMode('MASTER')} onOpenPdf={() => setShowPdfModal(true)} />}
+      <PanelGuard label="టాప్ టూల్‌బార్">
+        {activeMode === 'MASTER'
+          ? <MasterToolbar paperSize={paperSize} pageCount={pageCount} savedMastersCount={savedMasters.length} onSaveMaster={handleSaveNamedMasterLayout} onToggleSavedMasters={() => setShowSavedMastersPanel(p => !p)} onOpenDaily={() => { openDailyLayout(selectedMasterId || 'default'); setActiveMode('DAILY'); }} onOpenPdf={() => setShowPdfModal(true)} />
+          : <DailyToolbar activeMasterName={savedMasters.find(m => m.id === selectedMasterId)?.name || 'మాస్టర్ లేఅవుట్'} onBackToMaster={() => setActiveMode('MASTER')} onOpenPdf={() => setShowPdfModal(true)} />}
+      </PanelGuard>
+
       {showSavedMastersPanel && savedMasters.length > 0 && (
         <div style={{ background: '#263238', color: '#fff', padding: '8px 14px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', fontSize: '12px' }}>
           <strong>సేవ్డ్ మాస్టర్లు:</strong>
           {savedMasters.map(m => <button key={m.id} onClick={() => { setSelectedMasterId(m.id); setPaperSize(m.paperSize || 'BROADSHEET'); setPageCount(m.pageCount || 1); setBgColor(m.bgColor || '#ffffff'); setSelectedFont(m.selectedFont || 'Gidugu'); setPagesElements(m.pagesElements || {}); setCurrentPage(1); }} style={{ padding: '4px 8px', background: selectedMasterId === m.id ? '#2e7d32' : '#455a64', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>{m.name}</button>)}
         </div>
       )}
-      {isMobileView && <MobileToolbar activePanel={mobilePanel} onSelectPanel={setMobilePanel} zoomPercent={Math.round(effectiveScale * 100)} onZoomIn={() => setZoomBoost(z => Math.min(0.6, +(z + 0.1).toFixed(2)))} onZoomOut={() => setZoomBoost(z => Math.max(-0.5, +(z - 0.1).toFixed(2)))} onResetZoom={() => setZoomBoost(0)} />}
+
+      {isMobileView && (
+        <PanelGuard label="మొబైల్ టూల్‌బార్">
+          <MobileToolbar activePanel={mobilePanel} onSelectPanel={setMobilePanel} zoomPercent={Math.round(effectiveScale * 100)} onZoomIn={() => setZoomBoost(z => Math.min(0.6, +(z + 0.1).toFixed(2)))} onZoomOut={() => setZoomBoost(z => Math.max(-0.5, +(z - 0.1).toFixed(2)))} onResetZoom={() => setZoomBoost(0)} />
+        </PanelGuard>
+      )}
+
       <div style={{ display: 'flex', flex: 1, flexDirection: isMobileView ? 'column' : 'row' }}>
-        {(!isMobileView || mobilePanel === 'TOOLS') && <LeftToolPanel activeTool={activeTool} selectedShape={selectedShape} selectedElement={selectedElementObj} onSelectTool={setActiveTool} onSelectShape={setSelectedShape} onUpdateSelectedElement={(patch) => selectedElementId && handleUpdateSingleElement(selectedElementId, patch)} onPageSizeChange={setPaperSize} onPageCountChange={setPageCount} onAutoPageSetup={handleAutoPageSetup} />}
+        {(!isMobileView || mobilePanel === 'TOOLS') && (
+          <PanelGuard label="లెఫ్ట్ ప్యానెల్">
+            <LeftToolPanel activeTool={activeTool} selectedShape={selectedShape} selectedElement={selectedElementObj} onSelectTool={setActiveTool} onSelectShape={setSelectedShape} onUpdateSelectedElement={(patch) => selectedElementId && handleUpdateSingleElement(selectedElementId, patch)} onPageSizeChange={setPaperSize} onPageCountChange={setPageCount} onAutoPageSetup={handleAutoPageSetup} />
+          </PanelGuard>
+        )}
+
         {(!isMobileView || mobilePanel === 'CANVAS') && (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
             <div style={{ padding: '6px 12px', background: '#252525', color: '#fff', display: 'flex', gap: '8px', alignItems: 'center', fontSize: '12px', flexWrap: 'wrap' }}>
@@ -214,19 +227,34 @@ function NewspaperStudioApp() {
               {[...Array(Math.max(1, Number(pageCount) || 1))].map((_, i) => <button key={i + 1} onClick={() => setCurrentPage(i + 1)} style={{ padding: '3px 9px', borderRadius: '3px', border: 'none', cursor: 'pointer', background: currentPage === i + 1 ? '#d32f2f' : '#444', color: '#fff' }}>{i + 1}</button>)}
             </div>
             <div ref={pageRef} style={{ flex: 1, overflow: 'auto', display: 'flex', justifyContent: 'center' }}>
-              <PageCanvas pageNumber={currentPage} bgColor={bgColor} selectedFont={selectedFont} dimensions={dimensions} onCanvasClick={handleCanvasClick} canvasElements={currentCanvasElements} onUpdateElement={handleUpdateSingleElement} onDeleteElement={(id) => { updateElementsOnCurrentPage(els => els.filter(el => el.id !== id)); if (selectedElementId === id) setSelectedElementId(null); }} selectedElementId={selectedElementId} onSelectElement={handleSelectElement} fontSize={activeDisplayFontSize} isMasterDesignMode={activeMode === 'MASTER'} activeTool={activeTool} selectedShape={selectedShape} onClearShape={() => setSelectedShape(null)} isMobileView={isMobileView} />
+              <PanelGuard label="వైట్ పేపర్ (కాన్వాస్)">
+                <PageCanvas pageNumber={currentPage} bgColor={bgColor} selectedFont={selectedFont} dimensions={dimensions} onCanvasClick={handleCanvasClick} canvasElements={currentCanvasElements} onUpdateElement={handleUpdateSingleElement} onDeleteElement={(id) => { updateElementsOnCurrentPage(els => els.filter(el => el.id !== id)); if (selectedElementId === id) setSelectedElementId(null); }} selectedElementId={selectedElementId} onSelectElement={handleSelectElement} fontSize={activeDisplayFontSize} isMasterDesignMode={activeMode === 'MASTER'} activeTool={activeTool} selectedShape={selectedShape} onClearShape={() => setSelectedShape(null)} isMobileView={isMobileView} />
+              </PanelGuard>
             </div>
           </div>
         )}
-        {(!isMobileView || mobilePanel === 'STYLE') && <RightStylePanel selectedFont={activeDisplayFont} fontSize={activeDisplayFontSize} onSelectFont={(f) => { setSelectedFont(f); if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontFamily: f }); window.dispatchEvent(new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'FONT_FAMILY', value: f, targetId: selectedElementId } })); }} onFontSizeChange={(s) => { setFontSize(s); if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontSize: s, manualFontSize: true }); }} onColorSelect={(type, color, mode) => { if (type === 'LIGHT' && !selectedElementId && mode !== 'TEXT_ONLY') setBgColor(color); else if (selectedElementId) handleUpdateSingleElement(selectedElementId, type === 'LIGHT' && mode !== 'TEXT_ONLY' ? { bgColor: color } : { color }); }} />}
+
+        {(!isMobileView || mobilePanel === 'STYLE') && (
+          <PanelGuard label="రైట్ ప్యానెల్">
+            <RightStylePanel selectedFont={activeDisplayFont} fontSize={activeDisplayFontSize} onSelectFont={(f) => { setSelectedFont(f); if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontFamily: f }); window.dispatchEvent(new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'FONT_FAMILY', value: f, targetId: selectedElementId } })); }} onFontSizeChange={(s) => { setFontSize(s); if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontSize: s, manualFontSize: true }); }} onColorSelect={(type, color, mode) => { if (type === 'LIGHT' && !selectedElementId && mode !== 'TEXT_ONLY') setBgColor(color); else if (selectedElementId) handleUpdateSingleElement(selectedElementId, type === 'LIGHT' && mode !== 'TEXT_ONLY' ? { bgColor: color } : { color }); }} />
+          </PanelGuard>
+        )}
       </div>
-      <BottomStyleBar activeTool={activeTool} selectedElementId={selectedElementId} onBoldStyle={(v) => { if (selectedElementId) handleUpdateSingleElement(selectedElementId, { boldStyle: v }); window.dispatchEvent(new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'BOLD', value: v, targetId: selectedElementId } })); }} onUnderline={() => { if (selectedElementId) handleUpdateSingleElement(selectedElementId, { underline: !selectedElementObj?.underline }); window.dispatchEvent(new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'UNDERLINE', targetId: selectedElementId } })); }} onAlign={(a) => { if (selectedElementId) handleUpdateSingleElement(selectedElementId, { textAlign: a === 'justifyCenter' ? 'center' : (a === 'justifyRight' ? 'right' : 'left') }); }} />
-      {showPdfModal && <ExportPdfModal onClose={() => setShowPdfModal(false)} pagesElements={pagesElements} paperSize={paperSize} bgColor={bgColor} selectedFont={selectedFont} />}
+
+      <PanelGuard label="బాటమ్ ప్యానెల్">
+        <BottomStyleBar activeTool={activeTool} selectedElementId={selectedElementId} onBoldStyle={(v) => { if (selectedElementId) handleUpdateSingleElement(selectedElementId, { boldStyle: v }); window.dispatchEvent(new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'BOLD', value: v, targetId: selectedElementId } })); }} onUnderline={() => { if (selectedElementId) handleUpdateSingleElement(selectedElementId, { underline: !selectedElementObj?.underline }); window.dispatchEvent(new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'UNDERLINE', targetId: selectedElementId } })); }} onAlign={(a) => { if (selectedElementId) handleUpdateSingleElement(selectedElementId, { textAlign: a === 'justifyCenter' ? 'center' : (a === 'justifyRight' ? 'right' : 'left') }); }} />
+      </PanelGuard>
+
+      {showPdfModal && (
+        <PanelGuard label="PDF మోడల్">
+          <ExportPdfModal onClose={() => setShowPdfModal(false)} pagesElements={pagesElements} paperSize={paperSize} bgColor={bgColor} selectedFont={selectedFont} />
+        </PanelGuard>
+      )}
     </div>
   );
 }
 
 export default function App() {
-  return <SafeRenderBoundary><NewspaperStudioApp /></SafeRenderBoundary>;
-                   }
-              
+  return <PanelGuard label="మెయిన్ యాప్"><NewspaperStudioApp /></PanelGuard>;
+    }
+      
