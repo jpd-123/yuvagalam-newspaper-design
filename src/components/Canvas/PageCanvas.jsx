@@ -10,7 +10,7 @@ export default function PageCanvas({
   dimensions = { width: '820px', minHeight: '1160px' }, onCanvasClick, canvasElements = [],
   onUpdateElement, onDeleteElement, selectedElementId, onSelectElement, fontSize = 12,
   isMasterDesignMode = false, volume = 1, issue = 12, activeTool = 'POINTER',
-  selectedShape = null, onClearShape, isMobileView = false
+  selectedShape = null, onClearShape, isMobileView = false, scale = 1
 }) {
   const { dateString } = getNewspaperDate();
   const canvasRef = useRef(null);
@@ -21,6 +21,7 @@ export default function PageCanvas({
   const pageMaxW = parseInt(dimensions?.width, 10) || 820;
   const pageMaxH = parseInt(dimensions?.minHeight, 10) || 1160;
   const innerRightLimit = Math.max(120, pageMaxW - 24);
+  const safeScale = Number.isFinite(scale) && scale > 0.1 ? scale : 1;
 
   const [draggingId, setDraggingId] = useState(null);
   const [resizingId, setResizingId] = useState(null);
@@ -82,8 +83,8 @@ export default function PageCanvas({
   const updateElementPositionOrSize = (clientX, clientY) => {
     if (!canvasRef.current || activeTool === 'TEXT' || selectedShape) return;
     const rect = canvasRef.current.getBoundingClientRect();
-    const pointerX = clientX - rect.left;
-    const pointerY = clientY - rect.top;
+    const pointerX = (clientX - rect.left) / safeScale;
+    const pointerY = (clientY - rect.top) / safeScale;
 
     if (draggingId) {
       const targetEl = canvasElements.find(el => el.id === draggingId);
@@ -127,6 +128,8 @@ export default function PageCanvas({
   };
 
   const boundedElements = canvasElements.map(clampElementToPaper);
+  const scaledOuterW = Math.round(pageMaxW * safeScale) + 32;
+  const scaledOuterH = Math.round(pageMaxH * safeScale) + 48;
 
   return (
     <div
@@ -134,49 +137,74 @@ export default function PageCanvas({
       onMouseUp={stopDragOrResize}
       onTouchMove={handleTouchMove}
       onTouchEnd={stopDragOrResize}
-      style={{ flex: 1, background: '#444', overflow: 'auto', padding: '16px', display: 'flex', justifyContent: 'center', boxSizing: 'border-box' }}
+      style={{
+        flex: 1,
+        width: '100%',
+        background: '#444',
+        overflow: 'auto',
+        padding: '16px',
+        boxSizing: 'border-box',
+        WebkitOverflowScrolling: 'touch'
+      }}
     >
       <div
-        ref={canvasRef}
-        onClick={(e) => {
-          if (selectedShape) { if (onCanvasClick) onCanvasClick(e); if (onClearShape) onClearShape(); return; }
-          if (activeTool === 'TEXT' || editingId !== null) return;
-          if (activeTool === 'POINTER') setEditingId(null);
-          if (onCanvasClick) onCanvasClick(e);
-        }}
         style={{
-          width: `${pageMaxW}px`, minHeight: `${pageMaxH}px`, background: bgColor,
-          boxShadow: '0 0 20px rgba(0,0,0,0.6)', padding: '20px', fontFamily: selectedFont,
-          boxSizing: 'border-box', position: 'relative',
-          cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' ? 'text' : 'default'),
-          userSelect: 'text', overflow: 'hidden'
+          width: `${scaledOuterW}px`,
+          minHeight: `${scaledOuterH}px`,
+          position: 'relative',
+          flexShrink: 0
         }}
       >
-        {pageNumber === 2 && (
-          <div style={{ background: '#fff8e1', borderLeft: '4px solid #d32f2f', padding: '5px 10px', marginBottom: '10px', fontSize: '12px', fontWeight: 'bold', color: '#b71c1c' }}>
-            మొదటి పేజీ తరువాయి
-          </div>
-        )}
-        {!isMasterDesignMode && (
-          <div style={{ borderBottom: '2px solid #333', paddingBottom: '8px', marginBottom: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 'bold', color: '#333' }}>
-            <div>సంపుటి: {volume} | సంచిక: {issue}</div>
-            <div style={{ color: '#d32f2f', fontSize: '14px' }}>{pageTitle || 'యువగళం దినపత్రిక'}</div>
-            <div>తేదీ: {dateString}</div>
-          </div>
-        )}
-        {children}
-        {boundedElements.map((el) => (
-          <CanvasElementItem
-            key={el.id} el={el} pageNumber={pageNumber} pageMaxW={pageMaxW} pageMaxH={pageMaxH}
-            canvasElements={boundedElements} selectedElementId={selectedElementId} selectedFont={selectedFont}
-            fontSize={fontSize} activeTool={activeTool} selectedShape={selectedShape} isMobileView={isMobileView}
-            editableRefs={editableRefs} setEditingId={setEditingId} setDraggingId={setDraggingId}
-            setDragOffset={setDragOffset} setResizingId={setResizingId} onSelectElement={onSelectElement}
-            onUpdateElement={onUpdateElement} onDeleteElement={onDeleteElement} saveCurrentSelection={saveCurrentSelection}
-            onImageFileChange={(e, targetEl) => processUploadedImage(e.target.files[0], targetEl, boundedElements, pageMaxW, pageMaxH, onUpdateElement)}
-          />
-        ))}
+        <div
+          ref={canvasRef}
+          onClick={(e) => {
+            if (selectedShape) { if (onCanvasClick) onCanvasClick(e); if (onClearShape) onClearShape(); return; }
+            if (activeTool === 'TEXT' || editingId !== null) return;
+            if (activeTool === 'POINTER') setEditingId(null);
+            if (onCanvasClick) onCanvasClick(e);
+          }}
+          style={{
+            width: `${pageMaxW}px`,
+            minHeight: `${pageMaxH}px`,
+            background: bgColor,
+            boxShadow: '0 0 20px rgba(0,0,0,0.6)',
+            padding: '20px',
+            fontFamily: selectedFont,
+            boxSizing: 'border-box',
+            position: 'relative',
+            transform: `scale(${safeScale})`,
+            transformOrigin: 'top left',
+            cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' ? 'text' : 'default'),
+            userSelect: 'text',
+            overflow: 'hidden'
+          }}
+        >
+          {pageNumber === 2 && (
+            <div style={{ background: '#fff8e1', borderLeft: '4px solid #d32f2f', padding: '5px 10px', marginBottom: '10px', fontSize: '12px', fontWeight: 'bold', color: '#b71c1c' }}>
+              మొదటి పేజీ తరువాయి
+            </div>
+          )}
+          {!isMasterDesignMode && (
+            <div style={{ borderBottom: '2px solid #333', paddingBottom: '8px', marginBottom: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 'bold', color: '#333' }}>
+              <div>సంపుటి: {volume} | సంచిక: {issue}</div>
+              <div style={{ color: '#d32f2f', fontSize: '14px' }}>{pageTitle || 'యువగళం దినపత్రిక'}</div>
+              <div>తేదీ: {dateString}</div>
+            </div>
+          )}
+          {children}
+          {boundedElements.map((el) => (
+            <CanvasElementItem
+              key={el.id} el={el} pageNumber={pageNumber} pageMaxW={pageMaxW} pageMaxH={pageMaxH}
+              canvasElements={boundedElements} selectedElementId={selectedElementId} selectedFont={selectedFont}
+              fontSize={fontSize} activeTool={activeTool} selectedShape={selectedShape} isMobileView={isMobileView}
+              editableRefs={editableRefs} setEditingId={setEditingId} setDraggingId={setDraggingId}
+              setDragOffset={setDragOffset} setResizingId={setResizingId} onSelectElement={onSelectElement}
+              onUpdateElement={onUpdateElement} onDeleteElement={onDeleteElement} saveCurrentSelection={saveCurrentSelection}
+              onImageFileChange={(e, targetEl) => processUploadedImage(e.target.files[0], targetEl, boundedElements, pageMaxW, pageMaxH, onUpdateElement)}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
-                                           }
+    }
