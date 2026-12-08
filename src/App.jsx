@@ -182,7 +182,7 @@ export default function App() {
       setShowPdfModal(true);
     }
   };
-  const buildPageTwoFlowElements = (page1Els) => {
+      const buildPageTwoFlowElements = (page1Els) => {
     const page1Rects = (page1Els || []).filter(el => isNewsGridType(el.type));
     const page1Photos = (page1Els || []).filter(el => el.type === 'PICTURE' || el.type === 'CIRCLE_PHOTO');
     const page1Headers = (page1Els || []).filter(el => el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE');
@@ -416,7 +416,7 @@ export default function App() {
       }
     }
   };
-            const findTargetNewsGrid = (elements, clickX, clickY) => {
+      const findTargetNewsGrid = (elements, clickX, clickY) => {
     const rectGrids = elements.filter(el => isNewsGridType(el.type));
     if (rectGrids.length === 0) return null;
     const containing = rectGrids.find(g => clickX >= g.x - 20 && clickX <= g.x + g.width + 20 && clickY >= g.y - 120 && clickY <= g.y + g.height + 20);
@@ -496,6 +496,7 @@ export default function App() {
     setPagesElements(prev => {
       const pageEls = prev[currentPage] || [];
       const targetEl = pageEls.find(el => el.id === id);
+      const isPhotoEl = targetEl && (targetEl.type === 'PICTURE' || targetEl.type === 'CIRCLE_PHOTO');
       const isResizingGrid = targetEl && isNewsGridType(targetEl.type) && typeof updates.width === 'number';
 
       const updatedEls = pageEls.map(el => {
@@ -503,12 +504,22 @@ export default function App() {
           const nextEl = { ...el, ...updates };
           const curW = Math.max(60, Math.min(rawPaperWidth - 40, nextEl.width || 160));
           const curH = Math.max(24, Math.min(rawPaperHeight - 40, nextEl.height || 100));
-          nextEl.width = curW;
-          nextEl.height = curH;
-          nextEl.x = Math.max(20, Math.min(rawPaperWidth - curW - 20, nextEl.x || 20));
-          nextEl.y = Math.max(20, Math.min(rawPaperHeight - curH - 20, nextEl.y || 20));
+          if (nextEl.type === 'CIRCLE_PHOTO') {
+            const squareSize = Math.max(60, Math.min(curW, curH, rawPaperWidth - 40, rawPaperHeight - 40));
+            nextEl.width = squareSize;
+            nextEl.height = squareSize;
+          } else {
+            nextEl.width = curW;
+            nextEl.height = curH;
+          }
+          nextEl.x = Math.max(20, Math.min(rawPaperWidth - nextEl.width - 20, nextEl.x || 20));
+          nextEl.y = Math.max(20, Math.min(rawPaperHeight - nextEl.height - 20, nextEl.y || 20));
+          if (isPhotoEl) {
+            if (typeof updates.photoZoom === 'number') nextEl.photoZoom = Math.max(1, Math.min(3, +updates.photoZoom.toFixed(1)));
+            if (typeof updates.photoOffsetY === 'number') nextEl.photoOffsetY = Math.max(-80, Math.min(80, updates.photoOffsetY));
+          }
           if ((nextEl.type === 'HEADLINE' || nextEl.type === 'SUB_HEADLINE') && nextEl.singleLine && !updates.manualFontSize) {
-            nextEl.fontSize = calculateSingleLineFontSize(nextEl.text, curW, nextEl.type === 'SUB_HEADLINE');
+            nextEl.fontSize = calculateSingleLineFontSize(nextEl.text, nextEl.width, nextEl.type === 'SUB_HEADLINE');
           }
           return nextEl;
         }
@@ -597,7 +608,7 @@ export default function App() {
               ))}
             </span>
           </div>
-                    {isMobileView && (
+                                               {isMobileView && (
             <div style={{ display: 'flex', background: '#333', borderBottom: '1px solid #555' }}>
               <button onClick={() => setMobilePanel('CANVAS')} style={{ flex: 1, padding: '8px', background: mobilePanel === 'CANVAS' ? '#2e7d32' : '#333', color: '#fff', border: 'none', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}>📄 వైట్ పేపర్ వ్యూ</button>
               <button onClick={() => setMobilePanel('LEFT')} style={{ flex: 1, padding: '8px', background: mobilePanel === 'LEFT' ? '#1976d2' : '#333', color: '#fff', border: 'none', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}>🛠 టూల్స్ & గ్రిడ్స్</button>
@@ -635,4 +646,4 @@ export default function App() {
       {showPdfModal && <ExportPdfModal pageRef={pageRef} onClose={() => setShowPdfModal(false)} />}
     </div>
   );
-                           }
+          }
