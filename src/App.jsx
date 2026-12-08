@@ -9,31 +9,29 @@ import { BottomStyleBar } from './components/Panels/BottomStyleBar';
 import PageCanvas from './components/Canvas/PageCanvas';
 import { ExportPdfModal } from './components/Modals/ExportPdfModal';
 import {
-  SAVED_MASTERS_STORAGE_KEY,
-  isNewsGridType,
-  calculateSingleLineFontSize,
-  splitPageOneNewsAndContinuation,
-  getPaperDimensionsFromSize,
-  findTargetNewsGrid
+  SAVED_MASTERS_STORAGE_KEY, isNewsGridType, calculateSingleLineFontSize,
+  splitPageOneNewsAndContinuation, getPaperDimensionsFromSize, findTargetNewsGrid
 } from './utils/appLayoutHelpers';
 import { buildPageTwoFlowElements } from './utils/pageTwoFlowHelper';
 
 export { isNewsGridType, calculateSingleLineFontSize } from './utils/appLayoutHelpers';
 
 export default function App() {
-  const { activeMode, openDailyLayout, setActiveMode } = useMasterStore();
+  const store = useMasterStore ? useMasterStore() : {};
+  const activeMode = store?.activeMode === 'DAILY' ? 'DAILY' : 'MASTER';
+  const openDailyLayout = store?.openDailyLayout || (() => {});
+  const setActiveMode = store?.setActiveMode || (() => {});
+
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [paperSize, setPaperSize] = useState('BROADSHEET');
   const [pageCount, setPageCount] = useState(1);
   const [currentPage, setCurrentPage] = useState(1);
-
   const [activeTool, setActiveTool] = useState('POINTER');
   const [selectedShape, setSelectedShape] = useState(null);
   const [bgColor, setBgColor] = useState('#ffffff');
   const [textColor, setTextColor] = useState('#000000');
   const [selectedFont, setSelectedFont] = useState('Gidugu');
   const [fontSize, setFontSize] = useState(12);
-
   const [pagesElements, setPagesElements] = useState({});
   const [selectedElementId, setSelectedElementId] = useState(null);
   const [savedMasters, setSavedMasters] = useState(() => {
@@ -64,8 +62,8 @@ export default function App() {
   const dimensions = getPaperDimensionsFromSize(paperSize);
   const rawPaperWidth = parseInt(dimensions.width, 10) || 820;
   const rawPaperHeight = parseInt(dimensions.minHeight, 10) || 1160;
-  const fitScale = isMobileView ? Math.max(0.25, Math.min(1, (screenWidth - 24) / rawPaperWidth)) : 1;
-  const effectiveScale = isMobileView ? Math.max(0.25, Math.min(1.5, +(fitScale + zoomBoost).toFixed(2))) : 1;
+  const fitScale = isMobileView ? Math.max(0.28, Math.min(1, (screenWidth - 20) / rawPaperWidth)) : 1;
+  const effectiveScale = isMobileView ? Math.max(0.28, Math.min(1.5, +(fitScale + zoomBoost).toFixed(2))) : 1;
 
   const handleSaveNamedMasterLayout = () => {
     const defaultName = `మాస్టర్ లేఅవుట్ ${savedMasters.length + 1}`;
@@ -79,22 +77,7 @@ export default function App() {
     setSavedMasters(prev => [record, ...prev]);
     setSelectedMasterId(record.id);
     setShowSavedMastersPanel(true);
-    alert(`"${finalName}" పేరుతో మాస్టర్ లేఅవుట్ సేవ్ అయింది! డైలీ న్యూస్ & PDF కోసం సిద్ధంగా ఉంది.`);
-  };
-
-  const handleLoadMasterLayout = (masterId, goToDaily = false, openPdf = false) => {
-    const found = savedMasters.find(item => item.id === masterId);
-    if (!found) return;
-    setSelectedMasterId(found.id);
-    setPaperSize(found.paperSize || 'BROADSHEET');
-    setPageCount(found.pageCount || 1);
-    setCurrentPage(1);
-    setBgColor(found.bgColor || '#ffffff');
-    setSelectedFont(found.selectedFont || 'Gidugu');
-    setPagesElements(found.pagesElements || {});
-    setSelectedElementId(null);
-    if (goToDaily) { openDailyLayout(found.id); setActiveMode('DAILY'); }
-    if (openPdf) setShowPdfModal(true);
+    alert(`"${finalName}" పేరుతో మాస్టర్ లేఅవుట్ సేవ్ అయింది!`);
   };
 
   const syncPageTwoFromPageOne = (nextPage1Els) => {
@@ -153,41 +136,29 @@ export default function App() {
   const handleAutoPageSetup = () => {
     const pageEls = pagesElements[currentPage] || [];
     const baseBodyPt = paperSize === 'BROADSHEET' ? 11 : (paperSize === 'A3 సైజ్' ? 10 : 11);
-    let yCursor = 75;
+    let yCursor = 80;
+    const colWidth = Math.max(220, rawPaperWidth - 60);
     const fittedEls = pageEls.map((el) => {
       if (!isNewsGridType(el.type)) return el;
       const textLen = (el.text || '').length;
-      const maxW = Math.max(160, rawPaperWidth - 60);
-      const w = Math.min(maxW, Math.max(150, el.width || 240));
-      const charsPerLine = Math.max(18, Math.floor((w - 16) / (baseBodyPt * 0.78)));
+      const w = el.type === 'SINGLE_COL' ? Math.min(colWidth, Math.max(240, el.width || 300)) : colWidth;
+      const charsPerLine = Math.max(20, Math.floor((w - 16) / (baseBodyPt * 0.78)));
       const neededLines = Math.max(5, Math.ceil(textLen / charsPerLine) + 1);
       const neededHeight = Math.min(Math.max(140, rawPaperHeight - yCursor - 40), Math.max(130, neededLines * (baseBodyPt * 1.4) + 28));
-      const updated = { ...el, x: Math.max(20, Math.min(rawPaperWidth - w - 20, el.x || 30)), y: yCursor, width: w, height: neededHeight, fontSize: baseBodyPt, manualFontSize: true };
+      const updated = { ...el, x: 30, y: yCursor, width: w, height: neededHeight, fontSize: baseBodyPt, manualFontSize: true };
       yCursor += neededHeight + 16;
       return updated;
     });
     if (currentPage === 1) syncPageTwoFromPageOne(fittedEls);
     else setPagesElements(prev => ({ ...prev, [currentPage]: fittedEls }));
     setFontSize(baseBodyPt);
-    alert(`ఆటో పేజీ సెటప్ పూర్తయింది! బాడీ సైజ్ ${baseBodyPt}pt గా సెట్ అయింది.`);
   };
 
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedElementId !== null) {
-        if (['TEXTAREA', 'INPUT'].includes(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
-        updateElementsOnCurrentPage(els => els.filter(el => el.id !== selectedElementId));
-        setSelectedElementId(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedElementId, currentPage, pagesElements, pageCount]);
-    const handleCanvasClick = (e) => {
+  const handleCanvasClick = (e) => {
     if (!selectedShape) return;
     const canvasRect = e.currentTarget.getBoundingClientRect();
-    const x = Math.max(20, Math.min(rawPaperWidth - 60, (e.clientX - canvasRect.left) / effectiveScale));
-    const y = Math.max(20, Math.min(rawPaperHeight - 60, (e.clientY - canvasRect.top) / effectiveScale));
+    const x = Math.max(24, Math.min(rawPaperWidth - 80, (e.clientX - canvasRect.left) / effectiveScale));
+    const y = Math.max(24, Math.min(rawPaperHeight - 80, (e.clientY - canvasRect.top) / effectiveScale));
 
     const isHeadline = selectedShape === 'HEADLINE';
     const isSubHeadline = selectedShape === 'SUB_HEADLINE';
@@ -197,27 +168,27 @@ export default function App() {
     const basePageEls = pagesElements[currentPage] || [];
     const targetGrid = (isHeadline || isSubHeadline || isPhoto) ? findTargetNewsGrid(basePageEls, x, y) : null;
 
-    let photoWidth = isCirclePhoto ? 115 : 135;
-    let photoHeight = isCirclePhoto ? 115 : 110;
-    let photoX = Math.max(20, Math.min(rawPaperWidth - photoWidth - 20, x - 60));
-    let photoY = Math.max(20, Math.min(rawPaperHeight - photoHeight - 20, y - 50));
+    let photoW = isCirclePhoto ? 110 : 130;
+    let photoH = isCirclePhoto ? 110 : 105;
+    let photoX = Math.max(24, Math.min(rawPaperWidth - photoW - 24, x - 50));
+    let photoY = Math.max(24, Math.min(rawPaperHeight - photoH - 24, y - 40));
 
     if (isPhoto && targetGrid) {
-      const autoW = Math.max(80, Math.min(Math.round(targetGrid.width * 0.4), 165));
-      photoWidth = autoW;
-      photoHeight = isCirclePhoto ? autoW : Math.max(70, Math.min(Math.round(targetGrid.height * 0.52), 140));
-      photoX = Math.max(20, Math.min(rawPaperWidth - photoWidth - 20, targetGrid.x + Math.max(4, targetGrid.width - photoWidth - 6)));
-      photoY = Math.max(20, Math.min(rawPaperHeight - photoHeight - 20, targetGrid.y + 4));
+      const autoW = Math.max(80, Math.min(Math.round(targetGrid.width * 0.36), 150));
+      photoW = autoW;
+      photoH = isCirclePhoto ? autoW : Math.max(70, Math.min(Math.round(targetGrid.height * 0.5), 130));
+      photoX = Math.max(24, Math.min(rawPaperWidth - photoW - 24, targetGrid.x + Math.max(6, targetGrid.width - photoW - 8)));
+      photoY = Math.max(24, Math.min(rawPaperHeight - photoH - 24, targetGrid.y + 6));
     }
 
-    const gridDims = selectedShape === 'SINGLE_COL' ? [185, 220]
-      : (selectedShape === 'DOUBLE_COL' ? [360, 220]
-        : ((selectedShape === 'L_SHAPE' || selectedShape === 'L_SHAPE_OPP') ? [360, 250] : [240, 180]));
-    const maxGridW = Math.max(140, rawPaperWidth - 40);
-    const linkedWidth = targetGrid ? Math.min(targetGrid.width, maxGridW) : Math.min(maxGridW, (isHeadline || isSubHeadline ? 320 : (isGrid ? gridDims[0] : photoWidth)));
-    const linkedX = targetGrid ? Math.max(20, Math.min(rawPaperWidth - linkedWidth - 20, targetGrid.x)) : Math.max(20, Math.min(rawPaperWidth - linkedWidth - 20, x - 90));
+    const gridDims = selectedShape === 'SINGLE_COL' ? [260, 200]
+      : (selectedShape === 'DOUBLE_COL' ? [420, 220]
+        : ((selectedShape === 'L_SHAPE' || selectedShape === 'L_SHAPE_OPP') ? [420, 250] : [260, 180]));
+    const maxW = Math.max(160, rawPaperWidth - 48);
+    const linkedWidth = targetGrid ? Math.min(targetGrid.width, maxW) : Math.min(maxW, (isHeadline || isSubHeadline ? 340 : (isGrid ? gridDims[0] : photoW)));
+    const linkedX = targetGrid ? Math.max(24, Math.min(rawPaperWidth - linkedWidth - 24, targetGrid.x)) : 24;
 
-    let nextY = targetGrid ? targetGrid.y : Math.max(20, y - 25);
+    let nextY = targetGrid ? targetGrid.y : Math.max(75, y - 20);
     if ((isHeadline || isSubHeadline) && targetGrid) {
       const headers = basePageEls.filter(el => (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') && (el.parentRectId === targetGrid.id || Math.abs(el.x - targetGrid.x) < 25));
       if (headers.length > 0) nextY = Math.max(...headers.map(h => h.y + h.height));
@@ -225,11 +196,11 @@ export default function App() {
 
     const defaultText = isHeadline ? 'హెడ్‌లైన్ ఇక్కడ టైప్ చేయండి...' : (isSubHeadline ? 'సబ్-హెడ్‌లైన్ టైప్ చేయండి...' : '');
     const autoSize = isHeadline ? calculateSingleLineFontSize(defaultText, linkedWidth, false) : (isSubHeadline ? calculateSingleLineFontSize(defaultText, linkedWidth, true) : 12);
-    const rawH = selectedShape === 'DIVIDER' ? 4 : (isPhoto ? photoHeight : (isHeadline ? 42 : (isSubHeadline ? 32 : gridDims[1])));
+    const rawH = selectedShape === 'DIVIDER' ? 4 : (isPhoto ? photoH : (isHeadline ? 42 : (isSubHeadline ? 32 : gridDims[1])));
 
     const newEl = {
       id: Date.now(), type: selectedShape, x: isPhoto ? photoX : linkedX, y: isPhoto ? photoY : nextY,
-      width: isPhoto ? photoWidth : linkedWidth, height: Math.max(4, Math.min(Math.max(20, rawPaperHeight - 40 - (isPhoto ? photoY : nextY)), rawH)),
+      width: isPhoto ? photoW : linkedWidth, height: Math.max(4, Math.min(Math.max(20, rawPaperHeight - 48 - (isPhoto ? photoY : nextY)), rawH)),
       text: '', fontSize: autoSize, manualFontSize: isHeadline || isSubHeadline, fontFamily: selectedFont,
       color: textColor, bgColor: 'transparent', parentRectId: targetGrid ? targetGrid.id : null, singleLine: isHeadline || isSubHeadline
     };
@@ -241,18 +212,18 @@ export default function App() {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', background: '#1e1e1e' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: '#1e1e1e' }}>
       {activeMode === 'MASTER' ? (
         <MasterToolbar paperSize={paperSize} pageCount={pageCount} savedMastersCount={savedMasters.length}
           onSaveMaster={handleSaveNamedMasterLayout} onToggleSavedMasters={() => setShowSavedMastersPanel(p => !p)}
-          onOpenDaily={() => setActiveMode('DAILY')} onOpenPdf={() => setShowPdfModal(true)} />
+          onOpenDaily={() => { openDailyLayout(selectedMasterId || 'default'); setActiveMode('DAILY'); }} onOpenPdf={() => setShowPdfModal(true)} />
       ) : (
         <DailyToolbar activeMasterName={savedMasters.find(m => m.id === selectedMasterId)?.name || 'మాస్టర్ లేఅవుట్'}
           onBackToMaster={() => setActiveMode('MASTER')} onOpenPdf={() => setShowPdfModal(true)} />
       )}
       {isMobileView && <MobileToolbar activePanel={mobilePanel} onSelectPanel={setMobilePanel} zoomPercent={Math.round(effectiveScale * 100)}
         onZoomIn={() => setZoomBoost(z => Math.min(0.6, +(z + 0.1).toFixed(2)))} onZoomOut={() => setZoomBoost(z => Math.max(-0.5, +(z - 0.1).toFixed(2)))} onResetZoom={() => setZoomBoost(0)} />}
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <div style={{ display: 'flex', flex: 1, flexDirection: isMobileView ? 'column' : 'row' }}>
         {(!isMobileView || mobilePanel === 'TOOLS') && (
           <LeftToolPanel activeTool={activeTool} selectedShape={selectedShape} selectedElement={selectedElementObj}
             onSelectTool={setActiveTool} onSelectShape={setSelectedShape}
@@ -260,8 +231,8 @@ export default function App() {
             onPageSizeChange={setPaperSize} onPageCountChange={setPageCount} onAutoPageSetup={handleAutoPageSetup} />
         )}
         {(!isMobileView || mobilePanel === 'CANVAS') && (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <div style={{ padding: '6px 12px', background: '#252525', color: '#fff', display: 'flex', gap: '8px', alignItems: 'center', fontSize: '12px' }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+            <div style={{ padding: '6px 12px', background: '#252525', color: '#fff', display: 'flex', gap: '8px', alignItems: 'center', fontSize: '12px', flexWrap: 'wrap' }}>
               <span>పేజీ:</span>
               {[...Array(Math.max(1, Number(pageCount) || 1))].map((_, i) => (
                 <button key={i + 1} onClick={() => setCurrentPage(i + 1)}
@@ -295,4 +266,5 @@ export default function App() {
       {showPdfModal && <ExportPdfModal onClose={() => setShowPdfModal(false)} pagesElements={pagesElements} paperSize={paperSize} bgColor={bgColor} selectedFont={selectedFont} />}
     </div>
   );
-              }
+                }
+                                                        
