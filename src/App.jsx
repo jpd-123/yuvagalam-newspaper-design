@@ -264,5 +264,5 @@ function NewspaperStudioApp() {
 
 export default function App() {
   return <PanelGuard label="మెయిన్ యాప్"><NewspaperStudioApp /></PanelGuard>;
-        }
+    }
             
