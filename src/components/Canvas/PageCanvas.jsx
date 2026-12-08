@@ -69,7 +69,6 @@ export default function PageCanvas({
     }
     return null;
   };
-
   const getBoldCssValues = (boldType) => {
     if (boldType === 'EXTRA_BOLD') {
       return { fontWeight: '900', webkitTextStroke: '0.6px currentColor', textShadow: '0.6px 0.6px 0px rgba(0,0,0,0.35)' };
@@ -122,6 +121,7 @@ export default function PageCanvas({
     lastStyledSpanRef.current = span;
     return true;
   };
+
   useEffect(() => {
     const handleInsertBullet = (e) => {
       const bulletChar = e.detail?.bullet || '•';
@@ -229,8 +229,7 @@ export default function PageCanvas({
     window.addEventListener('SATHVIKA_APPLY_FORMAT', handleExternalFormat);
     return () => window.removeEventListener('SATHVIKA_APPLY_FORMAT', handleExternalFormat);
   }, [selectedElementId, editingId, onUpdateElement, canvasElements]);
-
-  const handleMouseMove = (e) => {
+        const handleMouseMove = (e) => {
     if (!canvasRef.current || activeTool === 'TEXT' || selectedShape) return;
     const rect = canvasRef.current.getBoundingClientRect();
     const mouseX = e.clientX - rect.left;
@@ -279,7 +278,8 @@ export default function PageCanvas({
   const handleTextSelection = () => {
     saveCurrentSelection();
   };
-          const handleImageUpload = (e, el) => {
+
+  const handleImageUpload = (e, el) => {
     const file = e.target.files[0];
     if (!file) return;
 
@@ -363,8 +363,141 @@ export default function PageCanvas({
       other.y + other.height > textEl.y
     );
   };
+  const handleMouseMove = (e) => {
+    if (!canvasRef.current || activeTool === 'TEXT' || selectedShape) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
 
-  return (
+    if (draggingId) {
+      const targetEl = canvasElements.find(el => el.id === draggingId);
+      const elW = targetEl?.width || 120;
+      const elH = targetEl?.height || 60;
+      const newX = Math.max(20, Math.min(pageMaxW - elW - 20, mouseX - dragOffset.x));
+      const newY = Math.max(20, Math.min(pageMaxH - elH - 20, mouseY - dragOffset.y));
+      if (onUpdateElement) onUpdateElement(draggingId, { x: newX, y: newY });
+    } else if (resizingId) {
+      const targetEl = canvasElements.find(el => el.id === resizingId);
+      if (targetEl) {
+        const parentGrid =
+          (targetEl.type === 'HEADLINE' || targetEl.type === 'SUB_HEADLINE')
+            ? canvasElements.find(g => isNewsGridType(g.type) && (g.id === targetEl.parentRectId || Math.abs(g.x - targetEl.x) < 25))
+            : null;
+
+        const maxRightBound = pageMaxW - 20 - targetEl.x;
+        const maxAllowedWidth = parentGrid ? Math.min(parentGrid.width, maxRightBound) : Math.max(100, maxRightBound);
+        const rawWidth = Math.max(70, Math.min(maxAllowedWidth, mouseX - targetEl.x));
+        const newWidth =
+          (targetEl.type === 'HEADLINE' || targetEl.type === 'SUB_HEADLINE') && parentGrid
+            ? Math.min(maxAllowedWidth, rawWidth)
+            : rawWidth;
+
+        const maxBottomBound = Math.max(30, pageMaxH - 20 - targetEl.y);
+        const newHeight = Math.max(28, Math.min(maxBottomBound, mouseY - targetEl.y));
+        if (targetEl.type === 'CIRCLE_PHOTO' || targetEl.type === 'CIRCLE') {
+          const size = Math.max(60, Math.min(newWidth, newHeight, maxAllowedWidth, maxBottomBound));
+          if (onUpdateElement) onUpdateElement(resizingId, { width: size, height: size });
+        } else {
+          if (onUpdateElement) onUpdateElement(resizingId, { width: newWidth, height: newHeight });
+        }
+      }
+    }
+  };
+
+  const handleMouseUp = () => {
+    setDraggingId(null);
+    setResizingId(null);
+  };
+
+  const handleTextSelection = () => {
+    saveCurrentSelection();
+  };
+
+  const handleImageUpload = (e, el) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = () => {
+        const isVertical = img.height > img.width;
+        const aspectRatio = img.width / img.height;
+
+        const parentGrid = canvasElements.find(
+          g =>
+            isNewsGridType(g.type) &&
+            el.x >= g.x - 15 &&
+            el.x <= g.x + g.width + 15 &&
+            el.y >= g.y - 15 &&
+            el.y <= g.y + g.height + 15
+        );
+
+        if (el.type === 'CIRCLE_PHOTO') {
+          const maxDiam = parentGrid
+            ? Math.max(80, Math.min(Math.round(parentGrid.width * 0.36), Math.round(parentGrid.height * 0.55), 140))
+            : Math.max(el.width || 110, 110);
+          const nextX = parentGrid
+            ? Math.max(20, Math.min(pageMaxW - maxDiam - 20, parentGrid.x + Math.max(4, parentGrid.width - maxDiam - 6)))
+            : el.x;
+          const nextY = parentGrid
+            ? Math.max(20, Math.min(pageMaxH - maxDiam - 20, parentGrid.y + 4))
+            : el.y;
+
+          if (onUpdateElement) {
+            onUpdateElement(el.id, {
+              imageUrl: event.target.result,
+              x: nextX,
+              y: nextY,
+              width: maxDiam,
+              height: maxDiam,
+              photoZoom: 1,
+              photoOffsetY: 0,
+              isVerticalPhoto: isVertical
+            });
+          }
+        } else {
+          const targetW = parentGrid
+            ? Math.max(85, Math.min(Math.round(parentGrid.width * 0.4), 165))
+            : (el.width || 135);
+          const rawH = Math.round(targetW / (aspectRatio || 1.2));
+          const targetH = parentGrid
+            ? Math.max(70, Math.min(rawH, Math.round(parentGrid.height * 0.55), 145))
+            : rawH;
+          const nextX = parentGrid
+            ? Math.max(20, Math.min(pageMaxW - targetW - 20, parentGrid.x + Math.max(4, parentGrid.width - targetW - 6)))
+            : el.x;
+          const nextY = parentGrid
+            ? Math.max(20, Math.min(pageMaxH - targetH - 20, parentGrid.y + 4))
+            : el.y;
+
+          if (onUpdateElement) {
+            onUpdateElement(el.id, {
+              imageUrl: event.target.result,
+              x: nextX,
+              y: nextY,
+              width: targetW,
+              height: targetH,
+              isVerticalPhoto: isVertical
+            });
+          }
+        }
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const getOverlappingImages = (textEl) => {
+    return canvasElements.filter(other => 
+      (other.type === 'PICTURE' || other.type === 'CIRCLE_PHOTO') &&
+      other.x < textEl.x + textEl.width &&
+      other.x + other.width > textEl.x &&
+      other.y < textEl.y + textEl.height &&
+      other.y + other.height > textEl.y
+    );
+  };
+    return (
     <div 
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -412,7 +545,6 @@ export default function PageCanvas({
             <div>తేదీ: {dateString}</div>
           </div>
         )}
-
         {children}
 
         {canvasElements.map((el) => {
@@ -477,7 +609,7 @@ export default function PageCanvas({
               : (isGrid && !hasLinkedHeaders ? '1px dashed #bbb' : 'none');
 
           const borderStyle = isSelected ? '1.5px solid #1976d2' : gridBorderStyle;
-                  return (
+                                                           return (
             <div
               key={el.id}
               onMouseDown={(e) => {
@@ -653,8 +785,7 @@ export default function PageCanvas({
                   </button>
                 </div>
               )}
-
-              {isSelected && isMobileView && !selectedShape && (
+                              {isSelected && isMobileView && !selectedShape && (
                 <div
                   onMouseDown={(e) => e.stopPropagation()}
                   onClick={(e) => e.stopPropagation()}
@@ -797,9 +928,10 @@ export default function PageCanvas({
                   )}
                 </div>
               )}
+                                  {el.type === 'DIVIDER' && (
+                <div style={{ width: '100%', height: '2px', background: el.color || '#000' }} />
+              )}
 
-              {el.type === 'DIVIDER' && <div style={{ width: '100%', height: '2px', background: el.color || '#000' }} />}
-              
               {isTextEditableBox && (
                 <div
                   style={{
@@ -904,4 +1036,56 @@ export default function PageCanvas({
                       width: '100%',
                       maxWidth: '100%',
                       minHeight: '100%',
-               
+                      margin: 0,
+                      padding: '1px 0',
+                      outline: 'none',
+                      caretColor: '#000000',
+                      fontFamily: activeElFont,
+                      fontSize: `${activePtSize}pt`,
+                      color: el.color || '#000',
+                      fontWeight: elBoldCss.fontWeight,
+                      WebkitTextStroke: elBoldCss.webkitTextStroke,
+                      textShadow: elBoldCss.textShadow,
+                      textDecoration: el.underline ? 'underline' : 'none',
+                      columnCount: el.type === 'DOUBLE_COL' ? 2 : 1,
+                      columnGap: el.type === 'DOUBLE_COL' ? '12px' : '0px',
+                      lineHeight: isHeader ? '1.35' : '1.4',
+                      wordBreak: 'break-word',
+                      overflowWrap: 'anywhere',
+                      cursor: selectedShape ? 'crosshair' : 'text',
+                      userSelect: 'text',
+                      whiteSpace: isHeader ? 'nowrap' : 'normal',
+                      overflow: 'hidden',
+                      textOverflow: isHeader ? 'ellipsis' : 'clip'
+                    }}
+                  >
+                    {flowResult.page1Content || (el.type === 'HEADLINE' ? "హెడ్‌లైన్ ఇక్కడ టైప్ చేయండి..." : (el.type === 'SUB_HEADLINE' ? "సబ్-హెడ్‌లైన్ టైప్ చేయండి..." : "ఇక్కడ మీ వార్త టైప్ చేయండి..."))}
+                  </div>
+                </div>
+              )}
+
+              {isSelected && activeTool === 'POINTER' && !selectedShape && (
+                <div
+                  onMouseDown={(e) => { e.stopPropagation(); setResizingId(el.id); }}
+                  title="లాగి సైజ్ పెంచండి / తగ్గించండి"
+                  style={{
+                    position: 'absolute',
+                    right: '-6px',
+                    bottom: '-6px',
+                    width: '12px',
+                    height: '12px',
+                    background: '#1976d2',
+                    border: '2px solid #fff',
+                    borderRadius: '50%',
+                    cursor: 'nwse-resize',
+                    zIndex: 60
+                  }}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+                      }
