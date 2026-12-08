@@ -16,8 +16,24 @@ import { buildPageTwoFlowElements } from './utils/pageTwoFlowHelper';
 
 export { isNewsGridType, calculateSingleLineFontSize } from './utils/appLayoutHelpers';
 
-export default function App() {
-  const store = useMasterStore ? useMasterStore() : {};
+class SafeRenderBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  render() {
+    if (this.state.error) {
+      return (
+        <div style={{ padding: '20px', color: '#fff', background: '#2b1212', minHeight: '100vh' }}>
+          <h3>కోడ్‌లో చిన్న లోపం వచ్చింది:</h3>
+          <pre style={{ whiteSpace: 'pre-wrap', color: '#ffcdd2' }}>{String(this.state.error?.message || this.state.error)}</pre>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function NewspaperStudioApp() {
+  const store = typeof useMasterStore === 'function' ? useMasterStore() : {};
   const activeMode = store?.activeMode === 'DAILY' ? 'DAILY' : 'MASTER';
   const openDailyLayout = store?.openDailyLayout || (() => {});
   const setActiveMode = store?.setActiveMode || (() => {});
@@ -35,10 +51,7 @@ export default function App() {
   const [pagesElements, setPagesElements] = useState({});
   const [selectedElementId, setSelectedElementId] = useState(null);
   const [savedMasters, setSavedMasters] = useState(() => {
-    try {
-      const raw = localStorage.getItem(SAVED_MASTERS_STORAGE_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch { return []; }
+    try { const raw = localStorage.getItem(SAVED_MASTERS_STORAGE_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; }
   });
   const [selectedMasterId, setSelectedMasterId] = useState('');
   const [showSavedMastersPanel, setShowSavedMastersPanel] = useState(false);
@@ -70,10 +83,7 @@ export default function App() {
     const enteredName = typeof window !== 'undefined' ? window.prompt('ఈ మాస్టర్ లేఅవుట్‌కు ఒక పేరు పెట్టండి:', defaultName) : defaultName;
     if (enteredName === null) return;
     const finalName = (enteredName || '').trim() || defaultName;
-    const record = {
-      id: `master_${Date.now()}`, name: finalName, savedAt: new Date().toLocaleString('te-IN'),
-      paperSize, pageCount: Number(pageCount) || 1, bgColor, selectedFont, pagesElements
-    };
+    const record = { id: `master_${Date.now()}`, name: finalName, savedAt: new Date().toLocaleString('te-IN'), paperSize, pageCount: Number(pageCount) || 1, bgColor, selectedFont, pagesElements };
     setSavedMasters(prev => [record, ...prev]);
     setSelectedMasterId(record.id);
     setShowSavedMastersPanel(true);
@@ -93,10 +103,7 @@ export default function App() {
     ? (pagesElements[1] || []).map(el => {
         if (!isNewsGridType(el.type)) return el;
         const gridPt = el.fontSize || 12;
-        const hasPhotoInside = (pagesElements[1] || []).some(
-          p => (p.type === 'PICTURE' || p.type === 'CIRCLE_PHOTO') &&
-            p.x < el.x + el.width && p.x + p.width > el.x && p.y < el.y + el.height && p.y + p.height > el.y
-        );
+        const hasPhotoInside = (pagesElements[1] || []).some(p => (p.type === 'PICTURE' || p.type === 'CIRCLE_PHOTO') && p.x < el.x + el.width && p.x + p.width > el.x && p.y < el.y + el.height && p.y + p.height > el.y);
         const info = splitPageOneNewsAndContinuation(el.text || '', el.width, el.height, gridPt, hasPhotoInside);
         return { ...el, fontSize: gridPt, text: info.hasContinuation ? info.page1Text : el.text };
       })
@@ -108,8 +115,7 @@ export default function App() {
 
   const updateElementsOnCurrentPage = (updaterFn) => {
     setPagesElements(prev => {
-      const baseEls = prev[currentPage] || [];
-      const nextEls = updaterFn(baseEls);
+      const nextEls = updaterFn(prev[currentPage] || []);
       if (currentPage === 1) {
         const continuedItems = buildPageTwoFlowElements(nextEls, rawPaperWidth);
         const existingPage2 = (prev[2] || []).filter(el => !el.isContinuedHeader && !el.isContinuedNews);
@@ -119,13 +125,10 @@ export default function App() {
     });
   };
 
-  const handleUpdateSingleElement = (elementId, patch) => {
-    updateElementsOnCurrentPage(els => els.map(el => el.id === elementId ? { ...el, ...patch } : el));
-  };
+  const handleUpdateSingleElement = (elementId, patch) => updateElementsOnCurrentPage(els => els.map(el => el.id === elementId ? { ...el, ...patch } : el));
 
   const handleSelectElement = (id) => {
     setSelectedElementId(id);
-    if (!id) return;
     const found = (pagesElements[currentPage] || []).find(el => el.id === id);
     if (found) {
       if (typeof found.fontSize === 'number') setFontSize(found.fontSize);
@@ -140,10 +143,9 @@ export default function App() {
     const colWidth = Math.max(220, rawPaperWidth - 60);
     const fittedEls = pageEls.map((el) => {
       if (!isNewsGridType(el.type)) return el;
-      const textLen = (el.text || '').length;
       const w = el.type === 'SINGLE_COL' ? Math.min(colWidth, Math.max(240, el.width || 300)) : colWidth;
       const charsPerLine = Math.max(20, Math.floor((w - 16) / (baseBodyPt * 0.78)));
-      const neededLines = Math.max(5, Math.ceil(textLen / charsPerLine) + 1);
+      const neededLines = Math.max(5, Math.ceil((el.text || '').length / charsPerLine) + 1);
       const neededHeight = Math.min(Math.max(140, rawPaperHeight - yCursor - 40), Math.max(130, neededLines * (baseBodyPt * 1.4) + 28));
       const updated = { ...el, x: 30, y: yCursor, width: w, height: neededHeight, fontSize: baseBodyPt, manualFontSize: true };
       yCursor += neededHeight + 16;
@@ -159,112 +161,72 @@ export default function App() {
     const canvasRect = e.currentTarget.getBoundingClientRect();
     const x = Math.max(24, Math.min(rawPaperWidth - 80, (e.clientX - canvasRect.left) / effectiveScale));
     const y = Math.max(24, Math.min(rawPaperHeight - 80, (e.clientY - canvasRect.top) / effectiveScale));
-
-    const isHeadline = selectedShape === 'HEADLINE';
-    const isSubHeadline = selectedShape === 'SUB_HEADLINE';
-    const isPhoto = selectedShape === 'PICTURE' || selectedShape === 'CIRCLE_PHOTO';
-    const isCirclePhoto = selectedShape === 'CIRCLE_PHOTO';
-    const isGrid = isNewsGridType(selectedShape);
-    const basePageEls = pagesElements[currentPage] || [];
+    const isHeadline = selectedShape === 'HEADLINE', isSubHeadline = selectedShape === 'SUB_HEADLINE';
+    const isPhoto = selectedShape === 'PICTURE' || selectedShape === 'CIRCLE_PHOTO', isCirclePhoto = selectedShape === 'CIRCLE_PHOTO';
+    const isGrid = isNewsGridType(selectedShape), basePageEls = pagesElements[currentPage] || [];
     const targetGrid = (isHeadline || isSubHeadline || isPhoto) ? findTargetNewsGrid(basePageEls, x, y) : null;
 
-    let photoW = isCirclePhoto ? 110 : 130;
-    let photoH = isCirclePhoto ? 110 : 105;
-    let photoX = Math.max(24, Math.min(rawPaperWidth - photoW - 24, x - 50));
-    let photoY = Math.max(24, Math.min(rawPaperHeight - photoH - 24, y - 40));
-
+    let photoW = isCirclePhoto ? 110 : 130, photoH = isCirclePhoto ? 110 : 105;
+    let photoX = Math.max(24, Math.min(rawPaperWidth - photoW - 24, x - 50)), photoY = Math.max(24, Math.min(rawPaperHeight - photoH - 24, y - 40));
     if (isPhoto && targetGrid) {
       const autoW = Math.max(80, Math.min(Math.round(targetGrid.width * 0.36), 150));
-      photoW = autoW;
-      photoH = isCirclePhoto ? autoW : Math.max(70, Math.min(Math.round(targetGrid.height * 0.5), 130));
+      photoW = autoW; photoH = isCirclePhoto ? autoW : Math.max(70, Math.min(Math.round(targetGrid.height * 0.5), 130));
       photoX = Math.max(24, Math.min(rawPaperWidth - photoW - 24, targetGrid.x + Math.max(6, targetGrid.width - photoW - 8)));
       photoY = Math.max(24, Math.min(rawPaperHeight - photoH - 24, targetGrid.y + 6));
     }
 
-    const gridDims = selectedShape === 'SINGLE_COL' ? [260, 200]
-      : (selectedShape === 'DOUBLE_COL' ? [420, 220]
-        : ((selectedShape === 'L_SHAPE' || selectedShape === 'L_SHAPE_OPP') ? [420, 250] : [260, 180]));
+    const gridDims = selectedShape === 'SINGLE_COL' ? [260, 200] : (selectedShape === 'DOUBLE_COL' ? [420, 220] : ((selectedShape === 'L_SHAPE' || selectedShape === 'L_SHAPE_OPP') ? [420, 250] : [260, 180]));
     const maxW = Math.max(160, rawPaperWidth - 48);
     const linkedWidth = targetGrid ? Math.min(targetGrid.width, maxW) : Math.min(maxW, (isHeadline || isSubHeadline ? 340 : (isGrid ? gridDims[0] : photoW)));
     const linkedX = targetGrid ? Math.max(24, Math.min(rawPaperWidth - linkedWidth - 24, targetGrid.x)) : 24;
-
     let nextY = targetGrid ? targetGrid.y : Math.max(75, y - 20);
     if ((isHeadline || isSubHeadline) && targetGrid) {
       const headers = basePageEls.filter(el => (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE') && (el.parentRectId === targetGrid.id || Math.abs(el.x - targetGrid.x) < 25));
       if (headers.length > 0) nextY = Math.max(...headers.map(h => h.y + h.height));
     }
-
     const defaultText = isHeadline ? 'హెడ్‌లైన్ ఇక్కడ టైప్ చేయండి...' : (isSubHeadline ? 'సబ్-హెడ్‌లైన్ టైప్ చేయండి...' : '');
     const autoSize = isHeadline ? calculateSingleLineFontSize(defaultText, linkedWidth, false) : (isSubHeadline ? calculateSingleLineFontSize(defaultText, linkedWidth, true) : 12);
     const rawH = selectedShape === 'DIVIDER' ? 4 : (isPhoto ? photoH : (isHeadline ? 42 : (isSubHeadline ? 32 : gridDims[1])));
 
-    const newEl = {
-      id: Date.now(), type: selectedShape, x: isPhoto ? photoX : linkedX, y: isPhoto ? photoY : nextY,
-      width: isPhoto ? photoW : linkedWidth, height: Math.max(4, Math.min(Math.max(20, rawPaperHeight - 48 - (isPhoto ? photoY : nextY)), rawH)),
-      text: '', fontSize: autoSize, manualFontSize: isHeadline || isSubHeadline, fontFamily: selectedFont,
-      color: textColor, bgColor: 'transparent', parentRectId: targetGrid ? targetGrid.id : null, singleLine: isHeadline || isSubHeadline
-    };
-
+    const newEl = { id: Date.now(), type: selectedShape, x: isPhoto ? photoX : linkedX, y: isPhoto ? photoY : nextY, width: isPhoto ? photoW : linkedWidth, height: Math.max(4, Math.min(Math.max(20, rawPaperHeight - 48 - (isPhoto ? photoY : nextY)), rawH)), text: '', fontSize: autoSize, manualFontSize: isHeadline || isSubHeadline, fontFamily: selectedFont, color: textColor, bgColor: 'transparent', parentRectId: targetGrid ? targetGrid.id : null, singleLine: isHeadline || isSubHeadline };
     updateElementsOnCurrentPage(els => [...els, newEl]);
-    setSelectedElementId(newEl.id);
-    setSelectedShape(null);
-    setActiveTool('POINTER');
+    setSelectedElementId(newEl.id); setSelectedShape(null); setActiveTool('POINTER');
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: '#1e1e1e' }}>
-      {activeMode === 'MASTER' ? (
-        <MasterToolbar paperSize={paperSize} pageCount={pageCount} savedMastersCount={savedMasters.length}
-          onSaveMaster={handleSaveNamedMasterLayout} onToggleSavedMasters={() => setShowSavedMastersPanel(p => !p)}
-          onOpenDaily={() => { openDailyLayout(selectedMasterId || 'default'); setActiveMode('DAILY'); }} onOpenPdf={() => setShowPdfModal(true)} />
-      ) : (
-        <DailyToolbar activeMasterName={savedMasters.find(m => m.id === selectedMasterId)?.name || 'మాస్టర్ లేఅవుట్'}
-          onBackToMaster={() => setActiveMode('MASTER')} onOpenPdf={() => setShowPdfModal(true)} />
+      {activeMode === 'MASTER'
+        ? <MasterToolbar paperSize={paperSize} pageCount={pageCount} savedMastersCount={savedMasters.length} onSaveMaster={handleSaveNamedMasterLayout} onToggleSavedMasters={() => setShowSavedMastersPanel(p => !p)} onOpenDaily={() => { openDailyLayout(selectedMasterId || 'default'); setActiveMode('DAILY'); }} onOpenPdf={() => setShowPdfModal(true)} />
+        : <DailyToolbar activeMasterName={savedMasters.find(m => m.id === selectedMasterId)?.name || 'మాస్టర్ లేఅవుట్'} onBackToMaster={() => setActiveMode('MASTER')} onOpenPdf={() => setShowPdfModal(true)} />}
+      {showSavedMastersPanel && savedMasters.length > 0 && (
+        <div style={{ background: '#263238', color: '#fff', padding: '8px 14px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', fontSize: '12px' }}>
+          <strong>సేవ్డ్ మాస్టర్లు:</strong>
+          {savedMasters.map(m => <button key={m.id} onClick={() => { setSelectedMasterId(m.id); setPaperSize(m.paperSize || 'BROADSHEET'); setPageCount(m.pageCount || 1); setBgColor(m.bgColor || '#ffffff'); setSelectedFont(m.selectedFont || 'Gidugu'); setPagesElements(m.pagesElements || {}); setCurrentPage(1); }} style={{ padding: '4px 8px', background: selectedMasterId === m.id ? '#2e7d32' : '#455a64', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>{m.name}</button>)}
+        </div>
       )}
-      {isMobileView && <MobileToolbar activePanel={mobilePanel} onSelectPanel={setMobilePanel} zoomPercent={Math.round(effectiveScale * 100)}
-        onZoomIn={() => setZoomBoost(z => Math.min(0.6, +(z + 0.1).toFixed(2)))} onZoomOut={() => setZoomBoost(z => Math.max(-0.5, +(z - 0.1).toFixed(2)))} onResetZoom={() => setZoomBoost(0)} />}
+      {isMobileView && <MobileToolbar activePanel={mobilePanel} onSelectPanel={setMobilePanel} zoomPercent={Math.round(effectiveScale * 100)} onZoomIn={() => setZoomBoost(z => Math.min(0.6, +(z + 0.1).toFixed(2)))} onZoomOut={() => setZoomBoost(z => Math.max(-0.5, +(z - 0.1).toFixed(2)))} onResetZoom={() => setZoomBoost(0)} />}
       <div style={{ display: 'flex', flex: 1, flexDirection: isMobileView ? 'column' : 'row' }}>
-        {(!isMobileView || mobilePanel === 'TOOLS') && (
-          <LeftToolPanel activeTool={activeTool} selectedShape={selectedShape} selectedElement={selectedElementObj}
-            onSelectTool={setActiveTool} onSelectShape={setSelectedShape}
-            onUpdateSelectedElement={(patch) => selectedElementId && handleUpdateSingleElement(selectedElementId, patch)}
-            onPageSizeChange={setPaperSize} onPageCountChange={setPageCount} onAutoPageSetup={handleAutoPageSetup} />
-        )}
+        {(!isMobileView || mobilePanel === 'TOOLS') && <LeftToolPanel activeTool={activeTool} selectedShape={selectedShape} selectedElement={selectedElementObj} onSelectTool={setActiveTool} onSelectShape={setSelectedShape} onUpdateSelectedElement={(patch) => selectedElementId && handleUpdateSingleElement(selectedElementId, patch)} onPageSizeChange={setPaperSize} onPageCountChange={setPageCount} onAutoPageSetup={handleAutoPageSetup} />}
         {(!isMobileView || mobilePanel === 'CANVAS') && (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
             <div style={{ padding: '6px 12px', background: '#252525', color: '#fff', display: 'flex', gap: '8px', alignItems: 'center', fontSize: '12px', flexWrap: 'wrap' }}>
               <span>పేజీ:</span>
-              {[...Array(Math.max(1, Number(pageCount) || 1))].map((_, i) => (
-                <button key={i + 1} onClick={() => setCurrentPage(i + 1)}
-                  style={{ padding: '3px 9px', borderRadius: '3px', border: 'none', cursor: 'pointer', background: currentPage === i + 1 ? '#d32f2f' : '#444', color: '#fff' }}>
-                  {i + 1}
-                </button>
-              ))}
+              {[...Array(Math.max(1, Number(pageCount) || 1))].map((_, i) => <button key={i + 1} onClick={() => setCurrentPage(i + 1)} style={{ padding: '3px 9px', borderRadius: '3px', border: 'none', cursor: 'pointer', background: currentPage === i + 1 ? '#d32f2f' : '#444', color: '#fff' }}>{i + 1}</button>)}
             </div>
             <div ref={pageRef} style={{ flex: 1, overflow: 'auto', display: 'flex', justifyContent: 'center' }}>
-              <PageCanvas pageNumber={currentPage} bgColor={bgColor} selectedFont={selectedFont} dimensions={dimensions}
-                onCanvasClick={handleCanvasClick} canvasElements={currentCanvasElements}
-                onUpdateElement={handleUpdateSingleElement}
-                onDeleteElement={(id) => { updateElementsOnCurrentPage(els => els.filter(el => el.id !== id)); if (selectedElementId === id) setSelectedElementId(null); }}
-                selectedElementId={selectedElementId} onSelectElement={handleSelectElement} fontSize={activeDisplayFontSize}
-                isMasterDesignMode={activeMode === 'MASTER'} activeTool={activeTool} selectedShape={selectedShape}
-                onClearShape={() => setSelectedShape(null)} isMobileView={isMobileView} />
+              <PageCanvas pageNumber={currentPage} bgColor={bgColor} selectedFont={selectedFont} dimensions={dimensions} onCanvasClick={handleCanvasClick} canvasElements={currentCanvasElements} onUpdateElement={handleUpdateSingleElement} onDeleteElement={(id) => { updateElementsOnCurrentPage(els => els.filter(el => el.id !== id)); if (selectedElementId === id) setSelectedElementId(null); }} selectedElementId={selectedElementId} onSelectElement={handleSelectElement} fontSize={activeDisplayFontSize} isMasterDesignMode={activeMode === 'MASTER'} activeTool={activeTool} selectedShape={selectedShape} onClearShape={() => setSelectedShape(null)} isMobileView={isMobileView} />
             </div>
           </div>
         )}
-        {(!isMobileView || mobilePanel === 'STYLE') && (
-          <RightStylePanel selectedFont={activeDisplayFont} fontSize={activeDisplayFontSize}
-            onSelectFont={(f) => { setSelectedFont(f); if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontFamily: f }); window.dispatchEvent(new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'FONT_FAMILY', value: f, targetId: selectedElementId } })); }}
-            onFontSizeChange={(s) => { setFontSize(s); if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontSize: s, manualFontSize: true }); }}
-            onColorSelect={(type, color, mode) => { if (type === 'LIGHT' && !selectedElementId && mode !== 'TEXT_ONLY') setBgColor(color); else if (selectedElementId) handleUpdateSingleElement(selectedElementId, type === 'LIGHT' && mode !== 'TEXT_ONLY' ? { bgColor: color } : { color }); }} />
-        )}
+        {(!isMobileView || mobilePanel === 'STYLE') && <RightStylePanel selectedFont={activeDisplayFont} fontSize={activeDisplayFontSize} onSelectFont={(f) => { setSelectedFont(f); if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontFamily: f }); window.dispatchEvent(new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'FONT_FAMILY', value: f, targetId: selectedElementId } })); }} onFontSizeChange={(s) => { setFontSize(s); if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontSize: s, manualFontSize: true }); }} onColorSelect={(type, color, mode) => { if (type === 'LIGHT' && !selectedElementId && mode !== 'TEXT_ONLY') setBgColor(color); else if (selectedElementId) handleUpdateSingleElement(selectedElementId, type === 'LIGHT' && mode !== 'TEXT_ONLY' ? { bgColor: color } : { color }); }} />}
       </div>
-      <BottomStyleBar activeTool={activeTool} selectedElementId={selectedElementId}
-        onBoldStyle={(v) => { if (selectedElementId) handleUpdateSingleElement(selectedElementId, { boldStyle: v }); window.dispatchEvent(new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'BOLD', value: v, targetId: selectedElementId } })); }}
-        onUnderline={() => { if (selectedElementId) handleUpdateSingleElement(selectedElementId, { underline: !selectedElementObj?.underline }); window.dispatchEvent(new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'UNDERLINE', targetId: selectedElementId } })); }}
-        onAlign={(a) => { if (selectedElementId) handleUpdateSingleElement(selectedElementId, { textAlign: a === 'justifyCenter' ? 'center' : (a === 'justifyRight' ? 'right' : 'left') }); }} />
+      <BottomStyleBar activeTool={activeTool} selectedElementId={selectedElementId} onBoldStyle={(v) => { if (selectedElementId) handleUpdateSingleElement(selectedElementId, { boldStyle: v }); window.dispatchEvent(new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'BOLD', value: v, targetId: selectedElementId } })); }} onUnderline={() => { if (selectedElementId) handleUpdateSingleElement(selectedElementId, { underline: !selectedElementObj?.underline }); window.dispatchEvent(new CustomEvent('SATHVIKA_APPLY_FORMAT', { detail: { kind: 'UNDERLINE', targetId: selectedElementId } })); }} onAlign={(a) => { if (selectedElementId) handleUpdateSingleElement(selectedElementId, { textAlign: a === 'justifyCenter' ? 'center' : (a === 'justifyRight' ? 'right' : 'left') }); }} />
       {showPdfModal && <ExportPdfModal onClose={() => setShowPdfModal(false)} pagesElements={pagesElements} paperSize={paperSize} bgColor={bgColor} selectedFont={selectedFont} />}
     </div>
   );
-                }
-                                                        
+}
+
+export default function App() {
+  return <SafeRenderBoundary><NewspaperStudioApp /></SafeRenderBoundary>;
+                   }
+              
