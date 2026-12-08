@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { getNewspaperDate } from '../../utils/dateEngine';
-import { isNewsGridType } from '../../App';
+import { isNewsGridType } from '../../utils/appLayoutHelpers';
 import { applyExternalFormatAction, getSelectionRange } from './canvasFormatting';
 import { processUploadedImage } from './canvasMediaUtils';
 import CanvasElementItem from './CanvasElementItem';
@@ -68,28 +68,28 @@ export default function PageCanvas({
     window.addEventListener('SATHVIKA_APPLY_FORMAT', onFormat);
     return () => window.removeEventListener('SATHVIKA_APPLY_FORMAT', onFormat);
   }, [selectedElementId, editingId, onUpdateElement, canvasElements]);
-
-  const handleMouseMove = (e) => {
+  const updateElementPositionOrSize = (clientX, clientY) => {
     if (!canvasRef.current || activeTool === 'TEXT' || selectedShape) return;
     const rect = canvasRef.current.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
+    const pointerX = clientX - rect.left;
+    const pointerY = clientY - rect.top;
 
     if (draggingId) {
       const targetEl = canvasElements.find(el => el.id === draggingId);
       const elW = targetEl?.width || 120;
       const elH = targetEl?.height || 60;
-      const newX = Math.max(20, Math.min(pageMaxW - elW - 20, mouseX - dragOffset.x));
-      const newY = Math.max(20, Math.min(pageMaxH - elH - 20, mouseY - dragOffset.y));
+      const newX = Math.max(20, Math.min(pageMaxW - elW - 20, pointerX - dragOffset.x));
+      const newY = Math.max(20, Math.min(pageMaxH - elH - 20, pointerY - dragOffset.y));
       if (onUpdateElement) onUpdateElement(draggingId, { x: newX, y: newY });
     } else if (resizingId) {
       const targetEl = canvasElements.find(el => el.id === resizingId);
       if (!targetEl) return;
       const parentGrid = (targetEl.type === 'HEADLINE' || targetEl.type === 'SUB_HEADLINE')
-        ? canvasElements.find(g => isNewsGridType(g.type) && (g.id === targetEl.parentRectId || Math.abs(g.x - targetEl.x) < 25)) : null;
+        ? canvasElements.find(g => isNewsGridType(g.type) && (g.id === targetEl.parentRectId || Math.abs(g.x - targetEl.x) < 25))
+        : null;
       const maxAllowedWidth = parentGrid ? Math.min(parentGrid.width, pageMaxW - 20 - targetEl.x) : Math.max(100, pageMaxW - 20 - targetEl.x);
-      const newWidth = Math.max(70, Math.min(maxAllowedWidth, mouseX - targetEl.x));
-      const newHeight = Math.max(28, Math.min(Math.max(30, pageMaxH - 20 - targetEl.y), mouseY - targetEl.y));
+      const newWidth = Math.max(70, Math.min(maxAllowedWidth, pointerX - targetEl.x));
+      const newHeight = Math.max(28, Math.min(Math.max(30, pageMaxH - 20 - targetEl.y), pointerY - targetEl.y));
       if (targetEl.type === 'CIRCLE_PHOTO' || targetEl.type === 'CIRCLE') {
         const size = Math.max(60, Math.min(newWidth, newHeight, maxAllowedWidth, Math.max(30, pageMaxH - 20 - targetEl.y)));
         if (onUpdateElement) onUpdateElement(resizingId, { width: size, height: size });
@@ -99,16 +99,56 @@ export default function PageCanvas({
     }
   };
 
+  const handleMouseMove = (e) => updateElementPositionOrSize(e.clientX, e.clientY);
+
+  const handleTouchMove = (e) => {
+    if (!draggingId && !resizingId) return;
+    const touch = e.touches && e.touches[0];
+    if (!touch) return;
+    updateElementPositionOrSize(touch.clientX, touch.clientY);
+  };
+
+  const stopDragOrResize = () => {
+    setDraggingId(null);
+    setResizingId(null);
+  };
+
   return (
-    <div onMouseMove={handleMouseMove} onMouseUp={() => { setDraggingId(null); setResizingId(null); }} style={{ flex: 1, background: '#444', overflowY: 'auto', padding: '20px', display: 'flex', justifyContent: 'center' }}>
-      <div ref={canvasRef} onClick={(e) => {
-        if (selectedShape) { if (onCanvasClick) onCanvasClick(e); if (onClearShape) onClearShape(); return; }
-        if (activeTool === 'TEXT' || editingId !== null) return;
-        if (activeTool === 'POINTER') setEditingId(null);
-        if (onCanvasClick) onCanvasClick(e);
-      }} style={{ width: `${pageMaxW}px`, minHeight: `${pageMaxH}px`, background: bgColor, boxShadow: '0 0 20px rgba(0,0,0,0.6)', padding: '20px', fontFamily: selectedFont, boxSizing: 'border-box', position: 'relative', cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' ? 'text' : 'default'), userSelect: 'text', overflow: 'hidden' }}>
-        {pageNumber === 2 && <div style={{ background: '#fff8e1', borderLeft: '4px solid #d32f2f', padding: '5px 10px', marginBottom: '10px', fontSize: '12px', fontWeight: 'bold', color: '#b71c1c' }}>మొదటి పేజీ తరువాయి</div>}
-        {!isMasterDesignMode && <div style={{ borderBottom: '2px solid #333', paddingBottom: '8px', marginBottom: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 'bold', color: '#333' }}><div>సంపుటి: {volume} | సంచిక: {issue}</div><div style={{ color: '#d32f2f', fontSize: '14px' }}>{pageTitle || "యువగళం దినపత్రిక"}</div><div>తేదీ: {dateString}</div></div>}
+    <div
+      onMouseMove={handleMouseMove}
+      onMouseUp={stopDragOrResize}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={stopDragOrResize}
+      style={{ flex: 1, background: '#444', overflowY: 'auto', padding: '20px', display: 'flex', justifyContent: 'center' }}
+    >
+      <div
+        ref={canvasRef}
+        onClick={(e) => {
+          if (selectedShape) { if (onCanvasClick) onCanvasClick(e); if (onClearShape) onClearShape(); return; }
+          if (activeTool === 'TEXT' || editingId !== null) return;
+          if (activeTool === 'POINTER') setEditingId(null);
+          if (onCanvasClick) onCanvasClick(e);
+        }}
+        style={{
+          width: `${pageMaxW}px`, minHeight: `${pageMaxH}px`, background: bgColor,
+          boxShadow: '0 0 20px rgba(0,0,0,0.6)', padding: '20px', fontFamily: selectedFont,
+          boxSizing: 'border-box', position: 'relative',
+          cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' ? 'text' : 'default'),
+          userSelect: 'text', overflow: 'hidden'
+        }}
+      >
+        {pageNumber === 2 && (
+          <div style={{ background: '#fff8e1', borderLeft: '4px solid #d32f2f', padding: '5px 10px', marginBottom: '10px', fontSize: '12px', fontWeight: 'bold', color: '#b71c1c' }}>
+            మొదటి పేజీ తరువాయి
+          </div>
+        )}
+        {!isMasterDesignMode && (
+          <div style={{ borderBottom: '2px solid #333', paddingBottom: '8px', marginBottom: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 'bold', color: '#333' }}>
+            <div>సంపుటి: {volume} | సంచిక: {issue}</div>
+            <div style={{ color: '#d32f2f', fontSize: '14px' }}>{pageTitle || 'యువగళం దినపత్రిక'}</div>
+            <div>తేదీ: {dateString}</div>
+          </div>
+        )}
         {children}
         {canvasElements.map((el) => (
           <CanvasElementItem
@@ -124,4 +164,4 @@ export default function PageCanvas({
       </div>
     </div>
   );
-}
+                  }
