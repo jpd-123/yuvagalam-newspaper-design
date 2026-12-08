@@ -40,29 +40,52 @@ export default function CanvasElementItem({
   const computedHeight = el.type === 'HEADLINE' ? Math.max(36, clampedH || 40) : (el.type === 'SUB_HEADLINE' ? Math.max(30, clampedH || 32) : clampedH);
   const gridBorderStyle = el.type === 'DOUBLE_COL' ? '1px solid #888' : ((el.type === 'L_SHAPE' || el.type === 'L_SHAPE_OPP') ? '1px solid #666' : (isGrid && !hasLinkedHeaders ? '1px dashed #bbb' : 'none'));
 
+  const handleGridModelSwitch = (nextType) => {
+    if (!onUpdateElement) return;
+    const nextWidth =
+      nextType === 'SINGLE_COL'
+        ? Math.max(180, Math.min(pageMaxW - 40, clampedW))
+        : (nextType === 'DOUBLE_COL' || nextType === 'L_SHAPE' || nextType === 'L_SHAPE_OPP')
+          ? Math.max(320, Math.min(pageMaxW - 40, clampedW))
+          : clampedW;
+    const nextX = Math.max(20, Math.min(pageMaxW - nextWidth - 20, clampedX));
+    onUpdateElement(el.id, { type: nextType, width: nextWidth, x: nextX });
+  };
+
   return (
     <div
       onMouseDown={(e) => {
         if (selectedShape) return;
+
+        if (activeTool === 'POINTER') {
+          e.stopPropagation();
+          if (onSelectElement) onSelectElement(el.id);
+          setEditingId(null);
+          const rect = e.currentTarget.getBoundingClientRect();
+          setDragOffset({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+          setDraggingId(el.id);
+          return;
+        }
+
         if (activeTool === 'TEXT') {
           e.stopPropagation();
           if (onSelectElement) onSelectElement(el.id);
-          if (isTextEditableBox) { setEditingId(el.id); setTimeout(() => editableRefs.current[el.id]?.focus(), 0); }
-          return;
+          if (isTextEditableBox) {
+            setEditingId(el.id);
+            setTimeout(() => editableRefs.current[el.id]?.focus(), 10);
+          }
         }
-        if (activeTool !== 'POINTER') return;
-        e.stopPropagation();
-        if (onSelectElement) onSelectElement(el.id);
-        const rect = e.currentTarget.getBoundingClientRect();
-        setDragOffset({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-        setDraggingId(el.id);
       }}
       onClick={(e) => {
         if (selectedShape) return;
-        if (activeTool !== 'POINTER' && activeTool !== 'TEXT') return;
         e.stopPropagation();
         if (onSelectElement) onSelectElement(el.id);
-        if (isTextEditableBox) { setEditingId(el.id); setTimeout(() => editableRefs.current[el.id]?.focus(), 0); }
+        if (activeTool === 'POINTER') {
+          setEditingId(null);
+        } else if (activeTool === 'TEXT' && isTextEditableBox) {
+          setEditingId(el.id);
+          setTimeout(() => editableRefs.current[el.id]?.focus(), 10);
+        }
       }}
       style={{
         position: 'absolute', left: `${clampedX}px`, top: `${clampedY}px`, width: `${clampedW}px`, height: `${computedHeight}px`, minHeight: `${computedHeight}px`,
@@ -72,11 +95,10 @@ export default function CanvasElementItem({
         zIndex: isPhoto ? 12 : (isHeader ? 8 : 4), overflow: 'hidden', userSelect: 'text'
       }}
     >
-      
       {isSelected && isGrid && activeTool === 'POINTER' && !selectedShape && (
         <div onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', top: '-24px', left: '0px', display: 'flex', gap: '3px', background: '#222', padding: '2px 5px', borderRadius: '4px 4px 0 0', zIndex: 60, alignItems: 'center', whiteSpace: 'nowrap' }}>
           {[{ key: 'SINGLE_COL', label: '1-Col' }, { key: 'DOUBLE_COL', label: '2-Col' }, { key: 'L_SHAPE', label: 'L-Shape' }, { key: 'L_SHAPE_OPP', label: 'L-Opp' }].map((m) => (
-            <button key={m.key} onClick={() => onUpdateElement && onUpdateElement(el.id, { type: m.key })} style={{ background: el.type === m.key ? '#2e7d32' : '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 4px', cursor: 'pointer' }}>{m.label}</button>
+            <button key={m.key} onClick={() => handleGridModelSwitch(m.key)} style={{ background: el.type === m.key ? '#2e7d32' : '#444', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '10px', padding: '2px 4px', cursor: 'pointer' }}>{m.label}</button>
           ))}
         </div>
       )}
@@ -145,7 +167,7 @@ export default function CanvasElementItem({
             const wrapH = Math.min(imgEl.height, effectiveHeight * 0.8);
             return <div key={`wrap-${imgEl.id}`} style={{ float: floatSide, margin: 0, padding: 0, width: `${wrapW}px`, height: `${wrapH}px`, shapeOutside: isCircle ? 'circle(50%)' : 'inset(0px)', shapeMargin: '0px', pointerEvents: 'none' }} />;
           })}
-          <div ref={(node) => { editableRefs.current[el.id] = node; }} contentEditable={!selectedShape} suppressContentEditableWarning={true} onMouseDown={(e) => { if (selectedShape) return; e.stopPropagation(); if (onSelectElement) onSelectElement(el.id); setEditingId(el.id); }} onClick={(e) => { if (selectedShape) return; e.stopPropagation(); if (onSelectElement) onSelectElement(el.id); setEditingId(el.id); saveCurrentSelection(); e.currentTarget.focus(); }} onPaste={(e) => { if (!el.singleLine) return; e.preventDefault(); const pastedText = (e.clipboardData || window.clipboardData).getData('text/plain') || ''; const cleanSingleLine = pastedText.replace(/\s+/g, ' ').trim(); e.currentTarget.innerText = cleanSingleLine; const autoSize = calculateSingleLineFontSize(cleanSingleLine, clampedW, el.type === 'SUB_HEADLINE'); e.currentTarget.style.fontSize = `${autoSize}pt`; if (onUpdateElement) onUpdateElement(el.id, { text: cleanSingleLine, fontSize: autoSize, manualFontSize: false }); }} onInput={(e) => { const currentText = e.currentTarget.innerText || ''; if (el.singleLine) { const autoSize = calculateSingleLineFontSize(currentText, clampedW, el.type === 'SUB_HEADLINE'); e.currentTarget.style.fontSize = `${autoSize}pt`; } }} onMouseUp={() => saveCurrentSelection()} onKeyUp={() => saveCurrentSelection()} onBlur={(e) => { saveCurrentSelection(); if (onUpdateElement) onUpdateElement(el.id, { text: e.currentTarget.innerText }); }} style={{ width: '100%', maxWidth: '100%', minHeight: '100%', margin: 0, padding: '1px 0', outline: 'none', caretColor: '#000000', fontFamily: activeElFont, fontSize: `${activePtSize}pt`, color: el.color || '#000', fontWeight: elBoldCss.fontWeight, WebkitTextStroke: elBoldCss.webkitTextStroke, textShadow: elBoldCss.textShadow, textDecoration: el.underline ? 'underline' : 'none', columnCount: el.type === 'DOUBLE_COL' ? 2 : 1, columnGap: el.type === 'DOUBLE_COL' ? '12px' : '0px', lineHeight: isHeader ? '1.35' : '1.4', wordBreak: 'break-word', overflowWrap: 'anywhere', cursor: selectedShape ? 'crosshair' : 'text', userSelect: 'text', whiteSpace: isHeader ? 'nowrap' : 'normal', overflow: 'hidden', textOverflow: isHeader ? 'ellipsis' : 'clip' }}>
+          <div ref={(node) => { editableRefs.current[el.id] = node; }} contentEditable={!selectedShape && activeTool === 'TEXT'} suppressContentEditableWarning={true} onMouseDown={(e) => { if (selectedShape || activeTool !== 'TEXT') return; e.stopPropagation(); if (onSelectElement) onSelectElement(el.id); setEditingId(el.id); }} onClick={(e) => { if (selectedShape || activeTool !== 'TEXT') return; e.stopPropagation(); if (onSelectElement) onSelectElement(el.id); setEditingId(el.id); saveCurrentSelection(); e.currentTarget.focus(); }} onPaste={(e) => { if (!el.singleLine) return; e.preventDefault(); const pastedText = (e.clipboardData || window.clipboardData).getData('text/plain') || ''; const cleanSingleLine = pastedText.replace(/\s+/g, ' ').trim(); e.currentTarget.innerText = cleanSingleLine; const autoSize = calculateSingleLineFontSize(cleanSingleLine, clampedW, el.type === 'SUB_HEADLINE'); e.currentTarget.style.fontSize = `${autoSize}pt`; if (onUpdateElement) onUpdateElement(el.id, { text: cleanSingleLine, fontSize: autoSize, manualFontSize: false }); }} onInput={(e) => { const currentText = e.currentTarget.innerText || ''; if (el.singleLine) { const autoSize = calculateSingleLineFontSize(currentText, clampedW, el.type === 'SUB_HEADLINE'); e.currentTarget.style.fontSize = `${autoSize}pt`; } }} onMouseUp={() => saveCurrentSelection()} onKeyUp={() => saveCurrentSelection()} onBlur={(e) => { saveCurrentSelection(); if (onUpdateElement) onUpdateElement(el.id, { text: e.currentTarget.innerText }); }} style={{ width: '100%', maxWidth: '100%', minHeight: '100%', margin: 0, padding: '1px 0', outline: 'none', caretColor: '#000000', fontFamily: activeElFont, fontSize: `${activePtSize}pt`, color: el.color || '#000', fontWeight: elBoldCss.fontWeight, WebkitTextStroke: elBoldCss.webkitTextStroke, textShadow: elBoldCss.textShadow, textDecoration: el.underline ? 'underline' : 'none', columnCount: el.type === 'DOUBLE_COL' ? 2 : 1, columnGap: el.type === 'DOUBLE_COL' ? '12px' : '0px', lineHeight: isHeader ? '1.35' : '1.4', wordBreak: 'break-word', overflowWrap: 'anywhere', cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' ? 'text' : 'move'), userSelect: activeTool === 'TEXT' ? 'text' : 'none', whiteSpace: isHeader ? 'nowrap' : 'normal', overflow: 'hidden', textOverflow: isHeader ? 'ellipsis' : 'clip' }}>
             {flowResult.page1Content || (el.type === 'HEADLINE' ? "హెడ్‌లైన్ ఇక్కడ టైప్ చేయండి..." : (el.type === 'SUB_HEADLINE' ? "సబ్-హెడ్‌లైన్ టైప్ చేయండి..." : "ఇక్కడ మీ వార్త టైప్ చేయండి..."))}
           </div>
         </div>
@@ -156,5 +178,5 @@ export default function CanvasElementItem({
       )}
     </div>
   );
-              }
-                                                                                                                                                                                                                                                                                                                                                                                                    
+          }
+      
