@@ -4,8 +4,10 @@ import { BULLET_TYPES } from '../../constants/themeConstants';
 export function LeftToolPanel({
   activeTool = 'POINTER',
   selectedShape = null,
+  selectedElement = null,
   onSelectTool,
   onSelectShape,
+  onUpdateSelectedElement,
   onPageSizeChange,
   onPageCountChange,
   onAutoPageSetup
@@ -19,9 +21,7 @@ export function LeftToolPanel({
   const handleBulletChange = (e) => {
     const bullet = e.target.value;
     setSelectedBullet(bullet);
-    window.dispatchEvent(
-      new CustomEvent('SATHVIKA_INSERT_BULLET', { detail: { bullet } })
-    );
+    window.dispatchEvent(new CustomEvent('SATHVIKA_INSERT_BULLET', { detail: { bullet } }));
   };
 
   const activatePointer = () => {
@@ -39,45 +39,54 @@ export function LeftToolPanel({
     if (onSelectTool) onSelectTool('SHAPE');
   };
 
+  const applyGridModelToSelected = (modelType) => {
+    if (selectedElement && onUpdateSelectedElement) {
+      const nextWidth = modelType === 'SINGLE_COL' ? 240 : 420;
+      onUpdateSelectedElement({ type: modelType, width: nextWidth });
+      activatePointer();
+      return;
+    }
+    activateShape(modelType);
+  };
+
+  const applyRoundPhotoToSelected = () => {
+    if (selectedElement && onUpdateSelectedElement) {
+      const size = Math.max(90, Math.min(selectedElement.width || 110, selectedElement.height || 110, 140));
+      onUpdateSelectedElement({
+        type: 'CIRCLE_PHOTO',
+        width: size,
+        height: size,
+        photoZoom: selectedElement.photoZoom || 1,
+        photoOffsetY: selectedElement.photoOffsetY || 0
+      });
+      activatePointer();
+      return;
+    }
+    activateShape('CIRCLE_PHOTO');
+  };
+
   return (
     <div
       onMouseDown={(e) => {
-        if (e.target.tagName !== 'SELECT' && e.target.tagName !== 'OPTION') {
-          e.preventDefault();
-        }
+        if (e.target.tagName !== 'SELECT' && e.target.tagName !== 'OPTION') e.preventDefault();
       }}
       style={{
-        width: '220px',
-        background: '#2c2c2c',
-        color: '#fff',
-        padding: '12px',
-        paddingBottom: '120px',
-        borderRight: '1px solid #444',
-        overflowY: 'auto',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '10px',
-        fontSize: '12px',
-        boxSizing: 'border-box',
-        flexShrink: 0
+        width: '220px', background: '#2c2c2c', color: '#fff', padding: '12px', paddingBottom: '120px',
+        borderRight: '1px solid #444', overflowY: 'auto', display: 'flex', flexDirection: 'column',
+        gap: '10px', fontSize: '12px', boxSizing: 'border-box', flexShrink: 0
       }}
     >
       <div style={{ fontWeight: 'bold', color: '#ffcc00', borderBottom: '1px solid #444', paddingBottom: '4px' }}>
         టూల్స్ & వార్త గ్రిడ్స్
       </div>
 
-      {/* పాయింటర్ & టెక్స్ట్ టూల్స్ */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
         <button
           onClick={activatePointer}
           style={{
             background: activeTool === 'POINTER' && !selectedShape ? '#1976d2' : '#444',
-            color: '#fff',
-            border: activeTool === 'POINTER' && !selectedShape ? '1px solid #90caf9' : '1px solid #555',
-            padding: '8px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: 'bold'
+            color: '#fff', border: activeTool === 'POINTER' && !selectedShape ? '1px solid #90caf9' : '1px solid #555',
+            padding: '8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold'
           }}
         >
           ↖ పాయింటర్
@@ -86,30 +95,20 @@ export function LeftToolPanel({
           onClick={activateText}
           style={{
             background: activeTool === 'TEXT' ? '#d32f2f' : '#444',
-            color: '#fff',
-            border: activeTool === 'TEXT' ? '1px solid #ef9a9a' : '1px solid #555',
-            padding: '8px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: 'bold'
+            color: '#fff', border: activeTool === 'TEXT' ? '1px solid #ef9a9a' : '1px solid #555',
+            padding: '8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold'
           }}
         >
           T టెక్స్ట్
         </button>
       </div>
 
-      {/* హెడ్‌లైన్ & సబ్-హెడ్‌లైన్ */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
         <button
           onClick={() => activateShape('HEADLINE')}
           style={{
             background: selectedShape === 'HEADLINE' ? '#b71c1c' : '#3d3d3d',
-            color: '#fff',
-            border: '1px solid #555',
-            padding: '7px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: 'bold'
+            color: '#fff', border: '1px solid #555', padding: '7px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold'
           }}
         >
           H1 హెడ్‌లైన్
@@ -118,131 +117,88 @@ export function LeftToolPanel({
           onClick={() => activateShape('SUB_HEADLINE')}
           style={{
             background: selectedShape === 'SUB_HEADLINE' ? '#0d47a1' : '#3d3d3d',
-            color: '#fff',
-            border: '1px solid #555',
-            padding: '7px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: 'bold'
+            color: '#fff', border: '1px solid #555', padding: '7px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold'
           }}
         >
           H2 సబ్‌హెడ్
         </button>
       </div>
-      {/* 4 రకాల వార్త గ్రిడ్స్ */}
+
+      {/* సపరేట్ వార్త గ్రిడ్ బటన్ */}
+      <button
+        onClick={() => activateShape('SINGLE_COL')}
+        style={{
+          background: selectedShape === 'SINGLE_COL' ? '#1b5e20' : '#2e7d32',
+          color: '#fff', border: '1px solid #66bb6a', padding: '8px', borderRadius: '4px',
+          cursor: 'pointer', fontWeight: 'bold', fontSize: '12px'
+        }}
+      >
+        📰 వార్త గ్రిడ్ (సింగిల్ వార్త)
+      </button>
+
+      {/* సెలెక్ట్ చేసిన వార్త మోడల్ మార్చే బటన్లు */}
       <div style={{ fontWeight: 'bold', color: '#90caf9', marginTop: '2px' }}>
-        4 రకాల వార్త గ్రిడ్స్:
+        వార్త మోడల్ మార్పు:
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
         <button
-          onClick={() => activateShape('SINGLE_COL')}
+          onClick={() => applyGridModelToSelected('DOUBLE_COL')}
           style={{
-            background: selectedShape === 'SINGLE_COL' ? '#2e7d32' : '#3d3d3d',
-            color: '#fff',
-            border: '1px solid #555',
-            padding: '7px 4px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '11px',
-            fontWeight: 'bold'
-          }}
-        >
-          ▮ సింగిల్ కాలం
-        </button>
-        <button
-          onClick={() => activateShape('DOUBLE_COL')}
-          style={{
-            background: selectedShape === 'DOUBLE_COL' ? '#2e7d32' : '#3d3d3d',
-            color: '#fff',
-            border: '1px solid #555',
-            padding: '7px 4px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '11px',
-            fontWeight: 'bold'
+            background: selectedElement?.type === 'DOUBLE_COL' || selectedShape === 'DOUBLE_COL' ? '#2e7d32' : '#3d3d3d',
+            color: '#fff', border: '1px solid #555', padding: '7px 4px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 'bold'
           }}
         >
           ▮▮ డబుల్ కాలం
         </button>
         <button
-          onClick={() => activateShape('L_SHAPE')}
+          onClick={() => applyGridModelToSelected('L_SHAPE')}
           style={{
-            background: selectedShape === 'L_SHAPE' ? '#2e7d32' : '#3d3d3d',
-            color: '#fff',
-            border: '1px solid #555',
-            padding: '7px 4px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '11px',
-            fontWeight: 'bold'
+            background: selectedElement?.type === 'L_SHAPE' || selectedShape === 'L_SHAPE' ? '#2e7d32' : '#3d3d3d',
+            color: '#fff', border: '1px solid #555', padding: '7px 4px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 'bold'
           }}
         >
           ⌊ L-షేప్ వార్త
         </button>
         <button
-          onClick={() => activateShape('L_SHAPE_OPP')}
+          onClick={() => applyGridModelToSelected('L_SHAPE_OPP')}
           style={{
-            background: selectedShape === 'L_SHAPE_OPP' ? '#2e7d32' : '#3d3d3d',
-            color: '#fff',
-            border: '1px solid #555',
-            padding: '7px 4px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '11px',
-            fontWeight: 'bold'
+            background: selectedElement?.type === 'L_SHAPE_OPP' || selectedShape === 'L_SHAPE_OPP' ? '#2e7d32' : '#3d3d3d',
+            color: '#fff', border: '1px solid #555', padding: '7px 4px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 'bold'
           }}
         >
           ⌋ L-ఆపోజిట్
         </button>
+        <button
+          onClick={applyRoundPhotoToSelected}
+          style={{
+            background: selectedElement?.type === 'CIRCLE_PHOTO' || selectedShape === 'CIRCLE_PHOTO' ? '#ef6c00' : '#3d3d3d',
+            color: '#fff', border: '1px solid #555', padding: '7px 4px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 'bold'
+          }}
+        >
+          ⊗ రౌండ్ షేప్
+        </button>
       </div>
-
-      {/* ఫోటో & డివైడర్ టూల్స్ */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
         <button
           onClick={() => activateShape('PICTURE')}
           style={{
             background: selectedShape === 'PICTURE' ? '#ef6c00' : '#3d3d3d',
-            color: '#fff',
-            border: '1px solid #555',
-            padding: '7px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '11px'
+            color: '#fff', border: '1px solid #555', padding: '7px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px'
           }}
         >
           🖼 ఫోటో బాక్స్
         </button>
         <button
-          onClick={() => activateShape('CIRCLE_PHOTO')}
+          onClick={() => activateShape('DIVIDER')}
           style={{
-            background: selectedShape === 'CIRCLE_PHOTO' ? '#ef6c00' : '#3d3d3d',
-            color: '#fff',
-            border: '1px solid #555',
-            padding: '7px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '11px'
+            background: selectedShape === 'DIVIDER' ? '#555' : '#3d3d3d',
+            color: '#fff', border: '1px solid #555', padding: '7px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px'
           }}
         >
-          ⊗ రౌండ్ ఫోటో
+          — డివైడర్
         </button>
       </div>
 
-      <button
-        onClick={() => activateShape('DIVIDER')}
-        style={{
-          background: selectedShape === 'DIVIDER' ? '#555' : '#3d3d3d',
-          color: '#fff',
-          border: '1px solid #555',
-          padding: '6px',
-          borderRadius: '4px',
-          cursor: 'pointer'
-        }}
-      >
-        — డివైడర్ లైన్
-      </button>
-
-      {/* బుల్లెట్ గుర్తులు (6 రకాలు) */}
       <div>
         <label style={{ display: 'block', marginBottom: '4px', fontWeight: 'bold' }}>
           బుల్లెట్ గుర్తులు (సబ్-హెడ్‌లైన్):
@@ -254,17 +210,11 @@ export function LeftToolPanel({
             style={{ flex: 1, padding: '5px', background: '#1e1e1e', color: '#fff', border: '1px solid #555', borderRadius: '4px' }}
           >
             {bulletOptions.map((b, i) => (
-              <option key={i} value={b}>
-                {b} బుల్లెట్ ({i + 1})
-              </option>
+              <option key={i} value={b}>{b} బుల్లెట్ ({i + 1})</option>
             ))}
           </select>
           <button
-            onClick={() =>
-              window.dispatchEvent(
-                new CustomEvent('SATHVIKA_INSERT_BULLET', { detail: { bullet: selectedBullet } })
-              )
-            }
+            onClick={() => window.dispatchEvent(new CustomEvent('SATHVIKA_INSERT_BULLET', { detail: { bullet: selectedBullet } }))}
             title="సెలెక్ట్ చేసిన సబ్-హెడ్‌లైన్ ముందు బుల్లెట్ వేయండి"
             style={{ background: '#1976d2', color: '#fff', border: 'none', padding: '5px 8px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
           >
@@ -273,7 +223,6 @@ export function LeftToolPanel({
         </div>
       </div>
 
-      {/* పేపర్ సైజ్ & పేజీల సంఖ్య */}
       <div>
         <label style={{ display: 'block', marginBottom: '3px', fontWeight: 'bold' }}>పేపర్ సైజ్:</label>
         <select
@@ -307,4 +256,4 @@ export function LeftToolPanel({
       </button>
     </div>
   );
-            }
+          }
