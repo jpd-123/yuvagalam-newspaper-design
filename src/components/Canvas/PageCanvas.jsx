@@ -20,6 +20,7 @@ export default function PageCanvas({
 
   const pageMaxW = parseInt(dimensions?.width, 10) || 820;
   const pageMaxH = parseInt(dimensions?.minHeight, 10) || 1160;
+  const innerRightLimit = Math.max(120, pageMaxW - 24);
 
   const [draggingId, setDraggingId] = useState(null);
   const [resizingId, setResizingId] = useState(null);
@@ -68,6 +69,16 @@ export default function PageCanvas({
     window.addEventListener('SATHVIKA_APPLY_FORMAT', onFormat);
     return () => window.removeEventListener('SATHVIKA_APPLY_FORMAT', onFormat);
   }, [selectedElementId, editingId, onUpdateElement, canvasElements]);
+  const clampElementToPaper = (el) => {
+    const safeX = Math.max(20, Math.min(innerRightLimit - 70, el.x || 20));
+    const maxW = Math.max(70, innerRightLimit - safeX);
+    const safeW = Math.min(el.width || 240, maxW);
+    const safeY = Math.max(20, Math.min(pageMaxH - 40, el.y || 20));
+    const maxH = Math.max(28, pageMaxH - 24 - safeY);
+    const safeH = Math.min(el.height || 120, maxH);
+    return { ...el, x: safeX, y: safeY, width: safeW, height: safeH };
+  };
+
   const updateElementPositionOrSize = (clientX, clientY) => {
     if (!canvasRef.current || activeTool === 'TEXT' || selectedShape) return;
     const rect = canvasRef.current.getBoundingClientRect();
@@ -76,22 +87,24 @@ export default function PageCanvas({
 
     if (draggingId) {
       const targetEl = canvasElements.find(el => el.id === draggingId);
-      const elW = targetEl?.width || 120;
+      const elW = Math.min(targetEl?.width || 120, innerRightLimit - 20);
       const elH = targetEl?.height || 60;
-      const newX = Math.max(20, Math.min(pageMaxW - elW - 20, pointerX - dragOffset.x));
+      const newX = Math.max(20, Math.min(innerRightLimit - elW, pointerX - dragOffset.x));
       const newY = Math.max(20, Math.min(pageMaxH - elH - 20, pointerY - dragOffset.y));
-      if (onUpdateElement) onUpdateElement(draggingId, { x: newX, y: newY });
+      if (onUpdateElement) onUpdateElement(draggingId, { x: newX, y: newY, width: elW });
     } else if (resizingId) {
       const targetEl = canvasElements.find(el => el.id === resizingId);
       if (!targetEl) return;
       const parentGrid = (targetEl.type === 'HEADLINE' || targetEl.type === 'SUB_HEADLINE')
         ? canvasElements.find(g => isNewsGridType(g.type) && (g.id === targetEl.parentRectId || Math.abs(g.x - targetEl.x) < 25))
         : null;
-      const maxAllowedWidth = parentGrid ? Math.min(parentGrid.width, pageMaxW - 20 - targetEl.x) : Math.max(100, pageMaxW - 20 - targetEl.x);
+      const maxAllowedWidth = parentGrid
+        ? Math.min(parentGrid.width, innerRightLimit - targetEl.x)
+        : Math.max(70, innerRightLimit - targetEl.x);
       const newWidth = Math.max(70, Math.min(maxAllowedWidth, pointerX - targetEl.x));
-      const newHeight = Math.max(28, Math.min(Math.max(30, pageMaxH - 20 - targetEl.y), pointerY - targetEl.y));
+      const newHeight = Math.max(28, Math.min(Math.max(30, pageMaxH - 24 - targetEl.y), pointerY - targetEl.y));
       if (targetEl.type === 'CIRCLE_PHOTO' || targetEl.type === 'CIRCLE') {
-        const size = Math.max(60, Math.min(newWidth, newHeight, maxAllowedWidth, Math.max(30, pageMaxH - 20 - targetEl.y)));
+        const size = Math.max(60, Math.min(newWidth, newHeight, maxAllowedWidth, Math.max(30, pageMaxH - 24 - targetEl.y)));
         if (onUpdateElement) onUpdateElement(resizingId, { width: size, height: size });
       } else if (onUpdateElement) {
         onUpdateElement(resizingId, { width: newWidth, height: newHeight });
@@ -113,13 +126,15 @@ export default function PageCanvas({
     setResizingId(null);
   };
 
+  const boundedElements = canvasElements.map(clampElementToPaper);
+
   return (
     <div
       onMouseMove={handleMouseMove}
       onMouseUp={stopDragOrResize}
       onTouchMove={handleTouchMove}
       onTouchEnd={stopDragOrResize}
-      style={{ flex: 1, background: '#444', overflowY: 'auto', padding: '20px', display: 'flex', justifyContent: 'center' }}
+      style={{ flex: 1, background: '#444', overflow: 'auto', padding: '16px', display: 'flex', justifyContent: 'center', boxSizing: 'border-box' }}
     >
       <div
         ref={canvasRef}
@@ -150,18 +165,18 @@ export default function PageCanvas({
           </div>
         )}
         {children}
-        {canvasElements.map((el) => (
+        {boundedElements.map((el) => (
           <CanvasElementItem
             key={el.id} el={el} pageNumber={pageNumber} pageMaxW={pageMaxW} pageMaxH={pageMaxH}
-            canvasElements={canvasElements} selectedElementId={selectedElementId} selectedFont={selectedFont}
+            canvasElements={boundedElements} selectedElementId={selectedElementId} selectedFont={selectedFont}
             fontSize={fontSize} activeTool={activeTool} selectedShape={selectedShape} isMobileView={isMobileView}
             editableRefs={editableRefs} setEditingId={setEditingId} setDraggingId={setDraggingId}
             setDragOffset={setDragOffset} setResizingId={setResizingId} onSelectElement={onSelectElement}
             onUpdateElement={onUpdateElement} onDeleteElement={onDeleteElement} saveCurrentSelection={saveCurrentSelection}
-            onImageFileChange={(e, targetEl) => processUploadedImage(e.target.files[0], targetEl, canvasElements, pageMaxW, pageMaxH, onUpdateElement)}
+            onImageFileChange={(e, targetEl) => processUploadedImage(e.target.files[0], targetEl, boundedElements, pageMaxW, pageMaxH, onUpdateElement)}
           />
         ))}
       </div>
     </div>
   );
-                  }
+                                           }
