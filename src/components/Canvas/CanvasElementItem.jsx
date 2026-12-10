@@ -34,7 +34,6 @@ export default function CanvasElementItem({
     ? Math.max(...linkedHeaders.map(h => (h.y || 0) + (h.height || 36)))
     : 0;
 
-  // ఫోటో ఎప్పుడూ హెడ్‌లైన్ / సబ్-హెడ్‌లైన్ పైకి ఎక్కకుండా కింద ఉండేలా రక్షణ
   const minPhotoTopBelowHeaders =
     isPhoto && !el.parentRectId
       ? (() => {
@@ -61,7 +60,6 @@ export default function CanvasElementItem({
   const activePtSize = typeof el.fontSize === 'number' ? el.fontSize : (isSelected ? fontSize : 12);
   const activeElFont = el.fontFamily || selectedFont;
 
-  // పేజీ 2 మరియు ఆపై పేజీలలో ఒక్క అక్షరం కూడా దాక్కోకుండా గ్రిడ్ ఎత్తు ఆటో-విస్తరణ
   const autoExpandedHeight = (() => {
     if (!isGrid || isPageOne) return rawClampedH;
     const cols = el.type === 'DOUBLE_COL' ? 2 : 1;
@@ -165,14 +163,14 @@ export default function CanvasElementItem({
       }}
       style={{
         position: 'absolute',
-        left: `${clampedX}px`,
-        top: `${clampedY}px`,
-        width: `${clampedW}px`,
-        height: `${computedHeight}px`,
-        minHeight: `${computedHeight}px`,
-        maxWidth: `${pageMaxW - clampedX - 20}px`,
+        left: clampedX + 'px',
+        top: clampedY + 'px',
+        width: clampedW + 'px',
+        height: computedHeight + 'px',
+        minHeight: computedHeight + 'px',
+        maxWidth: (pageMaxW - clampedX - 20) + 'px',
         border: isSelected ? '1.5px solid #1976d2' : gridBorderStyle,
-        background: isPhoto ? 'transparent' : el.bgColor || 'transparent',
+        background: isPhoto ? 'transparent' : (el.bgColor || 'transparent'),
         color: el.color || '#000',
         borderRadius:
           el.type === 'CIRCLE' || el.type === 'CIRCLE_PHOTO'
@@ -393,8 +391,7 @@ export default function CanvasElementItem({
           </button>
         </div>
       )}
-
-      {isSelected && el.type === 'CIRCLE_PHOTO' && el.imageUrl && (
+              {isSelected && el.type === 'CIRCLE_PHOTO' && el.imageUrl && (
         <div
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
@@ -675,4 +672,22 @@ export default function CanvasElementItem({
             e.stopPropagation();
             setResizingId(el.id);
           }}
-          title="లాగి సైజ్
+          title="లాగి సైజ్ పెంచండి / తగ్గించండి"
+          style={{
+            position: 'absolute',
+            right: '-6px',
+            bottom: '-6px',
+            width: '12px',
+            height: '12px',
+            background: '#1976d2',
+            border: '2px solid #fff',
+            borderRadius: '50%',
+            cursor: 'nwse-resize',
+            zIndex: 60
+          }}
+        />
+      )}
+    </div>
+  );
+      }
+                
