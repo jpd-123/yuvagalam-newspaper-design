@@ -18,6 +18,8 @@ import { buildPageTwoFlowElements } from './utils/pageTwoFlowHelper';
 
 export { isNewsGridType, calculateSingleLineFontSize } from './utils/appLayoutHelpers';
 
+const AUTO_DRAFT_STORAGE_KEY = 'SATHVIKA_AUTO_DRAFT_V1';
+
 class PanelGuard extends React.Component {
   constructor(props) {
     super(props);
@@ -68,6 +70,7 @@ function NewspaperStudioApp() {
   const [pagesElements, setPagesElements] = useState({});
   const [selectedElementId, setSelectedElementId] = useState(null);
   const [showMobileUploadModal, setShowMobileUploadModal] = useState(false);
+  const [draftLoaded, setDraftLoaded] = useState(false);
 
   const [savedMasters, setSavedMasters] = useState(() => {
     try {
@@ -89,6 +92,58 @@ function NewspaperStudioApp() {
 
   const [mobilePanel, setMobilePanel] = useState('CANVAS');
   const [zoomBoost, setZoomBoost] = useState(0);
+
+  // నెట్ పోయినా లేదా పేజీ రీలోడ్ అయినా చేసిన పని తిరిగి వచ్చేలా డ్రాఫ్ట్ లోడ్ చేయడం
+  useEffect(() => {
+    try {
+      const rawDraft = localStorage.getItem(AUTO_DRAFT_STORAGE_KEY);
+      if (rawDraft) {
+        const parsed = JSON.parse(rawDraft);
+        if (parsed && typeof parsed === 'object') {
+          if (parsed.pagesElements && typeof parsed.pagesElements === 'object') {
+            setPagesElements(parsed.pagesElements);
+          }
+          if (parsed.paperSize) setPaperSize(parsed.paperSize);
+          if (parsed.pageCount) setPageCount(Number(parsed.pageCount) || 1);
+          if (parsed.currentPage) setCurrentPage(Number(parsed.currentPage) || 1);
+          if (parsed.bgColor) setBgColor(parsed.bgColor);
+          if (parsed.textColor) setTextColor(parsed.textColor);
+          if (parsed.selectedFont) setSelectedFont(parsed.selectedFont);
+          if (parsed.fontSize) setFontSize(Number(parsed.fontSize) || 12);
+        }
+      }
+    } catch {}
+    setDraftLoaded(true);
+  }, []);
+
+  // ప్రతి మార్పునూ ఆటోమేటిక్‌గా ఆఫ్‌లైన్ లోకల్ స్టోరేజ్‌లో సేవ్ చేయడం
+  useEffect(() => {
+    if (!draftLoaded) return;
+    try {
+      const draftData = {
+        pagesElements,
+        paperSize,
+        pageCount,
+        currentPage,
+        bgColor,
+        textColor,
+        selectedFont,
+        fontSize,
+        savedAt: Date.now()
+      };
+      localStorage.setItem(AUTO_DRAFT_STORAGE_KEY, JSON.stringify(draftData));
+    } catch {}
+  }, [
+    draftLoaded,
+    pagesElements,
+    paperSize,
+    pageCount,
+    currentPage,
+    bgColor,
+    textColor,
+    selectedFont,
+    fontSize
+  ]);
 
   useEffect(() => {
     const recordPointer = (e) => {
@@ -158,6 +213,9 @@ function NewspaperStudioApp() {
     setSelectedElementId(null);
     setSelectedShape(null);
     setActiveTool('POINTER');
+    try {
+      localStorage.removeItem(AUTO_DRAFT_STORAGE_KEY);
+    } catch {}
     if (isMobileView) setMobilePanel('CANVAS');
   };
 
@@ -714,7 +772,7 @@ function NewspaperStudioApp() {
           </div>
         </div>
       )}
-              <div
+                                                    <div
         style={{
           display: 'flex',
           flex: 1,
@@ -919,4 +977,4 @@ export default function App() {
       <NewspaperStudioApp />
     </PanelGuard>
   );
-                                  }
+            }
