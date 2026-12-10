@@ -714,7 +714,7 @@ function NewspaperStudioApp() {
           </div>
         </div>
       )}
-                  <div
+              <div
         style={{
           display: 'flex',
           flex: 1,
@@ -919,4 +919,4 @@ export default function App() {
       <NewspaperStudioApp />
     </PanelGuard>
   );
-                                                             }
+                                  }
