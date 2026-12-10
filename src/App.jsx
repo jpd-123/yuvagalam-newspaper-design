@@ -93,7 +93,6 @@ function NewspaperStudioApp() {
   const [mobilePanel, setMobilePanel] = useState('CANVAS');
   const [zoomBoost, setZoomBoost] = useState(0);
 
-  // నెట్ పోయినా లేదా పేజీ రీలోడ్ అయినా చేసిన పని తిరిగి వచ్చేలా డ్రాఫ్ట్ లోడ్ చేయడం
   useEffect(() => {
     try {
       const rawDraft = localStorage.getItem(AUTO_DRAFT_STORAGE_KEY);
@@ -116,7 +115,6 @@ function NewspaperStudioApp() {
     setDraftLoaded(true);
   }, []);
 
-  // ప్రతి మార్పునూ ఆటోమేటిక్‌గా ఆఫ్‌లైన్ లోకల్ స్టోరేజ్‌లో సేవ్ చేయడం
   useEffect(() => {
     if (!draftLoaded) return;
     try {
@@ -274,6 +272,102 @@ function NewspaperStudioApp() {
         2: [...continuedItems, ...existingPage2]
       };
     });
+  };
+
+  // మొదటి పేజీ మినహా 2వ పేజీ నుండి చివరి పేజీ వరకు మిర్రర్ గ్రిడ్ సెటప్ (స్పష్టమైన గ్యాప్‌తో)
+  const handleMirrorGridSetupFromPageTwo = (opts = {}) => {
+    const activeSize = opts.paperSize || paperSize || 'BROADSHEET';
+    const targetCount = Math.max(2, Number(opts.pageCount || pageCount) || 2);
+    const dims = getPaperDimensionsFromSize(activeSize);
+    const pWidth = parseInt(dims.width, 10) || 820;
+    const pHeight = parseInt(dims.minHeight, 10) || 1160;
+
+    const marginX = 24;
+    const topStartY = 64;
+    const colGap = 16;
+    const rowGap = 16;
+    const usableW = Math.max(260, pWidth - marginX * 2);
+    const bodyPt = activeSize === 'BROADSHEET' ? 11 : activeSize === 'A3 సైజ్' ? 10 : 11;
+
+    setPagesElements((prev) => {
+      const nextPages = { ...prev };
+      if (!nextPages[1]) nextPages[1] = [];
+
+      for (let pNum = 2; pNum <= targetCount; pNum++) {
+        // 2వ పేజీ (సరి): ఎడమ తక్కువ (38%), కుడి ఎక్కువ (62%)
+        // 3వ పేజీ (బేసి): ఎడమ ఎక్కువ (62%), కుడి తక్కువ (38%) — మిర్రర్ పద్ధతి
+        const isEvenPage = pNum % 2 === 0;
+        const leftRatio = isEvenPage ? 0.38 : 0.62;
+
+        const leftW = Math.max(120, Math.floor((usableW - colGap) * leftRatio));
+        const rightW = Math.max(120, usableW - colGap - leftW);
+        const leftX = marginX;
+        const rightX = leftX + leftW + colGap;
+
+        const existingPageEls = Array.isArray(prev[pNum]) ? prev[pNum] : [];
+        const nonGridEls = existingPageEls.filter((el) => !isNewsGridType(el.type));
+        const existingGrids = existingPageEls.filter((el) => isNewsGridType(el.type));
+
+        const rowsCount = 3;
+        const availH = Math.max(360, pHeight - topStartY - 36 - rowGap * (rowsCount - 1));
+        const rowH = Math.max(115, Math.floor(availH / rowsCount));
+
+        const generatedGrids = [];
+        let gridIndex = 0;
+
+        for (let r = 0; r < rowsCount; r++) {
+          const rowY = topStartY + r * (rowH + rowGap);
+
+          const leftExisting = existingGrids[gridIndex];
+          generatedGrids.push({
+            id: leftExisting ? leftExisting.id : 'p' + pNum + '_g_' + Date.now() + '_' + gridIndex,
+            type: leftExisting && leftExisting.type ? leftExisting.type : 'SINGLE_COL',
+            x: leftX,
+            y: rowY,
+            width: leftW,
+            height: rowH,
+            text: leftExisting ? leftExisting.text || '' : '',
+            fontSize: leftExisting ? leftExisting.fontSize || bodyPt : bodyPt,
+            manualFontSize: true,
+            fontFamily: leftExisting ? leftExisting.fontFamily || selectedFont : selectedFont,
+            color: leftExisting ? leftExisting.color || textColor : textColor,
+            bgColor: leftExisting ? leftExisting.bgColor || 'transparent' : 'transparent',
+            textAlign: 'justify'
+          });
+          gridIndex++;
+
+          const rightExisting = existingGrids[gridIndex];
+          generatedGrids.push({
+            id: rightExisting ? rightExisting.id : 'p' + pNum + '_g_' + Date.now() + '_' + gridIndex,
+            type: rightExisting && rightExisting.type ? rightExisting.type : 'DOUBLE_COL',
+            x: rightX,
+            y: rowY,
+            width: rightW,
+            height: rowH,
+            text: rightExisting ? rightExisting.text || '' : '',
+            fontSize: rightExisting ? rightExisting.fontSize || bodyPt : bodyPt,
+            manualFontSize: true,
+            fontFamily: rightExisting ? rightExisting.fontFamily || selectedFont : selectedFont,
+            color: rightExisting ? rightExisting.color || textColor : textColor,
+            bgColor: rightExisting ? rightExisting.bgColor || 'transparent' : 'transparent',
+            textAlign: 'justify'
+          });
+          gridIndex++;
+        }
+
+        nextPages[pNum] = [...generatedGrids, ...nonGridEls];
+      }
+
+      return nextPages;
+    });
+
+    if (Number(pageCount) < targetCount) {
+      setPageCount(targetCount);
+    }
+    if (currentPage === 1) {
+      setCurrentPage(2);
+    }
+    setFontSize(bodyPt);
   };
   const getPageElements = (pageNum) => {
     if (pageNum === 1) {
@@ -772,7 +866,7 @@ function NewspaperStudioApp() {
           </div>
         </div>
       )}
-                                                    <div
+            <div
         style={{
           display: 'flex',
           flex: 1,
@@ -796,6 +890,7 @@ function NewspaperStudioApp() {
                 onPageSizeChange={setPaperSize}
                 onPageCountChange={setPageCount}
                 onAutoPageSetup={handleAutoPageSetup}
+                onMirrorGridSetupFromPageTwo={handleMirrorGridSetupFromPageTwo}
               />
             </div>
           </PanelGuard>
@@ -977,4 +1072,4 @@ export default function App() {
       <NewspaperStudioApp />
     </PanelGuard>
   );
-            }
+                    }
