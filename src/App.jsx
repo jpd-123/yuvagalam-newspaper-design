@@ -48,6 +48,56 @@ class PanelGuard extends React.Component {
     return this.props.children;
   }
 }
+import React, { useState, useRef, useEffect } from 'react';
+import { useMasterStore } from './store/useMasterStore';
+import { MobileToolbar } from './components/Toolbars/MobileToolbar';
+import { LeftToolPanel } from './components/Panels/LeftToolPanel';
+import { RightStylePanel } from './components/Panels/RightStylePanel';
+import { BottomStyleBar } from './components/Panels/BottomStyleBar';
+import PageCanvas from './components/Canvas/PageCanvas';
+import { ExportPdfModal } from './components/Modals/ExportPdfModal';
+import {
+  SAVED_MASTERS_STORAGE_KEY,
+  isNewsGridType,
+  calculateSingleLineFontSize,
+  splitPageOneNewsAndContinuation,
+  getPaperDimensionsFromSize,
+  findTargetNewsGrid
+} from './utils/appLayoutHelpers';
+import { buildPageTwoFlowElements } from './utils/pageTwoFlowHelper';
+
+export { isNewsGridType, calculateSingleLineFontSize } from './utils/appLayoutHelpers';
+
+class PanelGuard extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div
+          style={{
+            padding: '10px',
+            background: '#3b1515',
+            color: '#ffcdd2',
+            fontSize: '12px',
+            border: '1px solid #ef5350',
+            margin: '4px',
+            borderRadius: '4px'
+          }}
+        >
+          <strong>{this.props.label || 'ప్యానెల్'} లోపం:</strong>{' '}
+          {String(this.state.error?.message || this.state.error)}
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function NewspaperStudioApp() {
   const store = typeof useMasterStore === 'function' ? useMasterStore() : {};
@@ -120,7 +170,7 @@ function NewspaperStudioApp() {
   const rawPaperWidth = parseInt(dimensions.width, 10) || 820;
   const rawPaperHeight = parseInt(dimensions.minHeight, 10) || 1160;
   const fitScale = isMobileView
-    ? Math.max(0.25, Math.min(1, (screenWidth - 24) / rawPaperWidth))
+    ? Math.max(0.25, Math.min(1, (screenWidth - 16) / rawPaperWidth))
     : 1;
   const effectiveScale = isMobileView
     ? Math.max(0.25, Math.min(2.5, +(fitScale + zoomBoost).toFixed(2)))
@@ -316,7 +366,10 @@ function NewspaperStudioApp() {
 
   const handleCanvasClickOnPage = (e, targetPageNum = currentPage) => {
     if (!selectedShape) return;
-    if (targetPageNum !== currentPage) setCurrentPage(targetPageNum);
+    const activeTargetPage = Number(targetPageNum) || currentPage || 1;
+    if (activeTargetPage !== currentPage) {
+      setCurrentPage(activeTargetPage);
+    }
     const canvasRect = e.currentTarget.getBoundingClientRect();
     const x = Math.max(
       24,
@@ -332,7 +385,7 @@ function NewspaperStudioApp() {
     const isPhoto = selectedShape === 'PICTURE' || selectedShape === 'CIRCLE_PHOTO';
     const isCirclePhoto = selectedShape === 'CIRCLE_PHOTO';
     const isGrid = isNewsGridType(selectedShape);
-    const basePageEls = pagesElements[targetPageNum] || [];
+    const basePageEls = pagesElements[activeTargetPage] || [];
     const targetGrid =
       isHeadline || isSubHeadline || isPhoto
         ? findTargetNewsGrid(basePageEls, x, y)
@@ -424,7 +477,7 @@ function NewspaperStudioApp() {
       singleLine: isHeadline || isSubHeadline
     };
 
-    updateElementsOnPage(targetPageNum, (els) => [...els, newEl]);
+    updateElementsOnPage(activeTargetPage, (els) => [...els, newEl]);
     setSelectedElementId(newEl.id);
     setSelectedShape(null);
     setActiveTool('POINTER');
@@ -673,7 +726,7 @@ function NewspaperStudioApp() {
             }}
           >
             <span>
-              మోడ్: <strong>{activeMode === 'MASTER' ? 'మాస్టర్' : 'డైలీ'}</strong> | {paperSize}
+              మోడ్: <strong>{activeMode === 'MASTER' ? 'మాస్టర్' : 'డైలీ'}</strong> | పేజీ: <strong>{currentPage}</strong> | {paperSize}
             </span>
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
               <button
@@ -699,7 +752,7 @@ function NewspaperStudioApp() {
           </div>
         </div>
       )}
-          <div
+                                <div
         style={{
           display: 'flex',
           flex: 1,
@@ -738,10 +791,10 @@ function NewspaperStudioApp() {
               overflow: 'auto',
               WebkitOverflowScrolling: 'touch',
               background: '#3a3a3a',
-              padding: '10px',
+              padding: '4px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '18px'
+              gap: '2px'
             }}
           >
             {[...Array(totalPages)].map((_, idx) => {
@@ -750,21 +803,23 @@ function NewspaperStudioApp() {
               return (
                 <div
                   key={pNum}
-                  onClick={() => setCurrentPage(pNum)}
+                  onMouseDown={() => setCurrentPage(pNum)}
+                  onTouchStart={() => setCurrentPage(pNum)}
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '4px',
+                    gap: '1px',
                     width: 'fit-content',
                     minWidth: '100%'
                   }}
                 >
                   <div
                     style={{
-                      color: currentPage === pNum ? '#ffcc80' : '#ccc',
-                      fontSize: '12px',
+                      color: currentPage === pNum ? '#ffcc80' : '#bbb',
+                      fontSize: '11px',
                       fontWeight: 'bold',
-                      paddingLeft: '4px'
+                      paddingLeft: '4px',
+                      lineHeight: '1.2'
                     }}
                   >
                     పేజీ {pNum} {currentPage === pNum ? '(యాక్టివ్)' : ''}
