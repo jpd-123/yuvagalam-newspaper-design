@@ -5,6 +5,9 @@ import { applyExternalFormatAction, getSelectionRange } from './canvasFormatting
 import { processUploadedImage } from './canvasMediaUtils';
 import CanvasElementItem from './CanvasElementItem';
 
+const HOLD_DELAY_MS = 380;
+const DRAG_START_THRESHOLD_PX = 8;
+
 export default function PageCanvas({
   pageTitle, pageNumber = 1, children, bgColor = '#ffffff', selectedFont = 'Gidugu',
   dimensions = { width: '820px', minHeight: '1160px' }, onCanvasClick, canvasElements = [],
@@ -17,6 +20,8 @@ export default function PageCanvas({
   const editableRefs = useRef({});
   const savedRangeRef = useRef(null);
   const lastStyledSpanRef = useRef(null);
+  const holdTimerRef = useRef(null);
+  const dragSessionRef = useRef(null);
 
   const pageMaxW = parseInt(dimensions?.width, 10) || 820;
   const pageMaxH = parseInt(dimensions?.minHeight, 10) || 1160;
@@ -27,6 +32,16 @@ export default function PageCanvas({
   const [resizingId, setResizingId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+
+  const clearDragSession = () => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    dragSessionRef.current = null;
+  };
+
+  useEffect(() => () => clearDragSession(), []);
 
   useEffect(() => {
     if (activeTool === 'POINTER' && !selectedShape) setEditingId(null);
@@ -80,20 +95,85 @@ export default function PageCanvas({
     return { ...el, x: safeX, y: safeY, width: safeW, height: safeH };
   };
 
+  // ఒత్తి పట్టి + వేలు నిజంగా కదిలిన తర్వాతే పొజిషన్ మారేలా లాక్
+  const armDragForElement = (id) => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    if (!id || !canvasRef.current) {
+      setDraggingId(null);
+      dragSessionRef.current = null;
+      return;
+    }
+    const targetEl = canvasElements.find(el => el.id === id);
+    if (!targetEl) return;
+
+    const pt = window.__lastPointerClient || { x: 0, y: 0 };
+    const rect = canvasRef.current.getBoundingClientRect();
+    const pointerX = (pt.x - rect.left) / safeScale;
+    const pointerY = (pt.y - rect.top) / safeScale;
+
+    dragSessionRef.current = {
+      id,
+      startedAt: Date.now(),
+      startClientX: pt.x,
+      startClientY: pt.y,
+      origElX: targetEl.x || 20,
+      origElY: targetEl.y || 20,
+      offsetX: Math.max(0, pointerX - (targetEl.x || 20)),
+      offsetY: Math.max(0, pointerY - (targetEl.y || 20)),
+      holdReady: false,
+      dragActive: false
+    };
+
+    holdTimerRef.current = setTimeout(() => {
+      if (dragSessionRef.current && dragSessionRef.current.id === id) {
+        dragSessionRef.current.holdReady = true;
+      }
+      holdTimerRef.current = null;
+    }, HOLD_DELAY_MS);
+  };
+
   const updateElementPositionOrSize = (clientX, clientY) => {
     if (!canvasRef.current || activeTool === 'TEXT' || selectedShape) return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    const pointerX = (clientX - rect.left) / safeScale;
-    const pointerY = (clientY - rect.top) / safeScale;
 
-    if (draggingId) {
-      const targetEl = canvasElements.find(el => el.id === draggingId);
-      const elW = Math.min(targetEl?.width || 120, innerRightLimit - 20);
-      const elH = targetEl?.height || 60;
-      const newX = Math.max(20, Math.min(innerRightLimit - elW, pointerX - dragOffset.x));
-      const newY = Math.max(20, Math.min(pageMaxH - elH - 20, pointerY - dragOffset.y));
-      if (onUpdateElement) onUpdateElement(draggingId, { x: newX, y: newY, width: elW });
-    } else if (resizingId) {
+    if (dragSessionRef.current && !resizingId) {
+      const sess = dragSessionRef.current;
+      const movedPx = Math.hypot(clientX - sess.startClientX, clientY - sess.startClientY);
+
+      // హోల్డ్ టైమ్ పూర్తి కాకముందే వేలు వేగంగా జారితే అది స్క్రోల్/టచ్ — డ్రాగ్ కాదు
+      if (!sess.holdReady && movedPx > 14 && (Date.now() - sess.startedAt) < HOLD_DELAY_MS) {
+        clearDragSession();
+        setDraggingId(null);
+        return;
+      }
+
+      // ఒత్తి పట్టిన తర్వాత కనీసం 8px కదిలితేనే డ్రాగ్ యాక్టివ్ అవుతుంది (టచ్ చేసిన చోటుకే జంప్ అవ్వదు)
+      if (sess.holdReady && !sess.dragActive && movedPx >= DRAG_START_THRESHOLD_PX) {
+        sess.dragActive = true;
+        setDraggingId(sess.id);
+        setDragOffset({ x: sess.offsetX, y: sess.offsetY });
+      }
+
+      if (sess.dragActive) {
+        const rect = canvasRef.current.getBoundingClientRect();
+        const pointerX = (clientX - rect.left) / safeScale;
+        const pointerY = (clientY - rect.top) / safeScale;
+        const targetEl = canvasElements.find(el => el.id === sess.id);
+        const elW = Math.min(targetEl?.width || 120, innerRightLimit - 20);
+        const elH = targetEl?.height || 60;
+        const newX = Math.max(20, Math.min(innerRightLimit - elW, pointerX - sess.offsetX));
+        const newY = Math.max(20, Math.min(pageMaxH - elH - 20, pointerY - sess.offsetY));
+        if (onUpdateElement) onUpdateElement(sess.id, { x: newX, y: newY, width: elW });
+      }
+      return;
+    }
+
+    if (resizingId) {
+      const rect = canvasRef.current.getBoundingClientRect();
+      const pointerX = (clientX - rect.left) / safeScale;
+      const pointerY = (clientY - rect.top) / safeScale;
       const targetEl = canvasElements.find(el => el.id === resizingId);
       if (!targetEl) return;
       const parentGrid = (targetEl.type === 'HEADLINE' || targetEl.type === 'SUB_HEADLINE')
@@ -116,20 +196,24 @@ export default function PageCanvas({
   const handleMouseMove = (e) => updateElementPositionOrSize(e.clientX, e.clientY);
 
   const handleTouchMove = (e) => {
-    if (!draggingId && !resizingId) return;
+    if (e.touches && e.touches.length > 1) {
+      stopDragOrResize();
+      return;
+    }
     const touch = e.touches && e.touches[0];
     if (!touch) return;
     updateElementPositionOrSize(touch.clientX, touch.clientY);
   };
 
   const stopDragOrResize = () => {
+    clearDragSession();
     setDraggingId(null);
     setResizingId(null);
   };
 
   const boundedElements = canvasElements.map(clampElementToPaper);
-  const scaledOuterW = Math.round(pageMaxW * safeScale) + 32;
-  const scaledOuterH = Math.round(pageMaxH * safeScale) + 48;
+  const scaledOuterW = Math.round(pageMaxW * safeScale) + 8;
+  const scaledOuterH = Math.round(pageMaxH * safeScale) + 6;
 
   return (
     <div
@@ -137,12 +221,13 @@ export default function PageCanvas({
       onMouseUp={stopDragOrResize}
       onTouchMove={handleTouchMove}
       onTouchEnd={stopDragOrResize}
+      onTouchCancel={stopDragOrResize}
       style={{
         flex: 1,
         width: '100%',
         background: '#444',
         overflow: 'auto',
-        padding: '16px',
+        padding: '4px',
         boxSizing: 'border-box',
         WebkitOverflowScrolling: 'touch'
       }}
@@ -150,6 +235,7 @@ export default function PageCanvas({
       <div
         style={{
           width: `${scaledOuterW}px`,
+          height: `${scaledOuterH}px`,
           minHeight: `${scaledOuterH}px`,
           position: 'relative',
           flexShrink: 0
@@ -167,7 +253,7 @@ export default function PageCanvas({
             width: `${pageMaxW}px`,
             minHeight: `${pageMaxH}px`,
             background: bgColor,
-            boxShadow: '0 0 20px rgba(0,0,0,0.6)',
+            boxShadow: '0 0 12px rgba(0,0,0,0.5)',
             padding: '20px',
             fontFamily: selectedFont,
             boxSizing: 'border-box',
@@ -197,8 +283,20 @@ export default function PageCanvas({
               key={el.id} el={el} pageNumber={pageNumber} pageMaxW={pageMaxW} pageMaxH={pageMaxH}
               canvasElements={boundedElements} selectedElementId={selectedElementId} selectedFont={selectedFont}
               fontSize={fontSize} activeTool={activeTool} selectedShape={selectedShape} isMobileView={isMobileView}
-              editableRefs={editableRefs} setEditingId={setEditingId} setDraggingId={setDraggingId}
-              setDragOffset={setDragOffset} setResizingId={setResizingId} onSelectElement={onSelectElement}
+              editableRefs={editableRefs} setEditingId={setEditingId}
+              setDraggingId={(id) => {
+                if (id) armDragForElement(id);
+                else {
+                  clearDragSession();
+                  setDraggingId(null);
+                }
+              }}
+              setDragOffset={setDragOffset}
+              setResizingId={(id) => {
+                if (id) clearDragSession();
+                setResizingId(id);
+              }}
+              onSelectElement={onSelectElement}
               onUpdateElement={onUpdateElement} onDeleteElement={onDeleteElement} saveCurrentSelection={saveCurrentSelection}
               onImageFileChange={(e, targetEl) => processUploadedImage(e.target.files[0], targetEl, boundedElements, pageMaxW, pageMaxH, onUpdateElement)}
             />
@@ -207,4 +305,4 @@ export default function PageCanvas({
       </div>
     </div>
   );
-    }
+                                       }
