@@ -90,6 +90,21 @@ function NewspaperStudioApp() {
   const [zoomBoost, setZoomBoost] = useState(0);
 
   useEffect(() => {
+    const recordPointer = (e) => {
+      const pt = e.touches && e.touches[0] ? e.touches[0] : e;
+      if (pt && typeof pt.clientX === 'number' && typeof pt.clientY === 'number') {
+        window.__lastPointerClient = { x: pt.clientX, y: pt.clientY };
+      }
+    };
+    window.addEventListener('touchstart', recordPointer, { passive: true });
+    window.addEventListener('mousedown', recordPointer, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', recordPointer);
+      window.removeEventListener('mousedown', recordPointer);
+    };
+  }, []);
+
+  useEffect(() => {
     const onResize = () => setScreenWidth(window.innerWidth);
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
@@ -108,7 +123,7 @@ function NewspaperStudioApp() {
     ? Math.max(0.25, Math.min(1, (screenWidth - 24) / rawPaperWidth))
     : 1;
   const effectiveScale = isMobileView
-    ? Math.max(0.25, Math.min(1.8, +(fitScale + zoomBoost).toFixed(2)))
+    ? Math.max(0.25, Math.min(2.5, +(fitScale + zoomBoost).toFixed(2)))
     : 1;
 
   const handleNewMasterDesign = () => {
@@ -431,7 +446,7 @@ function NewspaperStudioApp() {
   const totalPages = Math.max(1, Number(pageCount) || 1);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', background: '#1e1e1e' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', overflow: 'hidden', background: '#1e1e1e' }}>
       <PanelGuard label="టాప్ బ్లాక్ బార్">
         <div
           style={{
@@ -441,7 +456,8 @@ function NewspaperStudioApp() {
             padding: '8px 10px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '8px'
+            gap: '8px',
+            flexShrink: 0
           }}
         >
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -541,7 +557,8 @@ function NewspaperStudioApp() {
             display: 'flex',
             flexDirection: 'column',
             gap: '8px',
-            fontSize: '12px'
+            fontSize: '12px',
+            flexShrink: 0
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -589,8 +606,9 @@ function NewspaperStudioApp() {
               color: '#111',
               padding: '12px',
               borderBottom: '3px solid #d32f2f',
-              maxHeight: '75vh',
-              overflowY: 'auto'
+              maxHeight: '60vh',
+              overflowY: 'auto',
+              flexShrink: 0
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
@@ -620,7 +638,8 @@ function NewspaperStudioApp() {
             borderBottom: '1px solid #333',
             display: 'flex',
             flexDirection: 'column',
-            gap: '8px'
+            gap: '8px',
+            flexShrink: 0
           }}
         >
           <div style={{ display: 'flex', gap: '6px' }}>
@@ -658,15 +677,15 @@ function NewspaperStudioApp() {
             </span>
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
               <button
-                onClick={() => setZoomBoost((z) => Math.max(-0.5, +(z - 0.1).toFixed(2)))}
-                style={{ padding: '3px 8px', background: '#333', color: '#fff', border: '1px solid #555', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}
+                onClick={() => setZoomBoost((z) => Math.max(-0.5, +(z - 0.15).toFixed(2)))}
+                style={{ padding: '3px 9px', background: '#333', color: '#fff', border: '1px solid #555', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}
               >
                 -
               </button>
               <span>{Math.round(effectiveScale * 100)}%</span>
               <button
-                onClick={() => setZoomBoost((z) => Math.min(0.8, +(z + 0.1).toFixed(2)))}
-                style={{ padding: '3px 8px', background: '#333', color: '#fff', border: '1px solid #555', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}
+                onClick={() => setZoomBoost((z) => Math.min(2.0, +(z + 0.15).toFixed(2)))}
+                style={{ padding: '3px 9px', background: '#333', color: '#fff', border: '1px solid #555', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}
               >
                 +
               </button>
@@ -680,28 +699,32 @@ function NewspaperStudioApp() {
           </div>
         </div>
       )}
-        <div
+          <div
         style={{
           display: 'flex',
           flex: 1,
+          minHeight: 0,
+          overflow: 'hidden',
           flexDirection: isMobileView ? 'column' : 'row'
         }}
       >
         {(!isMobileView || mobilePanel === 'TOOLS') && (
           <PanelGuard label="లెఫ్ట్ సైడ్ ప్యానెల్">
-            <LeftToolPanel
-              activeTool={activeTool}
-              selectedShape={selectedShape}
-              selectedElement={selectedElementObj}
-              onSelectTool={setActiveTool}
-              onSelectShape={setSelectedShape}
-              onUpdateSelectedElement={(patch) =>
-                selectedElementId && handleUpdateSingleElement(selectedElementId, patch)
-              }
-              onPageSizeChange={setPaperSize}
-              onPageCountChange={setPageCount}
-              onAutoPageSetup={handleAutoPageSetup}
-            />
+            <div style={{ height: isMobileView ? '100%' : 'auto', overflowY: 'auto' }}>
+              <LeftToolPanel
+                activeTool={activeTool}
+                selectedShape={selectedShape}
+                selectedElement={selectedElementObj}
+                onSelectTool={setActiveTool}
+                onSelectShape={setSelectedShape}
+                onUpdateSelectedElement={(patch) =>
+                  selectedElementId && handleUpdateSingleElement(selectedElementId, patch)
+                }
+                onPageSizeChange={setPaperSize}
+                onPageCountChange={setPageCount}
+                onAutoPageSetup={handleAutoPageSetup}
+              />
+            </div>
           </PanelGuard>
         )}
 
@@ -711,6 +734,7 @@ function NewspaperStudioApp() {
             style={{
               flex: 1,
               minWidth: 0,
+              minHeight: 0,
               overflow: 'auto',
               WebkitOverflowScrolling: 'touch',
               background: '#3a3a3a',
@@ -785,69 +809,73 @@ function NewspaperStudioApp() {
 
         {(!isMobileView || mobilePanel === 'STYLE') && (
           <PanelGuard label="రైట్ స్టైల్ ప్యానెల్">
-            <RightStylePanel
-              selectedFont={activeDisplayFont}
-              fontSize={activeDisplayFontSize}
-              onSelectFont={(f) => {
-                setSelectedFont(f);
-                if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontFamily: f });
-                window.dispatchEvent(
-                  new CustomEvent('SATHVIKA_APPLY_FORMAT', {
-                    detail: { kind: 'FONT_FAMILY', value: f, targetId: selectedElementId }
-                  })
-                );
-              }}
-              onFontSizeChange={(s) => {
-                setFontSize(s);
-                if (selectedElementId)
-                  handleUpdateSingleElement(selectedElementId, { fontSize: s, manualFontSize: true });
-              }}
-              onColorSelect={(type, color, mode) => {
-                if (type === 'LIGHT' && !selectedElementId && mode !== 'TEXT_ONLY') {
-                  setBgColor(color);
-                } else if (selectedElementId) {
-                  handleUpdateSingleElement(
-                    selectedElementId,
-                    type === 'LIGHT' && mode !== 'TEXT_ONLY' ? { bgColor: color } : { color }
+            <div style={{ height: isMobileView ? '100%' : 'auto', overflowY: 'auto' }}>
+              <RightStylePanel
+                selectedFont={activeDisplayFont}
+                fontSize={activeDisplayFontSize}
+                onSelectFont={(f) => {
+                  setSelectedFont(f);
+                  if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontFamily: f });
+                  window.dispatchEvent(
+                    new CustomEvent('SATHVIKA_APPLY_FORMAT', {
+                      detail: { kind: 'FONT_FAMILY', value: f, targetId: selectedElementId }
+                    })
                   );
-                }
-              }}
-            />
+                }}
+                onFontSizeChange={(s) => {
+                  setFontSize(s);
+                  if (selectedElementId)
+                    handleUpdateSingleElement(selectedElementId, { fontSize: s, manualFontSize: true });
+                }}
+                onColorSelect={(type, color, mode) => {
+                  if (type === 'LIGHT' && !selectedElementId && mode !== 'TEXT_ONLY') {
+                    setBgColor(color);
+                  } else if (selectedElementId) {
+                    handleUpdateSingleElement(
+                      selectedElementId,
+                      type === 'LIGHT' && mode !== 'TEXT_ONLY' ? { bgColor: color } : { color }
+                    );
+                  }
+                }}
+              />
+            </div>
           </PanelGuard>
         )}
       </div>
 
       <PanelGuard label="బాటమ్ స్టైల్ ప్యానెల్">
-        <BottomStyleBar
-          activeTool={activeTool}
-          selectedElementId={selectedElementId}
-          onBoldStyle={(v) => {
-            if (selectedElementId) handleUpdateSingleElement(selectedElementId, { boldStyle: v });
-            window.dispatchEvent(
-              new CustomEvent('SATHVIKA_APPLY_FORMAT', {
-                detail: { kind: 'BOLD', value: v, targetId: selectedElementId }
-              })
-            );
-          }}
-          onUnderline={() => {
-            if (selectedElementId)
-              handleUpdateSingleElement(selectedElementId, {
-                underline: !selectedElementObj?.underline
-              });
-            window.dispatchEvent(
-              new CustomEvent('SATHVIKA_APPLY_FORMAT', {
-                detail: { kind: 'UNDERLINE', targetId: selectedElementId }
-              })
-            );
-          }}
-          onAlign={(a) => {
-            if (selectedElementId)
-              handleUpdateSingleElement(selectedElementId, {
-                textAlign:
-                  a === 'justifyCenter' ? 'center' : a === 'justifyRight' ? 'right' : 'left'
-              });
-          }}
-        />
+        <div style={{ flexShrink: 0, zIndex: 10 }}>
+          <BottomStyleBar
+            activeTool={activeTool}
+            selectedElementId={selectedElementId}
+            onBoldStyle={(v) => {
+              if (selectedElementId) handleUpdateSingleElement(selectedElementId, { boldStyle: v });
+              window.dispatchEvent(
+                new CustomEvent('SATHVIKA_APPLY_FORMAT', {
+                  detail: { kind: 'BOLD', value: v, targetId: selectedElementId }
+                })
+              );
+            }}
+            onUnderline={() => {
+              if (selectedElementId)
+                handleUpdateSingleElement(selectedElementId, {
+                  underline: !selectedElementObj?.underline
+                });
+              window.dispatchEvent(
+                new CustomEvent('SATHVIKA_APPLY_FORMAT', {
+                  detail: { kind: 'UNDERLINE', targetId: selectedElementId }
+                })
+              );
+            }}
+            onAlign={(a) => {
+              if (selectedElementId)
+                handleUpdateSingleElement(selectedElementId, {
+                  textAlign:
+                    a === 'justifyCenter' ? 'center' : a === 'justifyRight' ? 'right' : 'left'
+                });
+            }}
+          />
+        </div>
       </PanelGuard>
 
       {showPdfModal && (
@@ -871,4 +899,4 @@ export default function App() {
       <NewspaperStudioApp />
     </PanelGuard>
   );
-                    }
+                      }
