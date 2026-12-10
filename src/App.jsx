@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useMasterStore } from './store/useMasterStore';
 import { MobileToolbar } from './components/Toolbars/MobileToolbar';
+import TopPanel from './components/Panels/TopPanel';
 import { LeftToolPanel } from './components/Panels/LeftToolPanel';
 import { RightStylePanel } from './components/Panels/RightStylePanel';
 import { BottomStyleBar } from './components/Panels/BottomStyleBar';
@@ -70,6 +71,7 @@ function NewspaperStudioApp() {
   const [pagesElements, setPagesElements] = useState({});
   const [selectedElementId, setSelectedElementId] = useState(null);
   const [showMobileUploadModal, setShowMobileUploadModal] = useState(false);
+  const [topTabMode, setTopTabMode] = useState('new-master'); // 'new-master' | 'saved-layouts' | 'mobile-upload'
   const [draftLoaded, setDraftLoaded] = useState(false);
 
   const [savedMasters, setSavedMasters] = useState(() => {
@@ -84,6 +86,7 @@ function NewspaperStudioApp() {
   const [showSavedMastersPanel, setShowSavedMastersPanel] = useState(false);
   const pageRef = useRef(null);
   const pageCardRefs = useRef({});
+  const importFileInputRef = useRef(null);
 
   const [screenWidth, setScreenWidth] = useState(
     typeof window !== 'undefined' ? window.innerWidth : 1200
@@ -204,6 +207,9 @@ function NewspaperStudioApp() {
     ) {
       return;
     }
+    setTopTabMode('new-master');
+    setShowSavedMastersPanel(false);
+    setShowMobileUploadModal(false);
     setActiveMode('MASTER');
     setSelectedMasterId('');
     setPagesElements({});
@@ -217,6 +223,96 @@ function NewspaperStudioApp() {
     if (isMobileView) setMobilePanel('CANVAS');
   };
 
+  const handleTopPanelModeSelect = (mode) => {
+    if (mode === 'new-master') {
+      handleNewMasterDesign();
+      return;
+    }
+    setTopTabMode(mode);
+    if (mode === 'saved-layouts') {
+      setShowMobileUploadModal(false);
+      setShowSavedMastersPanel((prev) => !prev);
+    } else if (mode === 'mobile-upload') {
+      setShowSavedMastersPanel(false);
+      setShowMobileUploadModal((prev) => !prev);
+    }
+  };
+
+  const handleExportJSON = () => {
+    try {
+      const payload = {
+        app: 'SATHVIKA_PUBLISHER_OFFLINE',
+        exportedAt: new Date().toISOString(),
+        paperSize,
+        pageCount: Number(pageCount) || 1,
+        currentPage,
+        bgColor,
+        textColor,
+        selectedFont,
+        fontSize,
+        pagesElements,
+        savedMasters
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json'
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'satvika-layout-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      alert('JSON ఎగుమతిలో సమస్య వచ్చింది.');
+    }
+  };
+
+  const handleTriggerImportJSON = () => {
+    if (importFileInputRef.current) {
+      importFileInputRef.current.value = '';
+      importFileInputRef.current.click();
+    }
+  };
+
+  const handleImportJSONFileChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(String(ev.target?.result || '{}'));
+        if (!parsed || typeof parsed !== 'object') {
+          alert('సరైన JSON ఫైల్ కాదు.');
+          return;
+        }
+        if (parsed.paperSize) setPaperSize(parsed.paperSize);
+        if (parsed.pageCount) setPageCount(Number(parsed.pageCount) || 1);
+        if (parsed.currentPage) setCurrentPage(Number(parsed.currentPage) || 1);
+        if (parsed.bgColor) setBgColor(parsed.bgColor);
+        if (parsed.textColor) setTextColor(parsed.textColor);
+        if (parsed.selectedFont) setSelectedFont(parsed.selectedFont);
+        if (parsed.fontSize) setFontSize(Number(parsed.fontSize) || 12);
+        if (parsed.pagesElements && typeof parsed.pagesElements === 'object') {
+          setPagesElements(parsed.pagesElements);
+        }
+        if (Array.isArray(parsed.savedMasters) && parsed.savedMasters.length > 0) {
+          setSavedMasters((prev) => {
+            const existingIds = new Set(prev.map((m) => m.id));
+            const merged = parsed.savedMasters.filter((m) => m && !existingIds.has(m.id));
+            return [...merged, ...prev];
+          });
+        }
+        setSelectedElementId(null);
+        if (isMobileView) setMobilePanel('CANVAS');
+        alert('JSON డేటా విజయవంతంగా ఇంపోర్ట్ అయింది!');
+      } catch {
+        alert('JSON ఫైల్ చదవడంలో లోపం జరిగింది.');
+      }
+    };
+    reader.readAsText(file);
+  };
   const handleSaveNamedMasterLayout = () => {
     const defaultName = 'మాస్టర్ లేఅవుట్ ' + (savedMasters.length + 1);
     const enteredName =
@@ -237,6 +333,7 @@ function NewspaperStudioApp() {
     };
     setSavedMasters((prev) => [record, ...prev]);
     setSelectedMasterId(record.id);
+    setTopTabMode('saved-layouts');
     setShowSavedMastersPanel(true);
     alert('"' + finalName + '" పేరుతో మాస్టర్ లేఅవుట్ సేవ్ అయింది!');
   };
@@ -253,6 +350,7 @@ function NewspaperStudioApp() {
     setSelectedElementId(null);
     openDailyLayout(masterObj.id);
     setActiveMode('DAILY');
+    setTopTabMode('saved-layouts');
     setShowSavedMastersPanel(false);
     if (isMobileView) setMobilePanel('CANVAS');
   };
@@ -274,7 +372,6 @@ function NewspaperStudioApp() {
     });
   };
 
-  // మొదటి పేజీ మినహా 2వ పేజీ నుండి చివరి పేజీ వరకు మిర్రర్ గ్రిడ్ సెటప్ (స్పష్టమైన గ్యాప్‌తో)
   const handleMirrorGridSetupFromPageTwo = (opts = {}) => {
     const activeSize = opts.paperSize || paperSize || 'BROADSHEET';
     const targetCount = Math.max(2, Number(opts.pageCount || pageCount) || 2);
@@ -294,8 +391,6 @@ function NewspaperStudioApp() {
       if (!nextPages[1]) nextPages[1] = [];
 
       for (let pNum = 2; pNum <= targetCount; pNum++) {
-        // 2వ పేజీ (సరి): ఎడమ తక్కువ (38%), కుడి ఎక్కువ (62%)
-        // 3వ పేజీ (బేసి): ఎడమ ఎక్కువ (62%), కుడి తక్కువ (38%) — మిర్రర్ పద్ధతి
         const isEvenPage = pNum % 2 === 0;
         const leftRatio = isEvenPage ? 0.38 : 0.62;
 
@@ -369,6 +464,7 @@ function NewspaperStudioApp() {
     }
     setFontSize(bodyPt);
   };
+
   const getPageElements = (pageNum) => {
     if (pageNum === 1) {
       return (pagesElements[1] || []).map((el) => {
@@ -598,121 +694,145 @@ function NewspaperStudioApp() {
     if (isMobileView) setMobilePanel('CANVAS');
   };
 
-  const tabBtnStyle = (active, activeBg) => ({
-    flex: 1,
-    padding: '8px 6px',
-    border: 'none',
-    borderRadius: '4px',
-    cursor: 'pointer',
-    fontWeight: 'bold',
-    fontSize: '12px',
-    background: active ? activeBg : '#383838',
-    color: '#fff'
-  });
+  const renderRightStylePanelContent = () => (
+    <RightStylePanel
+      selectedFont={activeDisplayFont}
+      fontSize={activeDisplayFontSize}
+      onSelectFont={(f) => {
+        setSelectedFont(f);
+        if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontFamily: f });
+        window.dispatchEvent(
+          new CustomEvent('SATHVIKA_APPLY_FORMAT', {
+            detail: { kind: 'FONT_FAMILY', value: f, targetId: selectedElementId }
+          })
+        );
+      }}
+      onFontSizeChange={(s) => {
+        setFontSize(s);
+        if (selectedElementId)
+          handleUpdateSingleElement(selectedElementId, { fontSize: s, manualFontSize: true });
+      }}
+      onColorSelect={(type, color, mode) => {
+        if (type === 'LIGHT' && !selectedElementId && mode !== 'TEXT_ONLY') {
+          setBgColor(color);
+        } else if (selectedElementId) {
+          handleUpdateSingleElement(
+            selectedElementId,
+            type === 'LIGHT' && mode !== 'TEXT_ONLY' ? { bgColor: color } : { color }
+          );
+        }
+      }}
+    />
+  );
 
   const totalPages = Math.max(1, Number(pageCount) || 1);
-
-  return (
+  const activeMobileSection =
+    mobilePanel === 'CANVAS' ? 'white-paper' : mobilePanel === 'STYLE' ? 'right-panel' : 'tools-grids';
+                return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', overflow: 'hidden', background: '#1e1e1e' }}>
-      <PanelGuard label="టాప్ బ్లాక్ బార్">
-        <div
-          style={{
-            background: '#141414',
-            color: '#fff',
-            borderBottom: '2px solid #d32f2f',
-            padding: '8px 10px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-            flexShrink: 0
+      <input
+        ref={importFileInputRef}
+        type="file"
+        accept="application/json,.json"
+        style={{ display: 'none' }}
+        onChange={handleImportJSONFileChange}
+      />
+
+      <PanelGuard label="టాప్ ప్యానెల్">
+        <TopPanel
+          activeMode={topTabMode}
+          onSelectMode={handleTopPanelModeSelect}
+          savedLayoutsCount={savedMasters.length}
+          isMobileView={isMobileView}
+          activeMobileSection={activeMobileSection}
+          onSelectMobileSection={(sec) => {
+            if (sec === 'white-paper') setMobilePanel('CANVAS');
+            else if (sec === 'tools-grids') setMobilePanel('TOOLS');
+            else if (sec === 'right-panel') setMobilePanel('STYLE');
           }}
-        >
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-            <button
-              onClick={handleNewMasterDesign}
-              style={{
-                flex: '1 1 auto',
-                padding: '8px 10px',
-                background: activeMode === 'MASTER' ? '#2e7d32' : '#2c2c2c',
-                color: '#fff',
-                border: '1px solid #4caf50',
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontWeight: 'bold',
-                fontSize: '12px'
-              }}
-            >
-              ➕ న్యూ మాస్టర్ డిజైన్
-            </button>
-
-            <button
-              onClick={() => setShowSavedMastersPanel((p) => !p)}
-              style={{
-                flex: '1 1 auto',
-                padding: '8px 10px',
-                background: showSavedMastersPanel ? '#1565c0' : '#2c2c2c',
-                color: '#fff',
-                border: '1px solid #64b5f6',
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontWeight: 'bold',
-                fontSize: '12px'
-              }}
-            >
-              📂 సేవ్డ్ మాస్టర్ లేఅవుట్‌లు ({savedMasters.length})
-            </button>
-
-            <button
-              onClick={() => setShowMobileUploadModal((v) => !v)}
-              style={{
-                flex: '1 1 auto',
-                padding: '8px 10px',
-                background: showMobileUploadModal ? '#b71c1c' : '#d32f2f',
-                color: '#fff',
-                border: '1px solid #ef9a9a',
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontWeight: 'bold',
-                fontSize: '12px'
-              }}
-            >
-              📱 మొబైల్ అప్లోడ్
-            </button>
-
-            <button
-              onClick={handleSaveNamedMasterLayout}
-              style={{
-                padding: '8px 10px',
-                background: '#1b5e20',
-                color: '#fff',
-                border: '1px solid #81c784',
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontWeight: 'bold',
-                fontSize: '11px'
-              }}
-            >
-              💾 మాస్టర్ సేవ్
-            </button>
-
-            <button
-              onClick={() => setShowPdfModal(true)}
-              style={{
-                padding: '8px 10px',
-                background: '#37474f',
-                color: '#fff',
-                border: '1px solid #90a4ae',
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontWeight: 'bold',
-                fontSize: '11px'
-              }}
-            >
-              📄 PDF
-            </button>
-          </div>
-        </div>
+          renderMobileRightPanelContent={renderRightStylePanelContent}
+          onExportJSON={handleExportJSON}
+          onImportJSON={handleTriggerImportJSON}
+        />
       </PanelGuard>
+
+      <div
+        style={{
+          background: '#1c1c1c',
+          color: '#ddd',
+          padding: '5px 10px',
+          borderBottom: '1px solid #333',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '8px',
+          flexWrap: 'wrap',
+          fontSize: '11px',
+          flexShrink: 0
+        }}
+      >
+        <span>
+          మోడ్: <strong>{activeMode === 'MASTER' ? 'మాస్టర్' : 'డైలీ'}</strong> | పేజీ: <strong>{currentPage}/{totalPages}</strong> | {paperSize}
+        </span>
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={handleSaveNamedMasterLayout}
+            style={{
+              padding: '4px 8px',
+              background: '#1b5e20',
+              color: '#fff',
+              border: '1px solid #81c784',
+              borderRadius: '4px',
+              cursor: 'pointer',
+              fontWeight: 'bold'
+            }}
+          >
+            💾 మాస్టర్ సేవ్
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowPdfModal(true)}
+            style={{
+              padding: '4px 8px',
+              background: '#37474f',
+              color: '#fff',
+              border: '1px solid #90a4ae',
+              borderRadius: '4px',
+              cursor: 'pointer',
+              fontWeight: 'bold'
+            }}
+          >
+            📄 PDF
+          </button>
+          {isMobileView && (
+            <>
+              <button
+                type="button"
+                onClick={() => setZoomBoost((z) => Math.max(-0.5, +(z - 0.15).toFixed(2)))}
+                style={{ padding: '3px 8px', background: '#333', color: '#fff', border: '1px solid #555', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}
+              >
+                -
+              </button>
+              <span>{Math.round(effectiveScale * 100)}%</span>
+              <button
+                type="button"
+                onClick={() => setZoomBoost((z) => Math.min(2.0, +(z + 0.15).toFixed(2)))}
+                style={{ padding: '3px 8px', background: '#333', color: '#fff', border: '1px solid #555', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoomBoost(0)}
+                style={{ padding: '3px 7px', background: '#1976d2', color: '#fff', border: 'none', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}
+              >
+                Fit
+              </button>
+            </>
+          )}
+        </div>
+      </div>
 
       {showSavedMastersPanel && (
         <div
@@ -728,23 +848,41 @@ function NewspaperStudioApp() {
             flexShrink: 0
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <strong>రోజువారీ వార్తల కోసం మాస్టర్ లేఅవుట్ ఎంచుకోండి:</strong>
-            <button
-              onClick={() => setShowSavedMastersPanel(false)}
-              style={{ background: '#455a64', color: '#fff', border: 'none', borderRadius: '3px', padding: '2px 8px', cursor: 'pointer' }}
-            >
-              ✕ మూసివేయి
-            </button>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={handleExportJSON}
+                style={{ background: '#1565c0', color: '#fff', border: 'none', borderRadius: '3px', padding: '3px 8px', cursor: 'pointer', fontWeight: 'bold' }}
+              >
+                ⬇ Export JSON
+              </button>
+              <button
+                type="button"
+                onClick={handleTriggerImportJSON}
+                style={{ background: '#2e7d32', color: '#fff', border: 'none', borderRadius: '3px', padding: '3px 8px', cursor: 'pointer', fontWeight: 'bold' }}
+              >
+                ⬆ Import JSON
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSavedMastersPanel(false)}
+                style={{ background: '#455a64', color: '#fff', border: 'none', borderRadius: '3px', padding: '3px 8px', cursor: 'pointer' }}
+              >
+                ✕ మూసివేయి
+              </button>
+            </div>
           </div>
           {savedMasters.length === 0 ? (
             <div style={{ color: '#cfd8dc' }}>
-              ఇంకా మాస్టర్ లేఅవుట్‌లు సేవ్ చేయలేదు. ముందుగా "న్యూ మాస్టర్ డిజైన్" చేసి "మాస్టర్ సేవ్" నొక్కండి.
+              ఇంకా మాస్టర్ లేఅవుట్‌లు సేవ్ చేయలేదు. ముందుగా "న్యూస్ మాస్టర్ డిజైన్" చేసి "మాస్టర్ సేవ్" నొక్కండి.
             </div>
           ) : (
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               {savedMasters.map((m) => (
                 <button
+                  type="button"
                   key={m.id}
                   onClick={() => handleSelectSavedMaster(m)}
                   style={{
@@ -781,6 +919,7 @@ function NewspaperStudioApp() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
               <strong style={{ color: '#d32f2f', fontSize: '14px' }}>📱 మొబైల్ వార్త అప్లోడ్</strong>
               <button
+                type="button"
                 onClick={() => setShowMobileUploadModal(false)}
                 style={{ background: '#333', color: '#fff', border: 'none', borderRadius: '4px', padding: '4px 10px', cursor: 'pointer', fontWeight: 'bold' }}
               >
@@ -797,76 +936,7 @@ function NewspaperStudioApp() {
         </PanelGuard>
       )}
 
-      {isMobileView && (
-        <div
-          style={{
-            background: '#181818',
-            padding: '8px 10px',
-            borderBottom: '1px solid #333',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-            flexShrink: 0
-          }}
-        >
-          <div style={{ display: 'flex', gap: '6px' }}>
-            <button
-              onClick={() => setMobilePanel('CANVAS')}
-              style={tabBtnStyle(mobilePanel === 'CANVAS', '#2e7d32')}
-            >
-              📄 వైట్ పేపర్ వ్యూ
-            </button>
-            <button
-              onClick={() => setMobilePanel('TOOLS')}
-              style={tabBtnStyle(mobilePanel === 'TOOLS', '#1976d2')}
-            >
-              🛠 టూల్ & గ్రిడ్స్
-            </button>
-            <button
-              onClick={() => setMobilePanel('STYLE')}
-              style={tabBtnStyle(mobilePanel === 'STYLE', '#8e24aa')}
-            >
-              🎨 ఫాంట్ & కలర్స్
-            </button>
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              color: '#ddd',
-              fontSize: '12px'
-            }}
-          >
-            <span>
-              మోడ్: <strong>{activeMode === 'MASTER' ? 'మాస్టర్' : 'డైలీ'}</strong> | పేజీ: <strong>{currentPage}</strong> | {paperSize}
-            </span>
-            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-              <button
-                onClick={() => setZoomBoost((z) => Math.max(-0.5, +(z - 0.15).toFixed(2)))}
-                style={{ padding: '3px 9px', background: '#333', color: '#fff', border: '1px solid #555', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}
-              >
-                -
-              </button>
-              <span>{Math.round(effectiveScale * 100)}%</span>
-              <button
-                onClick={() => setZoomBoost((z) => Math.min(2.0, +(z + 0.15).toFixed(2)))}
-                style={{ padding: '3px 9px', background: '#333', color: '#fff', border: '1px solid #555', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}
-              >
-                +
-              </button>
-              <button
-                onClick={() => setZoomBoost(0)}
-                style={{ padding: '3px 8px', background: '#1976d2', color: '#fff', border: 'none', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}
-              >
-                Fit
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-            <div
+      <div
         style={{
           display: 'flex',
           flex: 1,
@@ -980,37 +1050,10 @@ function NewspaperStudioApp() {
           </div>
         )}
 
-        {(!isMobileView || mobilePanel === 'STYLE') && (
+        {!isMobileView && (
           <PanelGuard label="రైట్ స్టైల్ ప్యానెల్">
-            <div style={{ height: isMobileView ? '100%' : 'auto', overflowY: 'auto' }}>
-              <RightStylePanel
-                selectedFont={activeDisplayFont}
-                fontSize={activeDisplayFontSize}
-                onSelectFont={(f) => {
-                  setSelectedFont(f);
-                  if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontFamily: f });
-                  window.dispatchEvent(
-                    new CustomEvent('SATHVIKA_APPLY_FORMAT', {
-                      detail: { kind: 'FONT_FAMILY', value: f, targetId: selectedElementId }
-                    })
-                  );
-                }}
-                onFontSizeChange={(s) => {
-                  setFontSize(s);
-                  if (selectedElementId)
-                    handleUpdateSingleElement(selectedElementId, { fontSize: s, manualFontSize: true });
-                }}
-                onColorSelect={(type, color, mode) => {
-                  if (type === 'LIGHT' && !selectedElementId && mode !== 'TEXT_ONLY') {
-                    setBgColor(color);
-                  } else if (selectedElementId) {
-                    handleUpdateSingleElement(
-                      selectedElementId,
-                      type === 'LIGHT' && mode !== 'TEXT_ONLY' ? { bgColor: color } : { color }
-                    );
-                  }
-                }}
-              />
+            <div style={{ overflowY: 'auto' }}>
+              {renderRightStylePanelContent()}
             </div>
           </PanelGuard>
         )}
@@ -1072,4 +1115,5 @@ export default function App() {
       <NewspaperStudioApp />
     </PanelGuard>
   );
-                    }
+          }
+              
