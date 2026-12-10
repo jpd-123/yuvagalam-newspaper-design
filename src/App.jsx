@@ -48,56 +48,6 @@ class PanelGuard extends React.Component {
     return this.props.children;
   }
 }
-import React, { useState, useRef, useEffect } from 'react';
-import { useMasterStore } from './store/useMasterStore';
-import { MobileToolbar } from './components/Toolbars/MobileToolbar';
-import { LeftToolPanel } from './components/Panels/LeftToolPanel';
-import { RightStylePanel } from './components/Panels/RightStylePanel';
-import { BottomStyleBar } from './components/Panels/BottomStyleBar';
-import PageCanvas from './components/Canvas/PageCanvas';
-import { ExportPdfModal } from './components/Modals/ExportPdfModal';
-import {
-  SAVED_MASTERS_STORAGE_KEY,
-  isNewsGridType,
-  calculateSingleLineFontSize,
-  splitPageOneNewsAndContinuation,
-  getPaperDimensionsFromSize,
-  findTargetNewsGrid
-} from './utils/appLayoutHelpers';
-import { buildPageTwoFlowElements } from './utils/pageTwoFlowHelper';
-
-export { isNewsGridType, calculateSingleLineFontSize } from './utils/appLayoutHelpers';
-
-class PanelGuard extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { error: null };
-  }
-  static getDerivedStateFromError(error) {
-    return { error };
-  }
-  render() {
-    if (this.state.error) {
-      return (
-        <div
-          style={{
-            padding: '10px',
-            background: '#3b1515',
-            color: '#ffcdd2',
-            fontSize: '12px',
-            border: '1px solid #ef5350',
-            margin: '4px',
-            borderRadius: '4px'
-          }}
-        >
-          <strong>{this.props.label || 'ప్యానెల్'} లోపం:</strong>{' '}
-          {String(this.state.error?.message || this.state.error)}
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
 
 function NewspaperStudioApp() {
   const store = typeof useMasterStore === 'function' ? useMasterStore() : {};
@@ -752,7 +702,7 @@ function NewspaperStudioApp() {
           </div>
         </div>
       )}
-                                <div
+                                                     <div
         style={{
           display: 'flex',
           flex: 1,
