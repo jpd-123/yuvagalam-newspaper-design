@@ -80,6 +80,7 @@ function NewspaperStudioApp() {
   const [selectedMasterId, setSelectedMasterId] = useState('');
   const [showSavedMastersPanel, setShowSavedMastersPanel] = useState(false);
   const pageRef = useRef(null);
+  const pageCardRefs = useRef({});
 
   const [screenWidth, setScreenWidth] = useState(
     typeof window !== 'undefined' ? window.innerWidth : 1200
@@ -109,6 +110,17 @@ function NewspaperStudioApp() {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  useEffect(() => {
+    if (!isMobileView || mobilePanel !== 'CANVAS') return;
+    const targetCard = pageCardRefs.current[currentPage];
+    if (targetCard && typeof targetCard.scrollIntoView === 'function') {
+      const timer = setTimeout(() => {
+        targetCard.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+      }, 20);
+      return () => clearTimeout(timer);
+    }
+  }, [isMobileView, mobilePanel, currentPage]);
 
   useEffect(() => {
     try {
@@ -150,7 +162,7 @@ function NewspaperStudioApp() {
   };
 
   const handleSaveNamedMasterLayout = () => {
-    const defaultName = `మాస్టర్ లేఅవుట్ ${savedMasters.length + 1}`;
+    const defaultName = 'మాస్టర్ లేఅవుట్ ' + (savedMasters.length + 1);
     const enteredName =
       typeof window !== 'undefined'
         ? window.prompt('ఈ మాస్టర్ లేఅవుట్‌కు ఒక పేరు పెట్టండి:', defaultName)
@@ -158,7 +170,7 @@ function NewspaperStudioApp() {
     if (enteredName === null) return;
     const finalName = (enteredName || '').trim() || defaultName;
     const record = {
-      id: `master_${Date.now()}`,
+      id: 'master_' + Date.now(),
       name: finalName,
       savedAt: new Date().toLocaleString('te-IN'),
       paperSize,
@@ -170,7 +182,7 @@ function NewspaperStudioApp() {
     setSavedMasters((prev) => [record, ...prev]);
     setSelectedMasterId(record.id);
     setShowSavedMastersPanel(true);
-    alert(`"${finalName}" పేరుతో మాస్టర్ లేఅవుట్ సేవ్ అయింది!`);
+    alert('"' + finalName + '" పేరుతో మాస్టర్ లేఅవుట్ సేవ్ అయింది!');
   };
 
   const handleSelectSavedMaster = (masterObj) => {
@@ -702,7 +714,7 @@ function NewspaperStudioApp() {
           </div>
         </div>
       )}
-                                                     <div
+                  <div
         style={{
           display: 'flex',
           flex: 1,
@@ -753,6 +765,9 @@ function NewspaperStudioApp() {
               return (
                 <div
                   key={pNum}
+                  ref={(node) => {
+                    pageCardRefs.current[pNum] = node;
+                  }}
                   onMouseDown={() => setCurrentPage(pNum)}
                   onTouchStart={() => setCurrentPage(pNum)}
                   style={{
@@ -774,7 +789,7 @@ function NewspaperStudioApp() {
                   >
                     పేజీ {pNum} {currentPage === pNum ? '(యాక్టివ్)' : ''}
                   </div>
-                  <PanelGuard label={`పేజీ ${pNum} కాన్వాస్`}>
+                  <PanelGuard label={'పేజీ ' + pNum + ' కాన్వాస్'}>
                     <PageCanvas
                       pageNumber={pNum}
                       bgColor={bgColor}
@@ -904,4 +919,4 @@ export default function App() {
       <NewspaperStudioApp />
     </PanelGuard>
   );
-                      }
+                                                             }
