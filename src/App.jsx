@@ -237,3 +237,138 @@ function NewspaperStudioApp() {
     }
   };
     
+  const handleExportJSON = () => {
+    try {
+      const payload = {
+        app: 'SATHVIKA_PUBLISHER_OFFLINE',
+        exportedAt: new Date().toISOString(),
+        paperSize,
+        pageCount: Number(pageCount) || 1,
+        currentPage,
+        bgColor,
+        textColor,
+        selectedFont,
+        fontSize,
+        pagesElements,
+        savedMasters
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: 'application/json'
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'satvika-layout-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      alert('JSON ఎగుమతిలో సమస్య వచ్చింది.');
+    }
+  };
+
+  const handleTriggerImportJSON = () => {
+    if (importFileInputRef.current) {
+      importFileInputRef.current.value = '';
+      importFileInputRef.current.click();
+    }
+  };
+
+  const handleImportJSONFileChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(String(ev.target?.result || '{}'));
+        if (!parsed || typeof parsed !== 'object') {
+          alert('సరైన JSON ఫైల్ కాదు.');
+          return;
+        }
+        if (parsed.paperSize) setPaperSize(parsed.paperSize);
+        if (parsed.pageCount) setPageCount(Number(parsed.pageCount) || 1);
+        if (parsed.currentPage) setCurrentPage(Number(parsed.currentPage) || 1);
+        if (parsed.bgColor) setBgColor(parsed.bgColor);
+        if (parsed.textColor) setTextColor(parsed.textColor);
+        if (parsed.selectedFont) setSelectedFont(parsed.selectedFont);
+        if (parsed.fontSize) setFontSize(Number(parsed.fontSize) || 12);
+        if (parsed.pagesElements && typeof parsed.pagesElements === 'object') {
+          setPagesElements(parsed.pagesElements);
+        }
+        if (Array.isArray(parsed.savedMasters) && parsed.savedMasters.length > 0) {
+          setSavedMasters((prev) => {
+            const existingIds = new Set(prev.map((m) => m.id));
+            const merged = parsed.savedMasters.filter((m) => m && !existingIds.has(m.id));
+            return [...merged, ...prev];
+          });
+        }
+        setSelectedElementId(null);
+        if (isMobileView) setMobilePanel('CANVAS');
+        alert('JSON డేటా విజయవంతంగా ఇంపోర్ట్ అయింది!');
+      } catch {
+        alert('JSON ఫైల్ చదవడంలో లోపం జరిగింది.');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handleSaveNamedMasterLayout = () => {
+    const defaultName = 'మాస్టర్ లేఅవుట్ ' + (savedMasters.length + 1);
+    const enteredName =
+      typeof window !== 'undefined'
+        ? window.prompt('ఈ మాస్టర్ లేఅవుట్‌కు ఒక పేరు పెట్టండి:', defaultName)
+        : defaultName;
+    if (enteredName === null) return;
+    const finalName = (enteredName || '').trim() || defaultName;
+    const record = {
+      id: 'master_' + Date.now(),
+      name: finalName,
+      savedAt: new Date().toLocaleString('te-IN'),
+      paperSize,
+      pageCount: Number(pageCount) || 1,
+      bgColor,
+      selectedFont,
+      pagesElements
+    };
+    setSavedMasters((prev) => [record, ...prev]);
+    setSelectedMasterId(record.id);
+    setTopTabMode('saved-layouts');
+    setShowSavedMastersPanel(true);
+    alert('"' + finalName + '" పేరుతో మాస్టర్ లేఅవుట్ సేవ్ అయింది!');
+  };
+
+  const handleSelectSavedMaster = (masterObj) => {
+    if (!masterObj) return;
+    setSelectedMasterId(masterObj.id);
+    setPaperSize(masterObj.paperSize || 'BROADSHEET');
+    setPageCount(masterObj.pageCount || 1);
+    setBgColor(masterObj.bgColor || '#ffffff');
+    setSelectedFont(masterObj.selectedFont || 'Gidugu');
+    setPagesElements(masterObj.pagesElements || {});
+    setCurrentPage(1);
+    setSelectedElementId(null);
+    openDailyLayout(masterObj.id);
+    setActiveMode('DAILY');
+    setTopTabMode('saved-layouts');
+    setShowSavedMastersPanel(false);
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+
+  const syncPageTwoFromPageOne = (nextPage1Els) => {
+    const continuedItems = buildPageTwoFlowElements(nextPage1Els, rawPaperWidth);
+    setPagesElements((prev) => {
+      const existingPage2 = (prev[2] || []).filter(
+        (el) => !el.isContinuedHeader && !el.isContinuedNews
+      );
+      const nextPageCount =
+        continuedItems.length > 0 ? Math.max(Number(pageCount) || 1, 2) : pageCount;
+      if (nextPageCount !== pageCount) setPageCount(nextPageCount);
+      return {
+        ...prev,
+        1: nextPage1Els,
+        2: [...continuedItems, ...existingPage2]
+      };
+    });
+  };
+  
