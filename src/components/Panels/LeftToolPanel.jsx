@@ -7,6 +7,7 @@ export function LeftToolPanel({
   selectedElement = null,
   onSelectTool,
   onSelectShape,
+  onClearSelection,
   onUpdateSelectedElement,
   onPageSizeChange,
   onPageCountChange,
@@ -30,6 +31,7 @@ export function LeftToolPanel({
 
   const activatePointer = () => {
     if (onSelectShape) onSelectShape(null);
+    if (onClearSelection) onClearSelection();
     if (onSelectTool) onSelectTool('POINTER');
   };
 
@@ -90,6 +92,9 @@ export function LeftToolPanel({
     );
   };
 
+  const isPurePointerActive =
+    activeTool === 'POINTER' && !selectedShape && !selectedElement;
+
   return (
     <div
       onMouseDown={(e) => {
@@ -126,14 +131,12 @@ export function LeftToolPanel({
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
         <button
+          type="button"
           onClick={activatePointer}
           style={{
-            background: activeTool === 'POINTER' && !selectedShape ? '#1976d2' : '#444',
+            background: isPurePointerActive ? '#1976d2' : '#444',
             color: '#fff',
-            border:
-              activeTool === 'POINTER' && !selectedShape
-                ? '1px solid #90caf9'
-                : '1px solid #555',
+            border: isPurePointerActive ? '1px solid #90caf9' : '1px solid #555',
             padding: '8px',
             borderRadius: '4px',
             cursor: 'pointer',
@@ -143,6 +146,7 @@ export function LeftToolPanel({
           ↖ పాయింటర్
         </button>
         <button
+          type="button"
           onClick={activateText}
           style={{
             background: activeTool === 'TEXT' ? '#d32f2f' : '#444',
@@ -160,6 +164,7 @@ export function LeftToolPanel({
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
         <button
+          type="button"
           onClick={() => activateShape('HEADLINE')}
           style={{
             background: selectedShape === 'HEADLINE' ? '#b71c1c' : '#3d3d3d',
@@ -174,6 +179,7 @@ export function LeftToolPanel({
           H1 హెడ్‌లైన్
         </button>
         <button
+          type="button"
           onClick={() => activateShape('SUB_HEADLINE')}
           style={{
             background: selectedShape === 'SUB_HEADLINE' ? '#0d47a1' : '#3d3d3d',
@@ -190,6 +196,7 @@ export function LeftToolPanel({
       </div>
 
       <button
+        type="button"
         onClick={() => activateShape('SINGLE_COL')}
         style={{
           background: selectedShape === 'SINGLE_COL' ? '#1b5e20' : '#2e7d32',
@@ -210,6 +217,7 @@ export function LeftToolPanel({
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
         <button
+          type="button"
           onClick={() => applyGridModelToSelected('DOUBLE_COL')}
           style={{
             background:
@@ -228,6 +236,7 @@ export function LeftToolPanel({
           ▮▮ డబుల్ కాలం
         </button>
         <button
+          type="button"
           onClick={() => applyGridModelToSelected('L_SHAPE')}
           style={{
             background:
@@ -246,6 +255,7 @@ export function LeftToolPanel({
           ⌊ L-షేప్ వార్త
         </button>
         <button
+          type="button"
           onClick={() => applyGridModelToSelected('L_SHAPE_OPP')}
           style={{
             background:
@@ -264,6 +274,7 @@ export function LeftToolPanel({
           ⌋ L-ఆపోజిట్
         </button>
         <button
+          type="button"
           onClick={applyRoundPhotoToSelected}
           style={{
             background:
@@ -284,6 +295,7 @@ export function LeftToolPanel({
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
         <button
+          type="button"
           onClick={() => activateShape('PICTURE')}
           style={{
             background: selectedShape === 'PICTURE' ? '#ef6c00' : '#3d3d3d',
@@ -298,6 +310,7 @@ export function LeftToolPanel({
           🖼 ఫోటో బాక్స్
         </button>
         <button
+          type="button"
           onClick={() => activateShape('DIVIDER')}
           style={{
             background: selectedShape === 'DIVIDER' ? '#555' : '#3d3d3d',
@@ -337,6 +350,7 @@ export function LeftToolPanel({
             ))}
           </select>
           <button
+            type="button"
             onClick={() =>
               window.dispatchEvent(
                 new CustomEvent('SATHVIKA_INSERT_BULLET', { detail: { bullet: selectedBullet } })
@@ -413,6 +427,7 @@ export function LeftToolPanel({
       </div>
 
       <button
+        type="button"
         onClick={() => onAutoPageSetup && onAutoPageSetup()}
         style={{
           background: '#2e7d32',
@@ -429,6 +444,7 @@ export function LeftToolPanel({
       </button>
 
       <button
+        type="button"
         onClick={handleMirrorSetupClick}
         style={{
           background: '#1565c0',
