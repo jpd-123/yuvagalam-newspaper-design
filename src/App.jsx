@@ -567,8 +567,8 @@ function NewspaperStudioApp() {
       els.map((el) => (el.id === elementId ? { ...el, ...patch } : el))
     );
 
-  const handleSelectElement = (id) => {
-    if (isGridSelectionLocked) return;
+    const handleSelectElement = (id) => {
+    if (isElementSelectionBlocked(isGridSelectionLocked)) return;
     setSelectedElementId(id);
     const found = (pagesElements[currentPage] || []).find((el) => el.id === id);
     if (found) {
