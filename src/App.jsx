@@ -17,6 +17,12 @@ import {
 } from './utils/appLayoutHelpers';
 import { buildPageTwoFlowElements } from './utils/pageTwoFlowHelper';
 
+import {
+  jumpToPageCard,
+  scrollCanvasContainer,
+  isElementSelectionBlocked
+} from './utils/canvasScrollLockHelper';
+
 export { isNewsGridType, calculateSingleLineFontSize } from './utils/appLayoutHelpers';
 
 const AUTO_DRAFT_STORAGE_KEY = 'SATHVIKA_AUTO_DRAFT_V1';
