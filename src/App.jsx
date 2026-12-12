@@ -222,14 +222,13 @@ function NewspaperStudioApp() {
     }, 50);
   };
 
-  const handleScrollCanvasBy = (deltaY) => {
-    if (isMobileView) setMobilePanel('CANVAS');
-    setTimeout(() => {
-      if (pageRef.current) {
-        pageRef.current.scrollBy({ top: deltaY, behavior: 'smooth' });
-      }
-    }, 40);
-  };
+  const handleScrollCanvasBy = (deltaY) =>
+    scrollCanvasContainer({
+      deltaY,
+      scrollContainerRef: pageRef,
+      isMobileView,
+      onSelectCanvasMobilePanel: () => setMobilePanel('CANVAS')
+    });
     
   const handleNewMasterDesign = () => {
     const hasElements = Object.values(pagesElements).some(
