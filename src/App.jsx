@@ -201,7 +201,16 @@ function NewspaperStudioApp() {
     : 1;
   const totalPages = Math.max(1, Number(pageCount) || 1);
 
-  const handleJumpToPage = (targetPage) => {
+  const handleJumpToPage = (targetPage) =>
+    jumpToPageCard({
+      targetPage,
+      totalPages,
+      pageCardRefs,
+      onSetCurrentPage: setCurrentPage,
+      isMobileView,
+      onSelectCanvasMobilePanel: () => setMobilePanel('CANVAS')
+    });
+  
     const nextP = Math.max(1, Math.min(totalPages, Number(targetPage) || 1));
     setCurrentPage(nextP);
     if (isMobileView) setMobilePanel('CANVAS');
