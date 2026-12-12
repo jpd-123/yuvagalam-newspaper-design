@@ -96,3 +96,123 @@ function NewspaperStudioApp() {
   const [mobilePanel, setMobilePanel] = useState('CANVAS');
   const [zoomBoost, setZoomBoost] = useState(0);
   const [isGridSelectionLocked, setIsGridSelectionLocked] = useState(false);
+  useEffect(() => {
+    try {
+      const rawDraft = localStorage.getItem(AUTO_DRAFT_STORAGE_KEY);
+      if (rawDraft) {
+        const parsed = JSON.parse(rawDraft);
+        if (parsed && typeof parsed === 'object') {
+          if (parsed.pagesElements && typeof parsed.pagesElements === 'object') {
+            setPagesElements(parsed.pagesElements);
+          }
+          if (parsed.paperSize) setPaperSize(parsed.paperSize);
+          if (parsed.pageCount) setPageCount(Number(parsed.pageCount) || 1);
+          if (parsed.currentPage) setCurrentPage(Number(parsed.currentPage) || 1);
+          if (parsed.bgColor) setBgColor(parsed.bgColor);
+          if (parsed.textColor) setTextColor(parsed.textColor);
+          if (parsed.selectedFont) setSelectedFont(parsed.selectedFont);
+          if (parsed.fontSize) setFontSize(Number(parsed.fontSize) || 12);
+        }
+      }
+    } catch {}
+    setDraftLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftLoaded) return;
+    try {
+      const draftData = {
+        pagesElements,
+        paperSize,
+        pageCount,
+        currentPage,
+        bgColor,
+        textColor,
+        selectedFont,
+        fontSize,
+        savedAt: Date.now()
+      };
+      localStorage.setItem(AUTO_DRAFT_STORAGE_KEY, JSON.stringify(draftData));
+    } catch {}
+  }, [
+    draftLoaded,
+    pagesElements,
+    paperSize,
+    pageCount,
+    currentPage,
+    bgColor,
+    textColor,
+    selectedFont,
+    fontSize
+  ]);
+
+  useEffect(() => {
+    const recordPointer = (e) => {
+      const pt = e.touches && e.touches[0] ? e.touches[0] : e;
+      if (pt && typeof pt.clientX === 'number' && typeof pt.clientY === 'number') {
+        window.__lastPointerClient = { x: pt.clientX, y: pt.clientY };
+      }
+    };
+    window.addEventListener('touchstart', recordPointer, { passive: true });
+    window.addEventListener('mousedown', recordPointer, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', recordPointer);
+      window.removeEventListener('mousedown', recordPointer);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onResize = () => setScreenWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    if (!isMobileView || mobilePanel !== 'CANVAS') return;
+    const targetCard = pageCardRefs.current[currentPage];
+    if (targetCard && typeof targetCard.scrollIntoView === 'function') {
+      const timer = setTimeout(() => {
+        targetCard.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+      }, 20);
+      return () => clearTimeout(timer);
+    }
+  }, [isMobileView, mobilePanel, currentPage]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SAVED_MASTERS_STORAGE_KEY, JSON.stringify(savedMasters));
+    } catch {}
+  }, [savedMasters]);
+
+  const dimensions = getPaperDimensionsFromSize(paperSize);
+  const rawPaperWidth = parseInt(dimensions.width, 10) || 820;
+  const rawPaperHeight = parseInt(dimensions.minHeight, 10) || 1160;
+  const fitScale = isMobileView
+    ? Math.max(0.25, Math.min(1, (screenWidth - 16) / rawPaperWidth))
+    : 1;
+  const effectiveScale = isMobileView
+    ? Math.max(0.25, Math.min(2.5, +(fitScale + zoomBoost).toFixed(2)))
+    : 1;
+  const totalPages = Math.max(1, Number(pageCount) || 1);
+
+  const handleJumpToPage = (targetPage) => {
+    const nextP = Math.max(1, Math.min(totalPages, Number(targetPage) || 1));
+    setCurrentPage(nextP);
+    if (isMobileView) setMobilePanel('CANVAS');
+    setTimeout(() => {
+      const card = pageCardRefs.current[nextP];
+      if (card && typeof card.scrollIntoView === 'function') {
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 50);
+  };
+
+  const handleScrollCanvasBy = (deltaY) => {
+    if (isMobileView) setMobilePanel('CANVAS');
+    setTimeout(() => {
+      if (pageRef.current) {
+        pageRef.current.scrollBy({ top: deltaY, behavior: 'smooth' });
+      }
+    }, 40);
+  };
+    
