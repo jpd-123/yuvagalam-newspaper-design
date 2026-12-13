@@ -583,8 +583,10 @@ function NewspaperStudioApp() {
       Math.min(rawPaperHeight - 80, (e.clientY - canvasRect.top) / effectiveScale)
     );
 
-    const isHeadline = selectedShape === 'HEADLINE';
+        const isHeadline = selectedShape === 'HEADLINE';
     const isSubHeadline = selectedShape === 'SUB_HEADLINE';
+    const isDateLine = selectedShape === 'DATE_LINE';
+
     const isPhoto = selectedShape === 'PICTURE' || selectedShape === 'CIRCLE_PHOTO';
     const isCirclePhoto = selectedShape === 'CIRCLE_PHOTO';
     const isGrid = isNewsGridType(selectedShape);
