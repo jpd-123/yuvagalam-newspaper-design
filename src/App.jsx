@@ -94,3 +94,95 @@ function NewspaperStudioApp() {
 
   const [mobilePanel, setMobilePanel] = useState('CANVAS');
   const [zoomBoost, setZoomBoost] = useState(0);
+  useEffect(() => {
+    const parsed = loadAutoDraftFromStorage();
+    if (parsed) {
+      if (parsed.pagesElements && typeof parsed.pagesElements === 'object') {
+        setPagesElements(parsed.pagesElements);
+      }
+      if (parsed.paperSize) setPaperSize(parsed.paperSize);
+      if (parsed.pageCount) setPageCount(Number(parsed.pageCount) || 1);
+      if (parsed.currentPage) setCurrentPage(Number(parsed.currentPage) || 1);
+      if (parsed.bgColor) setBgColor(parsed.bgColor);
+      if (parsed.textColor) setTextColor(parsed.textColor);
+      if (parsed.selectedFont) setSelectedFont(parsed.selectedFont);
+      if (parsed.fontSize) setFontSize(Number(parsed.fontSize) || 9);
+    }
+    setDraftLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftLoaded) return;
+    saveAutoDraftToStorage({
+      pagesElements,
+      paperSize,
+      pageCount,
+      currentPage,
+      bgColor,
+      textColor,
+      selectedFont,
+      fontSize
+    });
+  }, [
+    draftLoaded,
+    pagesElements,
+    paperSize,
+    pageCount,
+    currentPage,
+    bgColor,
+    textColor,
+    selectedFont,
+    fontSize
+  ]);
+
+  useEffect(() => {
+    const recordPointer = (e) => {
+      const pt = e.touches && e.touches[0] ? e.touches[0] : e;
+      if (pt && typeof pt.clientX === 'number' && typeof pt.clientY === 'number') {
+        window.__lastPointerClient = { x: pt.clientX, y: pt.clientY };
+      }
+    };
+    window.addEventListener('touchstart', recordPointer, { passive: true });
+    window.addEventListener('mousedown', recordPointer, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', recordPointer);
+      window.removeEventListener('mousedown', recordPointer);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onResize = () => setScreenWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    saveSavedMastersToStorage(savedMasters);
+  }, [savedMasters]);
+
+  const dimensions = getPaperDimensionsFromSize(paperSize);
+  const rawPaperWidth = parseInt(dimensions.width, 10) || 820;
+  const rawPaperHeight = parseInt(dimensions.minHeight, 10) || 1160;
+  const fitScale = isMobileView
+    ? Math.max(0.25, Math.min(1, (screenWidth - 16) / rawPaperWidth))
+    : 1;
+  const effectiveScale = isMobileView
+    ? Math.max(0.25, Math.min(2.5, +(fitScale + zoomBoost).toFixed(2)))
+    : 1;
+  const totalPages = Math.max(1, Number(pageCount) || 1);
+
+  const paperLabelMap = {
+    BROADSHEET: 'బ్రాడ్ షీట్',
+    'A3 సైజ్': 'A3 సైజ్',
+    'మీడియం సైజ్': 'మీడియం సైజ్',
+    'జిల్లా టాబ్లెట్': 'జిల్లా టాబ్లెట్'
+  };
+  const paperDisplayName = paperLabelMap[paperSize] || paperSize;
+
+  const handleSelectSinglePage = (pNum) => {
+    const next = Math.max(1, Math.min(totalPages, Number(pNum) || 1));
+    setCurrentPage(next);
+    setSelectedElementId(null);
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+  
