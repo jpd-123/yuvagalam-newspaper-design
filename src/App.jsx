@@ -541,3 +541,201 @@ function NewspaperStudioApp() {
     setFontSize(baseBodyPt);
   };
   
+  const attachElementToGridOrCanvas = (shapeName, x, y, targetPageNum = currentPage) => {
+    const isHeadline = shapeName === 'HEADLINE';
+    const isSubHeadline = shapeName === 'SUB_HEADLINE';
+    const isDateLine = shapeName === 'DATE_LINE';
+    const isPhoto = shapeName === 'PICTURE' || shapeName === 'CIRCLE_PHOTO';
+    const isCirclePhoto = shapeName === 'CIRCLE_PHOTO';
+    const isGrid = isNewsGridType(shapeName);
+    const basePageEls = pagesElements[targetPageNum] || [];
+
+    const selectedGrid =
+      selectedElementObj && isNewsGridType(selectedElementObj.type)
+        ? selectedElementObj
+        : null;
+
+    const targetGrid =
+      isHeadline || isSubHeadline || isDateLine || isPhoto
+        ? selectedGrid || findTargetNewsGrid(basePageEls, x, y)
+        : null;
+
+    let photoW = isCirclePhoto ? 110 : 130;
+    let photoH = isCirclePhoto ? 110 : 105;
+    let photoX = Math.max(24, Math.min(rawPaperWidth - photoW - 24, x - 50));
+    let photoY = Math.max(24, Math.min(rawPaperHeight - photoH - 24, y - 40));
+
+    if (isPhoto && targetGrid) {
+      const autoW = Math.max(80, Math.min(Math.round(targetGrid.width * 0.36), 150));
+      photoW = autoW;
+      photoH = isCirclePhoto
+        ? autoW
+        : Math.max(70, Math.min(Math.round(targetGrid.height * 0.5), 130));
+      photoX = Math.max(
+        24,
+        Math.min(rawPaperWidth - photoW - 24, targetGrid.x + Math.max(6, targetGrid.width - photoW - 8))
+      );
+      photoY = Math.max(24, Math.min(rawPaperHeight - photoH - 24, targetGrid.y + 6));
+    }
+
+    const gridDims =
+      shapeName === 'SINGLE_COL'
+        ? [260, 200]
+        : shapeName === 'DOUBLE_COL'
+          ? [420, 220]
+          : shapeName === 'L_SHAPE' || shapeName === 'L_SHAPE_OPP'
+            ? [420, 250]
+            : [260, 180];
+
+    const maxW = Math.max(160, rawPaperWidth - 48);
+    const linkedWidth = targetGrid
+      ? Math.min(targetGrid.width, maxW)
+      : Math.min(maxW, isHeadline || isSubHeadline || isDateLine ? 340 : isGrid ? gridDims[0] : photoW);
+    const linkedX = targetGrid
+      ? Math.max(24, Math.min(rawPaperWidth - linkedWidth - 24, targetGrid.x))
+      : 24;
+
+    let nextY = targetGrid ? targetGrid.y : Math.max(75, y - 20);
+    if ((isHeadline || isSubHeadline || isDateLine) && targetGrid) {
+      const headers = basePageEls.filter(
+        (el) =>
+          (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE' || el.type === 'DATE_LINE') &&
+          (el.parentRectId === targetGrid.id || Math.abs(el.x - targetGrid.x) < 25)
+      );
+      if (headers.length > 0) nextY = Math.max(...headers.map((h) => h.y + h.height));
+    }
+
+    const defaultText = isHeadline
+      ? 'హెడ్‌లైన్ ఇక్కడ టైప్ చేయండి...'
+      : isSubHeadline
+        ? 'సబ్-హెడ్‌లైన్ టైప్ చేయండి...'
+        : isDateLine
+          ? new Date().toLocaleDateString('te-IN')
+          : '';
+    const autoSize =
+      isHeadline || isSubHeadline || isDateLine
+        ? calculateSingleLineFontSize(defaultText, linkedWidth, isSubHeadline || isDateLine)
+        : 9;
+    const rawH =
+      shapeName === 'DIVIDER'
+        ? 4
+        : isPhoto
+          ? photoH
+          : isHeadline
+            ? 42
+            : isSubHeadline
+              ? 32
+              : isDateLine
+                ? 26
+                : gridDims[1];
+
+    const newEl = {
+      id: Date.now(),
+      type: shapeName,
+      x: isPhoto ? photoX : linkedX,
+      y: isPhoto ? photoY : nextY,
+      width: isPhoto ? photoW : linkedWidth,
+      height: Math.max(
+        4,
+        Math.min(Math.max(20, rawPaperHeight - 48 - (isPhoto ? photoY : nextY)), rawH)
+      ),
+      text: isDateLine ? defaultText : '',
+      fontSize: autoSize,
+      manualFontSize: isHeadline || isSubHeadline || isDateLine,
+      fontFamily: selectedFont,
+      color: textColor,
+      bgColor: 'transparent',
+      parentRectId: targetGrid ? targetGrid.id : null,
+      singleLine: isHeadline || isSubHeadline || isDateLine
+    };
+
+    updateElementsOnPage(targetPageNum, (els) => [...els, newEl]);
+    setSelectedElementId(newEl.id);
+    setSelectedShape(null);
+    setActiveTool('POINTER');
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+
+  const handleSelectShapeWithContext = (shapeName) => {
+    if (!shapeName) {
+      setSelectedShape(null);
+      return;
+    }
+    const isHelperForSelectedGrid =
+      selectedElementObj &&
+      isNewsGridType(selectedElementObj.type) &&
+      (shapeName === 'HEADLINE' ||
+        shapeName === 'SUB_HEADLINE' ||
+        shapeName === 'DATE_LINE' ||
+        shapeName === 'PICTURE' ||
+        shapeName === 'CIRCLE_PHOTO');
+
+    if (isHelperForSelectedGrid) {
+      attachElementToGridOrCanvas(
+        shapeName,
+        selectedElementObj.x + 12,
+        selectedElementObj.y + 12,
+        currentPage
+      );
+      return;
+    }
+
+    setSelectedShape(shapeName);
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+
+  const handleCanvasClickOnPage = (e, targetPageNum = currentPage) => {
+    if (!selectedShape) return;
+    const activeTargetPage = Number(targetPageNum) || currentPage || 1;
+    const canvasRect = e.currentTarget.getBoundingClientRect();
+    const x = Math.max(
+      24,
+      Math.min(rawPaperWidth - 80, (e.clientX - canvasRect.left) / effectiveScale)
+    );
+    const y = Math.max(
+      24,
+      Math.min(rawPaperHeight - 80, (e.clientY - canvasRect.top) / effectiveScale)
+    );
+    attachElementToGridOrCanvas(selectedShape, x, y, activeTargetPage);
+  };
+
+  const renderRightStylePanelContent = () => (
+    <RightStylePanel
+      selectedFont={activeDisplayFont}
+      fontSize={activeDisplayFontSize}
+      onSelectFont={(f) => {
+        setSelectedFont(f);
+        if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontFamily: f });
+        window.dispatchEvent(
+          new CustomEvent('SATHVIKA_APPLY_FORMAT', {
+            detail: { kind: 'FONT_FAMILY', value: f, targetId: selectedElementId }
+          })
+        );
+      }}
+      onFontSizeChange={(s) => {
+        setFontSize(s);
+        if (selectedElementId)
+          handleUpdateSingleElement(selectedElementId, { fontSize: s, manualFontSize: true });
+      }}
+      onColorSelect={(type, color, mode) => {
+        if (type === 'LIGHT' && !selectedElementId && mode !== 'TEXT_ONLY') {
+          setBgColor(color);
+        } else if (selectedElementId) {
+          handleUpdateSingleElement(
+            selectedElementId,
+            type === 'LIGHT' && mode !== 'TEXT_ONLY' ? { bgColor: color } : { color }
+          );
+        }
+      }}
+    />
+  );
+
+  const activeMobileSection =
+    topTabMode === 'tools-grids'
+      ? 'tools-grids'
+      : topTabMode === 'right-panel'
+        ? 'right-panel'
+        : topTabMode === 'white-paper'
+          ? 'white-paper'
+          : '';
+  
