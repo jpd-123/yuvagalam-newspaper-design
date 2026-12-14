@@ -596,3 +596,429 @@ function NewspaperStudioApp() {
     setFontSize(baseBodyPt);
   };
   
+  const placeQuickNewsPayloadOnCurrentPage = (detail) => {
+    if (!detail) return;
+
+    const targetPage = Number(currentPage) || 1;
+    const chosenGridType = detail.gridType || 'SINGLE_COL';
+    const chosenFont = detail.fontFamily || selectedFont || 'Gidugu';
+    const chosenColor = detail.fontColor || textColor || '#000000';
+    const chosenBold = detail.boldStyle || 'EXTRA_BOLD';
+    const chosenNewsBg = detail.newsBgColor || 'transparent';
+    const chosenFontBg = detail.fontBgColor || 'transparent';
+    const photoShape = detail.photoShape === 'CIRCLE' ? 'CIRCLE_PHOTO' : 'PICTURE';
+    const photos = Array.isArray(detail.photos) ? detail.photos : [];
+    const bodyPt = paperSize === 'BROADSHEET' ? 9 : paperSize === 'A3 సైజ్' ? 9.5 : 9;
+
+    setPagesElements((prev) => {
+      const existingEls = Array.isArray(prev[targetPage]) ? [...prev[targetPage]] : [];
+      const grids = existingEls.filter((item) => isNewsGridType(item.type));
+
+      let targetGrid =
+        grids.find((g) => !g.text || !g.text.trim()) ||
+        grids.find((g) => g.type === chosenGridType) ||
+        grids[0] ||
+        null;
+
+      const baseStamp = Date.now();
+      let gridId = targetGrid?.id;
+      let gridX = targetGrid?.x ?? 28;
+      let gridY = targetGrid?.y ?? 90;
+      let gridW =
+        targetGrid?.width ??
+        (chosenGridType === 'SINGLE_COL'
+          ? Math.min(300, Math.max(200, rawPaperWidth - 80))
+          : Math.min(480, Math.max(320, rawPaperWidth - 60)));
+      let gridH =
+        targetGrid?.height ??
+        Math.max(190, computeSubHeadlineHeight(detail.bodyText || '', gridW, bodyPt) + 90);
+
+      const nextEls = existingEls.map((item) => {
+        if (targetGrid && item.id === targetGrid.id) {
+          return {
+            ...item,
+            type: chosenGridType,
+            width: gridW,
+            height: gridH,
+            text: detail.bodyText || item.text || '',
+            fontFamily: chosenFont,
+            color: chosenColor,
+            bgColor: chosenNewsBg,
+            fontSize: bodyPt,
+            manualFontSize: true,
+            textAlign: 'justify'
+          };
+        }
+        return item;
+      });
+
+      if (!targetGrid) {
+        gridId = `quick_g_${baseStamp}`;
+        nextEls.push({
+          id: gridId,
+          type: chosenGridType,
+          x: gridX,
+          y: gridY,
+          width: gridW,
+          height: gridH,
+          text: detail.bodyText || '',
+          fontFamily: chosenFont,
+          color: chosenColor,
+          bgColor: chosenNewsBg,
+          fontSize: bodyPt,
+          manualFontSize: true,
+          textAlign: 'justify'
+        });
+      }
+
+      let cursorY = gridY + 4;
+      const innerX = Math.max(22, gridX + 6);
+      const innerW = Math.max(120, gridW - 12);
+
+      if (detail.headline) {
+        const hlPt = Math.max(
+          14,
+          Math.min(22, calculateSingleLineFontSize(detail.headline, innerW, false))
+        );
+        nextEls.push({
+          id: `${baseStamp}_hl`,
+          type: 'HEADLINE',
+          x: innerX,
+          y: cursorY,
+          width: innerW,
+          height: 40,
+          text: detail.headline,
+          fontSize: hlPt,
+          manualFontSize: true,
+          fontFamily: chosenFont,
+          boldStyle: chosenBold,
+          color: chosenColor,
+          bgColor: chosenFontBg,
+          textShadow: '1px 1px 2px rgba(0, 0, 0, 0.38), 0 0 1px rgba(0, 0, 0, 0.28)',
+          hasTextShadow: true,
+          parentRectId: gridId,
+          singleLine: true
+        });
+        cursorY += 44;
+      }
+
+      if (detail.subHeadline) {
+        const shPt = Math.max(
+          12,
+          Math.min(16, calculateSingleLineFontSize(detail.subHeadline, innerW, true))
+        );
+        const shH = computeSubHeadlineHeight(detail.subHeadline, innerW, shPt);
+        nextEls.push({
+          id: `${baseStamp}_sh`,
+          type: 'SUB_HEADLINE',
+          x: innerX,
+          y: cursorY,
+          width: innerW,
+          height: shH,
+          text: detail.subHeadline,
+          fontSize: shPt,
+          manualFontSize: true,
+          fontFamily: chosenFont,
+          boldStyle: 'MEDIUM_BOLD',
+          color: chosenColor,
+          bgColor: chosenFontBg,
+          textShadow: '0 1px 1.5px rgba(0, 0, 0, 0.32)',
+          hasTextShadow: true,
+          parentRectId: gridId,
+          singleLine: false
+        });
+        cursorY += shH + 4;
+      }
+
+      if (detail.dateLine) {
+        nextEls.push({
+          id: `${baseStamp}_dt`,
+          type: 'DATE_LINE',
+          x: innerX,
+          y: cursorY,
+          width: Math.min(innerW, 180),
+          height: 24,
+          text: detail.dateLine,
+          fontSize: 10,
+          manualFontSize: true,
+          fontFamily: chosenFont,
+          color: chosenColor,
+          bgColor: 'transparent',
+          parentRectId: gridId,
+          singleLine: true
+        });
+        cursorY += 26;
+      }
+
+      if (photos.length > 0) {
+        const pW = Math.max(
+          76,
+          Math.min(130, Math.floor((innerW - (photos.length - 1) * 6) / Math.min(3, photos.length)))
+        );
+        const pH =
+          photoShape === 'CIRCLE_PHOTO'
+            ? pW
+            : Math.max(68, Math.min(115, Math.round(pW * 0.8)));
+        photos.slice(0, 3).forEach((photoObj, idx) => {
+          const px = Math.min(rawPaperWidth - pW - 22, innerX + idx * (pW + 6));
+          const py = Math.min(rawPaperHeight - pH - 22, Math.max(cursorY + 2, gridY + 8));
+          nextEls.push({
+            id: `${baseStamp}_img_${idx}`,
+            type: photoShape,
+            x: px,
+            y: py,
+            width: pW,
+            height: pH,
+            imageUrl: photoObj.url,
+            parentRectId: gridId
+          });
+        });
+      }
+
+      if (targetPage === 1) {
+        const continuedItems = buildPageTwoFlowElements(nextEls, rawPaperWidth);
+        const existingPage2 = (prev[2] || []).filter(
+          (el) => !el.isContinuedHeader && !el.isContinuedNews
+        );
+        return { ...prev, 1: nextEls, 2: [...continuedItems, ...existingPage2] };
+      }
+      return { ...prev, [targetPage]: nextEls };
+    });
+
+    setClippingDraft(null);
+    setSelectedElementId(null);
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+
+  useEffect(() => {
+    const handleQuickNewsEvent = (e) => {
+      if (e?.detail) placeQuickNewsPayloadOnCurrentPage(e.detail);
+    };
+    const handleOpenClipEvent = (e) => {
+      if (e?.detail) setClippingDraft(e.detail);
+    };
+    window.addEventListener('SATHVIKA_QUICK_NEWS_PLACE', handleQuickNewsEvent);
+    window.addEventListener('SATHVIKA_OPEN_CLIPPING_MODE', handleOpenClipEvent);
+    return () => {
+      window.removeEventListener('SATHVIKA_QUICK_NEWS_PLACE', handleQuickNewsEvent);
+      window.removeEventListener('SATHVIKA_OPEN_CLIPPING_MODE', handleOpenClipEvent);
+    };
+  });
+
+  const attachElementToGridOrCanvas = (shapeName, x, y, targetPageNum = currentPage) => {
+    const isHeadline = shapeName === 'HEADLINE';
+    const isSubHeadline = shapeName === 'SUB_HEADLINE';
+    const isDateLine = shapeName === 'DATE_LINE';
+    const isPhoto = shapeName === 'PICTURE' || shapeName === 'CIRCLE_PHOTO';
+    const isCirclePhoto = shapeName === 'CIRCLE_PHOTO';
+    const isGrid = isNewsGridType(shapeName);
+    const basePageEls = pagesElements[targetPageNum] || [];
+
+    const selectedGrid =
+      selectedElementObj && isNewsGridType(selectedElementObj.type)
+        ? selectedElementObj
+        : null;
+
+    const targetGrid =
+      isHeadline || isSubHeadline || isDateLine || isPhoto
+        ? selectedGrid || findTargetNewsGrid(basePageEls, x, y)
+        : null;
+
+    let photoW = isCirclePhoto ? 110 : 130;
+    let photoH = isCirclePhoto ? 110 : 105;
+    let photoX = Math.max(24, Math.min(rawPaperWidth - photoW - 24, x - 50));
+    let photoY = Math.max(24, Math.min(rawPaperHeight - photoH - 24, y - 40));
+
+    if (isPhoto && targetGrid) {
+      const autoW = Math.max(80, Math.min(Math.round(targetGrid.width * 0.36), 150));
+      photoW = autoW;
+      photoH = isCirclePhoto
+        ? autoW
+        : Math.max(70, Math.min(Math.round(targetGrid.height * 0.5), 130));
+      photoX = Math.max(
+        24,
+        Math.min(
+          rawPaperWidth - photoW - 24,
+          targetGrid.x + Math.max(6, targetGrid.width - photoW - 8)
+        )
+      );
+      photoY = Math.max(24, Math.min(rawPaperHeight - photoH - 24, targetGrid.y + 6));
+    }
+
+    const gridDims =
+      shapeName === 'SINGLE_COL'
+        ? [260, 200]
+        : shapeName === 'DOUBLE_COL'
+          ? [420, 220]
+          : shapeName === 'L_SHAPE' || shapeName === 'L_SHAPE_OPP'
+            ? [420, 250]
+            : [260, 180];
+
+    const maxW = Math.max(160, rawPaperWidth - 48);
+    const linkedWidth = targetGrid
+      ? Math.min(targetGrid.width, maxW)
+      : Math.min(
+          maxW,
+          isHeadline || isSubHeadline || isDateLine ? 340 : isGrid ? gridDims[0] : photoW
+        );
+    const finalX = targetGrid ? Math.max(24, targetGrid.x + 6) : 24;
+    const finalW = targetGrid ? Math.max(120, linkedWidth - 12) : linkedWidth;
+
+    let nextY = targetGrid ? targetGrid.y + 4 : Math.max(75, y - 20);
+    if ((isHeadline || isSubHeadline || isDateLine) && targetGrid) {
+      const headers = basePageEls.filter(
+        (el) =>
+          (el.type === 'HEADLINE' || el.type === 'SUB_HEADLINE' || el.type === 'DATE_LINE') &&
+          (el.parentRectId === targetGrid.id || Math.abs(el.x - targetGrid.x) < 25)
+      );
+      if (headers.length > 0) nextY = Math.max(...headers.map((h) => h.y + h.height)) + 4;
+    }
+
+    const defaultText = isHeadline
+      ? 'హెడ్‌లైన్ ఇక్కడ టైప్ చేయండి...'
+      : isSubHeadline
+        ? 'సబ్-హెడ్‌లైన్ 1\nసబ్-హెడ్‌లైన్ 2'
+        : isDateLine
+          ? new Date().toLocaleDateString('te-IN')
+          : '';
+    const autoSize =
+      isHeadline || isSubHeadline || isDateLine
+        ? Math.max(
+            11,
+            Math.min(
+              isHeadline ? 20 : 14,
+              calculateSingleLineFontSize(defaultText, finalW, isSubHeadline || isDateLine)
+            )
+          )
+        : 9;
+    const rawH =
+      shapeName === 'DIVIDER'
+        ? 4
+        : isPhoto
+          ? photoH
+          : isHeadline
+            ? 40
+            : isSubHeadline
+              ? computeSubHeadlineHeight(defaultText, finalW, autoSize)
+              : isDateLine
+                ? 26
+                : gridDims[1];
+
+    const defaultShadow = isHeadline
+      ? '1px 1px 2px rgba(0, 0, 0, 0.38), 0 0 1px rgba(0, 0, 0, 0.28)'
+      : isSubHeadline
+        ? '0 1px 1.5px rgba(0, 0, 0, 0.32)'
+        : 'none';
+
+    const newEl = {
+      id: Date.now(),
+      type: shapeName,
+      x: isPhoto ? photoX : finalX,
+      y: isPhoto ? photoY : nextY,
+      width: isPhoto ? photoW : finalW,
+      height: Math.max(
+        4,
+        Math.min(Math.max(20, rawPaperHeight - 48 - (isPhoto ? photoY : nextY)), rawH)
+      ),
+      text: isSubHeadline || isDateLine ? defaultText : '',
+      fontSize: autoSize,
+      manualFontSize: isHeadline || isSubHeadline || isDateLine,
+      fontFamily: selectedFont,
+      color: textColor,
+      bgColor: 'transparent',
+      textShadow: defaultShadow,
+      hasTextShadow: isHeadline || isSubHeadline,
+      parentRectId: targetGrid ? targetGrid.id : null,
+      singleLine: isHeadline || isDateLine
+    };
+
+    updateElementsOnPage(targetPageNum, (els) => [...els, newEl]);
+    setSelectedElementId(newEl.id);
+    setSelectedShape(null);
+    setActiveTool('POINTER');
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+
+  const handleSelectShapeWithContext = (shapeName) => {
+    if (!shapeName) {
+      setSelectedShape(null);
+      return;
+    }
+    const isHelperForSelectedGrid =
+      selectedElementObj &&
+      isNewsGridType(selectedElementObj.type) &&
+      (shapeName === 'HEADLINE' ||
+        shapeName === 'SUB_HEADLINE' ||
+        shapeName === 'DATE_LINE' ||
+        shapeName === 'PICTURE' ||
+        shapeName === 'CIRCLE_PHOTO');
+
+    if (isHelperForSelectedGrid) {
+      attachElementToGridOrCanvas(
+        shapeName,
+        selectedElementObj.x + 12,
+        selectedElementObj.y + 12,
+        currentPage
+      );
+      return;
+    }
+
+    setSelectedShape(shapeName);
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+
+  const handleCanvasClickOnPage = (e, targetPageNum = currentPage) => {
+    if (!selectedShape) return;
+    const activeTargetPage = Number(targetPageNum) || currentPage || 1;
+    const canvasRect = e.currentTarget.getBoundingClientRect();
+    const x = Math.max(
+      24,
+      Math.min(rawPaperWidth - 80, (e.clientX - canvasRect.left) / effectiveScale)
+    );
+    const y = Math.max(
+      24,
+      Math.min(rawPaperHeight - 80, (e.clientY - canvasRect.top) / effectiveScale)
+    );
+    attachElementToGridOrCanvas(selectedShape, x, y, activeTargetPage);
+  };
+
+  const renderRightStylePanelContent = () => (
+    <RightStylePanel
+      selectedFont={activeDisplayFont}
+      fontSize={activeDisplayFontSize}
+      onSelectFont={(f) => {
+        setSelectedFont(f);
+        if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontFamily: f });
+        window.dispatchEvent(
+          new CustomEvent('SATHVIKA_APPLY_FORMAT', {
+            detail: { kind: 'FONT_FAMILY', value: f, targetId: selectedElementId }
+          })
+        );
+      }}
+      onFontSizeChange={(s) => {
+        setFontSize(s);
+        if (selectedElementId)
+          handleUpdateSingleElement(selectedElementId, { fontSize: s, manualFontSize: true });
+      }}
+      onColorSelect={(type, color, mode) => {
+        if (type === 'LIGHT' && !selectedElementId && mode !== 'TEXT_ONLY') {
+          setBgColor(color);
+        } else if (selectedElementId) {
+          handleUpdateSingleElement(
+            selectedElementId,
+            type === 'LIGHT' && mode !== 'TEXT_ONLY' ? { bgColor: color } : { color }
+          );
+        }
+      }}
+    />
+  );
+
+  const activeMobileSection =
+    topTabMode === 'tools-grids'
+      ? 'tools-grids'
+      : topTabMode === 'right-panel'
+        ? 'right-panel'
+        : topTabMode === 'white-paper'
+          ? 'white-paper'
+          : '';
+                   
