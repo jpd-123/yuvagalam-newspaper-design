@@ -198,3 +198,432 @@ export default function CanvasElementItem({
     setDragOffset({ x: clientX - rect.left, y: clientY - rect.top });
     setDraggingId(el.id);
   };
+  return (
+    <div
+      onMouseDown={(e) => {
+        if (selectedShape) return;
+        if (activeTool === 'POINTER') {
+          e.stopPropagation();
+          startDragAtClientPoint(e.clientX, e.clientY, e.currentTarget);
+          return;
+        }
+        if (activeTool === 'TEXT') {
+          e.stopPropagation();
+          if (onSelectElement) onSelectElement(el.id);
+          if (isTextEditableBox) {
+            setEditingId(el.id);
+            setTimeout(() => editableRefs.current[el.id]?.focus(), 10);
+          }
+        }
+      }}
+      onTouchStart={(e) => {
+        if (selectedShape || activeTool !== 'POINTER') return;
+        const touch = e.touches?.[0];
+        if (!touch) return;
+        e.stopPropagation();
+        startDragAtClientPoint(touch.clientX, touch.clientY, e.currentTarget);
+      }}
+      onClick={(e) => {
+        if (selectedShape) return;
+        e.stopPropagation();
+        if (onSelectElement) onSelectElement(el.id);
+        if (activeTool === 'POINTER') setEditingId(null);
+        else if (activeTool === 'TEXT' && isTextEditableBox) {
+          setEditingId(el.id);
+          setTimeout(() => editableRefs.current[el.id]?.focus(), 10);
+        }
+      }}
+      style={{
+        position: 'absolute',
+        left: clampedX + 'px',
+        top: clampedY + 'px',
+        width: clampedW + 'px',
+        height: computedHeight + 'px',
+        minHeight: computedHeight + 'px',
+        maxWidth: pageMaxW - clampedX - 20 + 'px',
+        border: isSelected ? '1.5px solid #1976d2' : gridBorderStyle,
+        background: isPhoto ? 'transparent' : el.bgColor || 'transparent',
+        color: el.color || '#000',
+        borderRadius:
+          el.type === 'CIRCLE' || el.type === 'CIRCLE_PHOTO'
+            ? '50%'
+            : el.type === 'OVAL'
+              ? '50% / 30%'
+              : '0px',
+        padding: '0px',
+        margin: '0px',
+        boxSizing: 'border-box',
+        touchAction: activeTool === 'POINTER' && !selectedShape ? 'none' : 'pan-x pan-y',
+        cursor: selectedShape
+          ? 'crosshair'
+          : activeTool === 'TEXT' && isTextEditableBox
+            ? 'text'
+            : activeTool === 'POINTER'
+              ? 'move'
+              : 'default',
+        zIndex: isPhoto ? 18 : isHeader ? 8 : 4,
+        overflow: !isPageOne && isGrid ? 'visible' : 'hidden',
+        userSelect: 'text'
+      }}
+    >
+      {isSelected && isGrid && activeTool === 'POINTER' && !selectedShape && (
+        <div
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            position: 'absolute',
+            top: '-24px',
+            left: '0px',
+            display: 'flex',
+            gap: '3px',
+            background: '#222',
+            padding: '2px 5px',
+            borderRadius: '4px 4px 0 0',
+            zIndex: 60,
+            alignItems: 'center',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          {[
+            { key: 'SINGLE_COL', label: '1-Col' },
+            { key: 'DOUBLE_COL', label: '2-Col' },
+            { key: 'L_SHAPE', label: 'L-Shape' },
+            { key: 'L_SHAPE_OPP', label: 'L-Opp' }
+          ].map((m) => (
+            <button
+              key={m.key}
+              onClick={() => handleGridModelSwitch(m.key)}
+              style={{
+                background: el.type === m.key ? '#2e7d32' : '#444',
+                color: '#fff',
+                border: 'none',
+                borderRadius: '2px',
+                fontSize: '10px',
+                padding: '2px 4px',
+                cursor: 'pointer'
+              }}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {isSelected && activeTool === 'POINTER' && !selectedShape && (
+        <div
+          onMouseDown={(e) => e.stopPropagation()}
+          style={{
+            position: 'absolute',
+            top: '-24px',
+            right: '0px',
+            display: 'flex',
+            gap: '4px',
+            background: '#1976d2',
+            padding: '2px 6px',
+            borderRadius: '4px 4px 0 0',
+            zIndex: 60,
+            alignItems: 'center',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          {isPhoto && (
+            <>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const size = Math.max(85, Math.min(clampedW, clampedH) || 110);
+                  onUpdateElement &&
+                    onUpdateElement(el.id, {
+                      type: 'CIRCLE_PHOTO',
+                      width: size,
+                      height: size,
+                      photoZoom: el.photoZoom || 1,
+                      photoOffsetY: el.photoOffsetY || 0
+                    });
+                }}
+                style={{
+                  background: el.type === 'CIRCLE_PHOTO' ? '#004d40' : '#444',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '2px',
+                  fontSize: '10px',
+                  padding: '1px 5px',
+                  cursor: 'pointer'
+                }}
+              >
+                రౌండ్
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onUpdateElement &&
+                    onUpdateElement(el.id, {
+                      type: 'PICTURE',
+                      width: Math.max(100, clampedW || 125),
+                      height: Math.max(75, clampedH || 100)
+                    });
+                }}
+                style={{
+                  background: el.type === 'PICTURE' ? '#004d40' : '#444',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '2px',
+                  fontSize: '10px',
+                  padding: '1px 5px',
+                  cursor: 'pointer'
+                }}
+              >
+                స్క్వేర్
+              </button>
+            </>
+          )}
+          {isGrid && (
+            <>
+              <span style={{ fontSize: '10px', color: '#fff' }}>BG:</span>
+              <input
+                type="color"
+                value={el.bgColor && el.bgColor !== 'transparent' ? el.bgColor : '#ffffff'}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  if (onUpdateElement) onUpdateElement(el.id, { bgColor: e.target.value });
+                }}
+                style={{
+                  width: '16px',
+                  height: '16px',
+                  border: 'none',
+                  padding: 0,
+                  cursor: 'pointer',
+                  background: 'transparent'
+                }}
+              />
+            </>
+          )}
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              if (onDeleteElement) onDeleteElement(el.id);
+            }}
+            style={{
+              background: '#d32f2f',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '2px',
+              fontSize: '11px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+              padding: '0 5px'
+            }}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {isSelected && isMobileView && !selectedShape && (
+        <div
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            position: 'absolute',
+            bottom: '2px',
+            left: '2px',
+            display: 'flex',
+            gap: '3px',
+            background: 'rgba(25,25,25,0.92)',
+            padding: '2px 5px',
+            borderRadius: '4px',
+            zIndex: 75,
+            alignItems: 'center',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          <button
+            onClick={() =>
+              onUpdateElement && onUpdateElement(el.id, { width: Math.max(80, clampedW - 20) })
+            }
+            style={{
+              background: '#555',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '2px',
+              fontSize: '10px',
+              padding: '2px 4px',
+              cursor: 'pointer'
+            }}
+          >
+            W-
+          </button>
+          <button
+            onClick={() =>
+              onUpdateElement &&
+              onUpdateElement(el.id, { width: Math.min(pageMaxW - 40, clampedW + 20) })
+            }
+            style={{
+              background: '#1976d2',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '2px',
+              fontSize: '10px',
+              padding: '2px 4px',
+              cursor: 'pointer'
+            }}
+          >
+            W+
+          </button>
+          <button
+            onClick={() =>
+              onUpdateElement && onUpdateElement(el.id, { height: Math.max(30, clampedH - 20) })
+            }
+            style={{
+              background: '#555',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '2px',
+              fontSize: '10px',
+              padding: '2px 4px',
+              cursor: 'pointer'
+            }}
+          >
+            H-
+          </button>
+          <button
+            onClick={() =>
+              onUpdateElement &&
+              onUpdateElement(el.id, { height: Math.min(pageMaxH - 40, clampedH + 20) })
+            }
+            style={{
+              background: '#2e7d32',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '2px',
+              fontSize: '10px',
+              padding: '2px 4px',
+              cursor: 'pointer'
+            }}
+          >
+            H+
+          </button>
+        </div>
+      )}
+
+      {isSelected && el.type === 'CIRCLE_PHOTO' && el.imageUrl && (
+        <div
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            position: 'absolute',
+            bottom: '-26px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            display: 'flex',
+            gap: '3px',
+            background: '#222',
+            padding: '2px 5px',
+            borderRadius: '4px',
+            zIndex: 70,
+            alignItems: 'center',
+            whiteSpace: 'nowrap',
+            boxShadow: '0 2px 6px rgba(0,0,0,0.4)'
+          }}
+        >
+          <button
+            onClick={() =>
+              onUpdateElement(el.id, {
+                width: Math.max(60, clampedW - 12),
+                height: Math.max(60, clampedW - 12)
+              })
+            }
+            style={{
+              background: '#444',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '2px',
+              fontSize: '10px',
+              padding: '1px 5px',
+              cursor: 'pointer'
+            }}
+          >
+            సైజ్-
+          </button>
+          <button
+            onClick={() =>
+              onUpdateElement(el.id, {
+                width: Math.min(320, clampedW + 12),
+                height: Math.min(320, clampedW + 12)
+              })
+            }
+            style={{
+              background: '#444',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '2px',
+              fontSize: '10px',
+              padding: '1px 5px',
+              cursor: 'pointer'
+            }}
+          >
+            సైజ్+
+          </button>
+          <button
+            onClick={() =>
+              onUpdateElement(el.id, { photoZoom: Math.max(1, +(currentZoom - 0.2).toFixed(1)) })
+            }
+            style={{
+              background: '#1976d2',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '2px',
+              fontSize: '10px',
+              padding: '1px 5px',
+              cursor: 'pointer'
+            }}
+          >
+            🔍-
+          </button>
+          <button
+            onClick={() =>
+              onUpdateElement(el.id, { photoZoom: Math.min(3, +(currentZoom + 0.2).toFixed(1)) })
+            }
+            style={{
+              background: '#1976d2',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '2px',
+              fontSize: '10px',
+              padding: '1px 5px',
+              cursor: 'pointer'
+            }}
+          >
+            🔍+
+          </button>
+          <button
+            onClick={() => onUpdateElement(el.id, { photoOffsetY: currentOffsetY - 6 })}
+            style={{
+              background: '#555',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '2px',
+              fontSize: '10px',
+              padding: '1px 5px',
+              cursor: 'pointer'
+            }}
+          >
+            ▲
+          </button>
+          <button
+            onClick={() => onUpdateElement(el.id, { photoOffsetY: currentOffsetY + 6 })}
+            style={{
+              background: '#555',
+              color: '#fff',
+              border: 'none',
+              borderRadius: '2px',
+              fontSize: '10px',
+              padding: '1px 5px',
+              cursor: 'pointer'
+            }}
+          >
+            ▼
+          </button>
+        </div>
+      )}
+            
