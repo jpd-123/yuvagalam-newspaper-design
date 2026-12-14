@@ -43,8 +43,10 @@ export function LeftToolPanel({
   const [quickHeadline, setQuickHeadline] = useState('');
   const [quickSubHeadline, setQuickSubHeadline] = useState('');
   const [quickDateLine, setQuickDateLine] = useState(() => new Date().toLocaleDateString('te-IN'));
+  const [showDateInPreview, setShowDateInPreview] = useState(true);
   const [quickBodyText, setQuickBodyText] = useState('');
   const [quickPhotoLimit, setQuickPhotoLimit] = useState(1);
+  const [quickPhotoShape, setQuickPhotoShape] = useState('SQUARE');
   const [quickPhotos, setQuickPhotos] = useState([]);
   const [quickModel, setQuickModel] = useState('AUTO');
   const [quickFontFamily, setQuickFontFamily] = useState('Gidugu');
@@ -148,6 +150,32 @@ export function LeftToolPanel({
     e.target.value = '';
   };
 
+  const buildQuickPayload = () => {
+    const trimmedHeadline = quickHeadline.trim();
+    const trimmedSub = quickSubHeadline.trim();
+    const trimmedBody = quickBodyText.trim();
+    const chosenGridType =
+      quickModel === 'AUTO' ? newsClassification.preferredGrid : quickModel;
+
+    return {
+      headline: trimmedHeadline || 'ముఖ్య వార్త',
+      subHeadline: trimmedSub,
+      dateLine: showDateInPreview
+        ? quickDateLine.trim() || new Date().toLocaleDateString('te-IN')
+        : '',
+      bodyText: trimmedBody,
+      photos: quickPhotos.slice(0, Math.max(1, Number(quickPhotoLimit) || 1)),
+      photoShape: quickPhotoShape,
+      gridType: chosenGridType,
+      volumeTier: newsClassification.tier,
+      fontFamily: quickFontFamily,
+      boldStyle: quickBoldStyle,
+      fontColor: quickFontColor,
+      fontBgColor: quickFontBgColor,
+      newsBgColor: quickNewsBgColor
+    };
+  };
+
   const handleQuickNewsOk = () => {
     const trimmedHeadline = quickHeadline.trim();
     const trimmedSub = quickSubHeadline.trim();
@@ -157,26 +185,14 @@ export function LeftToolPanel({
       return;
     }
 
-    const chosenGridType =
-      quickModel === 'AUTO' ? newsClassification.preferredGrid : quickModel;
-
-    const payload = {
-      headline: trimmedHeadline || 'ముఖ్య వార్త',
-      subHeadline: trimmedSub,
-      dateLine: quickDateLine.trim() || new Date().toLocaleDateString('te-IN'),
-      bodyText: trimmedBody,
-      photos: quickPhotos.slice(0, Math.max(1, Number(quickPhotoLimit) || 1)),
-      gridType: chosenGridType,
-      volumeTier: newsClassification.tier,
-      fontFamily: quickFontFamily,
-      boldStyle: quickBoldStyle,
-      fontColor: quickFontColor,
-      fontBgColor: quickFontBgColor,
-      newsBgColor: quickNewsBgColor
-    };
-
+    const payload = buildQuickPayload();
     window.dispatchEvent(new CustomEvent('SATHVIKA_QUICK_NEWS_PLACE', { detail: payload }));
-    setQuickStatusMsg(`✔ ${newsClassification.label} (${chosenGridType}) పంపబడింది!`);
+    setQuickStatusMsg(`✔ ${newsClassification.label} (${payload.gridType}) పంపబడింది!`);
+  };
+
+  const handleOpenClippingMode = () => {
+    const payload = buildQuickPayload();
+    window.dispatchEvent(new CustomEvent('SATHVIKA_OPEN_CLIPPING_MODE', { detail: payload }));
   };
 
   const handleClearQuickComposer = () => {
@@ -184,6 +200,7 @@ export function LeftToolPanel({
     setQuickSubHeadline('');
     setQuickBodyText('');
     setQuickPhotos([]);
+    setQuickPhotoShape('SQUARE');
     setQuickModel('AUTO');
     setQuickFontBgColor('transparent');
     setQuickNewsBgColor('transparent');
@@ -236,25 +253,45 @@ export function LeftToolPanel({
             justifyContent: 'space-between',
             alignItems: 'center',
             borderBottom: '1px solid #3e4c59',
-            paddingBottom: '4px'
+            paddingBottom: '4px',
+            gap: '4px'
           }}
         >
           <span style={{ fontWeight: 'bold', color: '#80cbc4' }}>⚡ క్విక్ న్యూస్ కంపోజర్</span>
-          <button
-            type="button"
-            onClick={() => setShowQuickComposer((prev) => !prev)}
-            style={{
-              background: '#323f4b',
-              color: '#fff',
-              border: '1px solid #52606d',
-              borderRadius: '3px',
-              padding: '2px 6px',
-              fontSize: '10px',
-              cursor: 'pointer'
-            }}
-          >
-            {showQuickComposer ? 'దాచు' : 'తెరువు'}
-          </button>
+          <div style={{ display: 'flex', gap: '4px' }}>
+            <button
+              type="button"
+              onClick={handleOpenClippingMode}
+              title="క్లిప్పింగ్ మోడ్‌లో పెద్దగా చూడండి"
+              style={{
+                background: '#0d47a1',
+                color: '#fff',
+                border: '1px solid #90caf9',
+                borderRadius: '3px',
+                padding: '2px 5px',
+                fontSize: '10px',
+                fontWeight: 'bold',
+                cursor: 'pointer'
+              }}
+            >
+              ✂ క్లిప్ మోడ్
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowQuickComposer((prev) => !prev)}
+              style={{
+                background: '#323f4b',
+                color: '#fff',
+                border: '1px solid #52606d',
+                borderRadius: '3px',
+                padding: '2px 6px',
+                fontSize: '10px',
+                cursor: 'pointer'
+              }}
+            >
+              {showQuickComposer ? 'దాచు' : 'తెరువు'}
+            </button>
+          </div>
         </div>
 
         {showQuickComposer && (
@@ -294,22 +331,40 @@ export function LeftToolPanel({
               }}
             />
 
-            <input
-              type="text"
-              placeholder="డేట్‌లైన్..."
-              value={quickDateLine}
-              onChange={(e) => setQuickDateLine(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '5px 6px',
-                borderRadius: '4px',
-                border: '1px solid #52606d',
-                background: '#111827',
-                color: '#fff',
-                fontSize: '11px',
-                boxSizing: 'border-box'
-              }}
-            />
+            <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+              <input
+                type="text"
+                placeholder="డేట్‌లైన్..."
+                value={quickDateLine}
+                onChange={(e) => setQuickDateLine(e.target.value)}
+                style={{
+                  flex: 1,
+                  padding: '5px 6px',
+                  borderRadius: '4px',
+                  border: '1px solid #52606d',
+                  background: '#111827',
+                  color: '#fff',
+                  fontSize: '11px',
+                  boxSizing: 'border-box'
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowDateInPreview((prev) => !prev)}
+                style={{
+                  padding: '5px 6px',
+                  borderRadius: '4px',
+                  border: '1px solid #616e7c',
+                  background: showDateInPreview ? '#1b5e20' : '#323f4b',
+                  color: '#fff',
+                  fontSize: '10px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer'
+                }}
+              >
+                {showDateInPreview ? 'తేదీ ON' : 'తేదీ OFF'}
+              </button>
+            </div>
 
             <textarea
               rows={3}
@@ -377,6 +432,41 @@ export function LeftToolPanel({
               </label>
             </div>
 
+            <div style={{ display: 'flex', gap: '4px' }}>
+              <button
+                type="button"
+                onClick={() => setQuickPhotoShape('SQUARE')}
+                style={{
+                  flex: 1,
+                  padding: '3px',
+                  borderRadius: '3px',
+                  border: '1px solid #616e7c',
+                  background: quickPhotoShape === 'SQUARE' ? '#0284c7' : '#323f4b',
+                  color: '#fff',
+                  fontSize: '10px',
+                  cursor: 'pointer'
+                }}
+              >
+                📷 స్క్వేర్ ఫొటో
+              </button>
+              <button
+                type="button"
+                onClick={() => setQuickPhotoShape('CIRCLE')}
+                style={{
+                  flex: 1,
+                  padding: '3px',
+                  borderRadius: '3px',
+                  border: '1px solid #616e7c',
+                  background: quickPhotoShape === 'CIRCLE' ? '#ef6c00' : '#323f4b',
+                  color: '#fff',
+                  fontSize: '10px',
+                  cursor: 'pointer'
+                }}
+              >
+                ⊗ రౌండ్ ఫొటో
+              </button>
+            </div>
+
             {quickPhotos.length > 0 && (
               <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
                 {quickPhotos.map((p) => (
@@ -388,7 +478,7 @@ export function LeftToolPanel({
                       width: '36px',
                       height: '36px',
                       objectFit: 'cover',
-                      borderRadius: '3px',
+                      borderRadius: quickPhotoShape === 'CIRCLE' ? '50%' : '3px',
                       border: '1px solid #90caf9'
                     }}
                   />
@@ -471,7 +561,7 @@ export function LeftToolPanel({
                 background: quickNewsBgColor === 'transparent' ? '#ffffff' : quickNewsBgColor,
                 color: quickFontColor,
                 borderRadius: '4px',
-                padding: '5px',
+                padding: '6px',
                 border: '1px solid #90caf9',
                 fontFamily: quickFontFamily
               }}
@@ -484,7 +574,7 @@ export function LeftToolPanel({
                   fontSize: '11px',
                   fontWeight: 'bold',
                   background: quickFontBgColor === 'transparent' ? 'transparent' : quickFontBgColor,
-                  textShadow: '1px 1px 2px rgba(0,0,0,0.3)',
+                  textShadow: '1px 1px 2px rgba(0,0,0,0.32)',
                   padding: '1px 3px',
                   borderRadius: '2px'
                 }}
@@ -492,18 +582,56 @@ export function LeftToolPanel({
                 {quickHeadline.trim() || 'హెడ్‌లైన్ ప్రివ్యూ'}
               </div>
               {quickSubHeadline.trim() && (
-                <div style={{ fontSize: '10px', whiteSpace: 'pre-line', marginTop: '2px' }}>
+                <div
+                  style={{
+                    fontSize: '10px',
+                    whiteSpace: 'pre-line',
+                    marginTop: '2px',
+                    textShadow: '0 1px 1px rgba(0,0,0,0.28)'
+                  }}
+                >
                   {quickSubHeadline.trim()}
                 </div>
               )}
-              <div style={{ fontSize: '9px', marginTop: '2px', maxHeight: '28px', overflow: 'hidden' }}>
+              {showDateInPreview && (
+                <div style={{ fontSize: '9px', color: '#334155', marginTop: '2px', fontWeight: 'bold' }}>
+                  📅 {quickDateLine.trim() || new Date().toLocaleDateString('te-IN')}
+                </div>
+              )}
+              {quickPhotos.length > 0 && (
+                <div style={{ display: 'flex', gap: '3px', marginTop: '3px', flexWrap: 'wrap' }}>
+                  {quickPhotos.map((p) => (
+                    <img
+                      key={p.id}
+                      src={p.url}
+                      alt="preview"
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        objectFit: 'cover',
+                        borderRadius: quickPhotoShape === 'CIRCLE' ? '50%' : '2px'
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+              <div style={{ fontSize: '9px', marginTop: '3px', maxHeight: '28px', overflow: 'hidden' }}>
                 {quickBodyText.trim() || 'వార్త పాఠం ఇక్కడ డమ్మీగా కనిపిస్తుంది...'}
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
               {[
-                { key: 'AUTO', label: `స్మార్ట్ (${newsClassification.preferredGrid === 'DOUBLE_COL' ? '2-Col' : newsClassification.preferredGrid === 'L_SHAPE' ? 'L-Shape' : '1-Col'})` },
+                {
+                  key: 'AUTO',
+                  label: `స్మార్ట్ (${
+                    newsClassification.preferredGrid === 'DOUBLE_COL'
+                      ? '2-Col'
+                      : newsClassification.preferredGrid === 'L_SHAPE'
+                        ? 'L-Shape'
+                        : '1-Col'
+                  })`
+                },
                 { key: 'DOUBLE_COL', label: 'డబుల్ కాలం' },
                 { key: 'L_SHAPE', label: 'L-షేప్' },
                 { key: 'L_SHAPE_OPP', label: 'L-ఆపోజిట్' }
@@ -571,437 +699,4 @@ export function LeftToolPanel({
           </>
         )}
       </div>
-            
-      <div
-        style={{
-          fontWeight: 'bold',
-          color: '#ffcc00',
-          borderBottom: '1px solid #444',
-          paddingBottom: '4px'
-        }}
-      >
-        టూల్స్ & వార్త గ్రిడ్స్
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-        <button
-          type="button"
-          onClick={activatePointer}
-          style={{
-            background: activeTool === 'POINTER' && !selectedShape ? '#1976d2' : '#444',
-            color: '#fff',
-            border: activeTool === 'POINTER' && !selectedShape ? '1px solid #90caf9' : '1px solid #555',
-            padding: '8px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: 'bold'
-          }}
-        >
-          ↖ బాణం (Select)
-        </button>
-        <button
-          type="button"
-          onClick={activateText}
-          style={{
-            background: activeTool === 'TEXT' && !selectedShape ? '#d32f2f' : '#444',
-            color: '#fff',
-            border: activeTool === 'TEXT' && !selectedShape ? '1px solid #ef9a9a' : '1px solid #555',
-            padding: '8px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: 'bold'
-          }}
-        >
-          T టెక్స్ట్ రాయండి
-        </button>
-      </div>
-
-      {selectedElement && (
-        <div
-          style={{
-            background: '#1b3a2b',
-            border: '1px solid #66bb6a',
-            borderRadius: '4px',
-            padding: '6px',
-            fontSize: '11px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center'
-          }}
-        >
-          <span>✔ గ్రిడ్ సెలెక్ట్ అయింది</span>
-          <button
-            type="button"
-            onClick={() => onClearSelection && onClearSelection()}
-            style={{
-              background: '#333',
-              color: '#fff',
-              border: '1px solid #777',
-              borderRadius: '3px',
-              padding: '2px 6px',
-              cursor: 'pointer',
-              fontSize: '10px'
-            }}
-          >
-            ✕ వదిలేయి
-          </button>
-        </div>
-      )}
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-        <button
-          type="button"
-          onClick={() => activateShape('HEADLINE')}
-          style={{
-            background: selectedShape === 'HEADLINE' ? '#b71c1c' : '#3d3d3d',
-            color: '#fff',
-            border: selectedShape === 'HEADLINE' ? '1px solid #ef9a9a' : '1px solid #555',
-            padding: '7px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: 'bold'
-          }}
-        >
-          H1 హెడ్‌లైన్
-        </button>
-        <button
-          type="button"
-          onClick={() => activateShape('SUB_HEADLINE')}
-          style={{
-            background: selectedShape === 'SUB_HEADLINE' ? '#0d47a1' : '#3d3d3d',
-            color: '#fff',
-            border: selectedShape === 'SUB_HEADLINE' ? '1px solid #90caf9' : '1px solid #555',
-            padding: '7px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: 'bold'
-          }}
-        >
-          H2 సబ్‌హెడ్
-        </button>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => activateShape('DATE_LINE')}
-        style={{
-          background: selectedShape === 'DATE_LINE' ? '#6a1b9a' : '#3d3d3d',
-          color: '#fff',
-          border: selectedShape === 'DATE_LINE' ? '1px solid #ce93d8' : '1px solid #555',
-          padding: '7px',
-          borderRadius: '4px',
-          cursor: 'pointer',
-          fontWeight: 'bold',
-          fontSize: '11px'
-        }}
-      >
-        📅 డేట్‌లైన్
-      </button>
-
-      <button
-        type="button"
-        onClick={() => activateShape('SINGLE_COL')}
-        style={{
-          background: selectedShape === 'SINGLE_COL' ? '#1b5e20' : '#3d3d3d',
-          color: '#fff',
-          border: selectedShape === 'SINGLE_COL' ? '1px solid #81c784' : '1px solid #555',
-          padding: '8px',
-          borderRadius: '4px',
-          cursor: 'pointer',
-          fontWeight: 'bold',
-          fontSize: '12px'
-        }}
-      >
-        📰 వార్త గ్రిడ్ (సింగిల్ వార్త)
-      </button>
-
-      <div style={{ fontWeight: 'bold', color: '#90caf9', marginTop: '2px' }}>
-        వార్త మోడల్ మార్పు:
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-        <button
-          type="button"
-          onClick={() => applyGridModelToSelected('DOUBLE_COL')}
-          style={{
-            background: selectedShape === 'DOUBLE_COL' ? '#2e7d32' : '#3d3d3d',
-            color: '#fff',
-            border: selectedShape === 'DOUBLE_COL' ? '1px solid #a5d6a7' : '1px solid #555',
-            padding: '7px 4px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '11px',
-            fontWeight: 'bold'
-          }}
-        >
-          ▮▮ డబుల్ కాలం
-        </button>
-        <button
-          type="button"
-          onClick={() => applyGridModelToSelected('L_SHAPE')}
-          style={{
-            background: selectedShape === 'L_SHAPE' ? '#2e7d32' : '#3d3d3d',
-            color: '#fff',
-            border: selectedShape === 'L_SHAPE' ? '1px solid #a5d6a7' : '1px solid #555',
-            padding: '7px 4px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '11px',
-            fontWeight: 'bold'
-          }}
-        >
-          ⌊ L-షేప్ వార్త
-        </button>
-        <button
-          type="button"
-          onClick={() => applyGridModelToSelected('L_SHAPE_OPP')}
-          style={{
-            background: selectedShape === 'L_SHAPE_OPP' ? '#2e7d32' : '#3d3d3d',
-            color: '#fff',
-            border: selectedShape === 'L_SHAPE_OPP' ? '1px solid #a5d6a7' : '1px solid #555',
-            padding: '7px 4px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '11px',
-            fontWeight: 'bold'
-          }}
-        >
-          ⌋ L-ఆపోజిట్
-        </button>
-        <button
-          type="button"
-          onClick={applyRoundPhotoToSelected}
-          style={{
-            background: selectedShape === 'CIRCLE_PHOTO' ? '#ef6c00' : '#3d3d3d',
-            color: '#fff',
-            border: selectedShape === 'CIRCLE_PHOTO' ? '1px solid #ffcc80' : '1px solid #555',
-            padding: '7px 4px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '11px',
-            fontWeight: 'bold'
-          }}
-        >
-          ⊗ రౌండ్ షేప్
-        </button>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-        <button
-          type="button"
-          onClick={() => activateShape('PICTURE')}
-          style={{
-            background: selectedShape === 'PICTURE' ? '#ef6c00' : '#3d3d3d',
-            color: '#fff',
-            border: selectedShape === 'PICTURE' ? '1px solid #ffcc80' : '1px solid #555',
-            padding: '7px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '11px'
-          }}
-        >
-          🖼 ఫోటో బాక్స్
-        </button>
-        <button
-          type="button"
-          onClick={() => activateShape('DIVIDER')}
-          style={{
-            background: selectedShape === 'DIVIDER' ? '#607d8b' : '#3d3d3d',
-            color: '#fff',
-            border: selectedShape === 'DIVIDER' ? '1px solid #cfd8dc' : '1px solid #555',
-            padding: '7px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontSize: '11px'
-          }}
-        >
-          — డివైడర్
-        </button>
-      </div>
-
-      <div>
-        <label style={{ display: 'block', marginBottom: '4px', fontWeight: 'bold' }}>
-          బుల్లెట్ గుర్తులు (సబ్-హెడ్‌లైన్):
-        </label>
-        <div style={{ display: 'flex', gap: '4px' }}>
-          <select
-            value={selectedBullet}
-            onChange={handleBulletChange}
-            style={{
-              flex: 1,
-              padding: '5px',
-              background: '#1e1e1e',
-              color: '#fff',
-              border: '1px solid #555',
-              borderRadius: '4px'
-            }}
-          >
-            {bulletOptions.map((b, i) => (
-              <option key={i} value={b}>
-                {b} బుల్లెట్ ({i + 1})
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() =>
-              window.dispatchEvent(
-                new CustomEvent('SATHVIKA_INSERT_BULLET', { detail: { bullet: selectedBullet } })
-              )
-            }
-            style={{
-              background: '#1976d2',
-              color: '#fff',
-              border: 'none',
-              padding: '5px 8px',
-              borderRadius: '4px',
-              cursor: 'pointer',
-              fontWeight: 'bold'
-            }}
-          >
-            +
-          </button>
-        </div>
-      </div>
-
-      <div>
-        <label style={{ display: 'block', marginBottom: '3px', fontWeight: 'bold' }}>
-          పేపర్ సైజ్:
-        </label>
-        <select
-          value={paperSize}
-          onChange={(e) => onPageSizeChange && onPageSizeChange(e.target.value)}
-          style={{
-            width: '100%',
-            padding: '5px',
-            background: '#1e1e1e',
-            color: '#fff',
-            border: '1px solid #555',
-            borderRadius: '4px'
-          }}
-        >
-          <option value="BROADSHEET">బ్రాడ్ షీట్</option>
-          <option value="A3 సైజ్">A3 సైజ్</option>
-          <option value="మీడియం సైజ్">మీడియం సైజ్</option>
-          <option value="జిల్లా టాబ్లెట్">జిల్లా టాబ్లెట్</option>
-        </select>
-      </div>
-
-      <div>
-        <label style={{ display: 'block', marginBottom: '3px', fontWeight: 'bold' }}>
-          పేజీలు (1-16):
-        </label>
-        <select
-          value={totalPages}
-          onChange={(e) => onPageCountChange && onPageCountChange(Number(e.target.value) || 1)}
-          style={{
-            width: '100%',
-            padding: '5px',
-            background: '#1e1e1e',
-            color: '#fff',
-            border: '1px solid #555',
-            borderRadius: '4px'
-          }}
-        >
-          {[...Array(16)].map((_, idx) => (
-            <option key={idx + 1} value={idx + 1}>
-              {idx + 1} పేజీ
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => onAutoPageSetup && onAutoPageSetup()}
-        style={{
-          background: '#2e7d32',
-          color: '#fff',
-          border: 'none',
-          padding: '8px',
-          borderRadius: '4px',
-          cursor: 'pointer',
-          fontWeight: 'bold',
-          marginTop: '4px'
-        }}
-      >
-        ఆటో పేజీ సెటప్ (Auto Fit)
-      </button>
-
-      <button
-        type="button"
-        onClick={handleMirrorSetupClick}
-        style={{
-          background: '#1565c0',
-          color: '#fff',
-          border: '1px solid #64b5f6',
-          padding: '8px',
-          borderRadius: '4px',
-          cursor: 'pointer',
-          fontWeight: 'bold'
-        }}
-      >
-        ⇄ ఆటో పేజీ గ్రిడ్ సెటప్ (2 → చివరి పేజీ)
-      </button>
-
-      <div
-        style={{
-          borderTop: '1px solid #444',
-          paddingTop: '8px',
-          marginTop: '4px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '6px'
-        }}
-      >
-        <button
-          type="button"
-          onClick={() => onSaveMasterLayout && onSaveMasterLayout()}
-          style={{
-            background: '#1b5e20',
-            color: '#fff',
-            border: '1px solid #81c784',
-            padding: '8px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: 'bold'
-          }}
-        >
-          💾 మాస్టర్ సేవ్
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onOpenSavedMasters && onOpenSavedMasters()}
-          style={{
-            background: '#263238',
-            color: '#fff',
-            border: '1px solid #80cbc4',
-            padding: '7px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: 'bold',
-            fontSize: '11px'
-          }}
-        >
-          📂 సేవ్డ్ మాస్టర్ లేఅవుట్ ({Number(savedLayoutsCount) || 0})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onOpenPdfModal && onOpenPdfModal()}
-          style={{
-            background: '#37474f',
-            color: '#fff',
-            border: '1px solid #90a4ae',
-            padding: '8px',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: 'bold'
-          }}
-        >
-          📄 PDF డౌన్‌లోడ్
-        </button>
-      </div>
-    </div>
-  );
-            }
+                
