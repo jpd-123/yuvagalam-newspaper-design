@@ -1022,3 +1022,583 @@ function NewspaperStudioApp() {
           ? 'white-paper'
           : '';
                    
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100dvh',
+        overflow: 'hidden',
+        background: '#1e1e1e'
+      }}
+    >
+      <input
+        ref={importFileInputRef}
+        type="file"
+        accept="application/json,.json"
+        style={{ display: 'none' }}
+        onChange={handleImportJSONFileChange}
+      />
+
+      <PanelGuard label="టాప్ ప్యానెల్">
+        <TopPanel
+          activeMode={topTabMode}
+          onSelectMode={handleTopPanelModeSelect}
+          savedLayoutsCount={savedMasters.length}
+          isMobileView={isMobileView}
+          activeMobileSection={activeMobileSection}
+          onSelectMobileSection={(sec) => {
+            setTopTabMode(sec);
+            setShowSavedMastersPanel(false);
+            setShowMobileUploadModal(false);
+            if (sec === 'white-paper') setMobilePanel('CANVAS');
+            else if (sec === 'tools-grids') setMobilePanel('TOOLS');
+            else if (sec === 'right-panel') setMobilePanel('STYLE');
+          }}
+          renderMobileRightPanelContent={renderRightStylePanelContent}
+          onExportJSON={handleExportJSON}
+          onImportJSON={handleTriggerImportJSON}
+        />
+      </PanelGuard>
+
+      <div
+        style={{
+          background: '#1c1c1c',
+          color: '#ddd',
+          padding: '6px 10px',
+          borderBottom: '1px solid #333',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px',
+          fontSize: '11px',
+          flexShrink: 0
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '8px',
+            flexWrap: 'wrap'
+          }}
+        >
+          <span>
+            పేపర్: <strong style={{ color: '#ffcc80' }}>{paperDisplayName}</strong> | మొత్తం పేజీలు:{' '}
+            <strong style={{ color: '#80cbc4' }}>{totalPages}</strong> | ప్రస్తుతం:{' '}
+            <strong>పేజీ {currentPage}</strong>
+          </span>
+          {isMobileView && (
+            <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
+              <button
+                type="button"
+                onClick={() => setZoomBoost((z) => Math.max(-0.5, +(z - 0.15).toFixed(2)))}
+                style={{
+                  padding: '2px 8px',
+                  background: '#333',
+                  color: '#fff',
+                  border: '1px solid #555',
+                  borderRadius: '3px',
+                  cursor: 'pointer',
+                  fontWeight: 'bold'
+                }}
+              >
+                -
+              </button>
+              <span>{Math.round(effectiveScale * 100)}%</span>
+              <button
+                type="button"
+                onClick={() => setZoomBoost((z) => Math.min(2.0, +(z + 0.15).toFixed(2)))}
+                style={{
+                  padding: '2px 8px',
+                  background: '#333',
+                  color: '#fff',
+                  border: '1px solid #555',
+                  borderRadius: '3px',
+                  cursor: 'pointer',
+                  fontWeight: 'bold'
+                }}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoomBoost(0)}
+                style={{
+                  padding: '2px 7px',
+                  background: '#1976d2',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '3px',
+                  cursor: 'pointer',
+                  fontWeight: 'bold'
+                }}
+              >
+                Fit
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
+          {[...Array(totalPages)].map((_, idx) => {
+            const pNum = idx + 1;
+            const isSelected = currentPage === pNum;
+            return (
+              <button
+                key={pNum}
+                type="button"
+                onClick={() => handleSelectSinglePage(pNum)}
+                style={{
+                  padding: '4px 10px',
+                  background: isSelected ? '#1976d2' : '#2c2c2c',
+                  color: '#fff',
+                  border: isSelected ? '1px solid #90caf9' : '1px solid #555',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  fontWeight: 'bold',
+                  fontSize: '11px',
+                  flexShrink: 0
+                }}
+              >
+                పేజీ {pNum}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {showSavedMastersPanel && (
+        <div
+          style={{
+            background: '#263238',
+            color: '#fff',
+            padding: '10px 12px',
+            borderBottom: '1px solid #455a64',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+            fontSize: '12px',
+            flexShrink: 0
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '8px',
+              flexWrap: 'wrap'
+            }}
+          >
+            <strong>రోజువారీ వార్తల కోసం మాస్టర్ లేఅవుట్ ఎంచుకోండి:</strong>
+            <button
+              type="button"
+              onClick={() => setShowSavedMastersPanel(false)}
+              style={{
+                background: '#455a64',
+                color: '#fff',
+                border: 'none',
+                borderRadius: '3px',
+                padding: '3px 8px',
+                cursor: 'pointer'
+              }}
+            >
+              ✕ మూసివేయి
+            </button>
+          </div>
+          {savedMasters.length === 0 ? (
+            <div style={{ color: '#cfd8dc' }}>
+              ఇంకా మాస్టర్ లేఅవుట్‌లు సేవ్ చేయలేదు. ముందుగా "న్యూస్ మాస్టర్ డిజైన్" చేసి "మాస్టర్ సేవ్" నొక్కండి.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {savedMasters.map((m) => (
+                <button
+                  type="button"
+                  key={m.id}
+                  onClick={() => handleSelectSavedMaster(m)}
+                  style={{
+                    padding: '6px 10px',
+                    background: selectedMasterId === m.id ? '#2e7d32' : '#37474f',
+                    color: '#fff',
+                    border: '1px solid #78909c',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  {m.name} ({m.paperSize})
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {showMobileUploadModal && (
+        <PanelGuard label="మొబైల్ అప్లోడ్ ఫారమ్">
+          <div
+            style={{
+              background: '#ffffff',
+              color: '#111',
+              padding: '12px',
+              borderBottom: '3px solid #d32f2f',
+              maxHeight: '60vh',
+              overflowY: 'auto',
+              flexShrink: 0
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: '10px'
+              }}
+            >
+              <strong style={{ color: '#d32f2f', fontSize: '14px' }}>📱 మొబైల్ వార్త అప్లోడ్</strong>
+              <button
+                type="button"
+                onClick={() => setShowMobileUploadModal(false)}
+                style={{
+                  background: '#333',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '4px',
+                  padding: '4px 10px',
+                  cursor: 'pointer',
+                  fontWeight: 'bold'
+                }}
+              >
+                ✕ మూసివేయి
+              </button>
+            </div>
+            <MobileToolbar
+              onUploadClick={() => {
+                setShowMobileUploadModal(false);
+                if (isMobileView) setMobilePanel('CANVAS');
+              }}
+            />
+          </div>
+        </PanelGuard>
+      )}
+
+      {clippingDraft && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.82)',
+            zIndex: 999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '10px'
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '520px',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              background: '#1f2933',
+              color: '#fff',
+              border: '1px solid #64b5f6',
+              borderRadius: '8px',
+              padding: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+              boxSizing: 'border-box'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong style={{ color: '#80cbc4', fontSize: '13px' }}>
+                ✂ క్లిప్పింగ్ మోడ్ — పేజీ {currentPage}
+              </strong>
+              <button
+                type="button"
+                onClick={() => setClippingDraft(null)}
+                style={{
+                  background: '#37474f',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '4px',
+                  padding: '3px 8px',
+                  cursor: 'pointer',
+                  fontSize: '11px'
+                }}
+              >
+                ✕ మూసివేయి
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+              {[
+                { key: 'SINGLE_COL', label: '1-Col' },
+                { key: 'DOUBLE_COL', label: '2-Col' },
+                { key: 'L_SHAPE', label: 'L-Shape' },
+                { key: 'L_SHAPE_OPP', label: 'L-Opp' }
+              ].map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => setClippingDraft((prev) => ({ ...prev, gridType: m.key }))}
+                  style={{
+                    padding: '4px 8px',
+                    borderRadius: '4px',
+                    border: '1px solid #90caf9',
+                    background: clippingDraft.gridType === m.key ? '#1565c0' : '#323f4b',
+                    color: '#fff',
+                    fontSize: '11px',
+                    fontWeight: 'bold',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {m.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  setClippingDraft((prev) => ({
+                    ...prev,
+                    photoShape: prev.photoShape === 'CIRCLE' ? 'SQUARE' : 'CIRCLE'
+                  }))
+                }
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: '4px',
+                  border: '1px solid #ffcc80',
+                  background: '#ef6c00',
+                  color: '#fff',
+                  fontSize: '11px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer'
+                }}
+              >
+                {clippingDraft.photoShape === 'CIRCLE' ? '⊗ రౌండ్ ఫొటో' : '📷 స్క్వేర్ ఫొటో'}
+              </button>
+            </div>
+
+            <div
+              style={{
+                background:
+                  clippingDraft.newsBgColor && clippingDraft.newsBgColor !== 'transparent'
+                    ? clippingDraft.newsBgColor
+                    : '#ffffff',
+                color: clippingDraft.fontColor || '#000000',
+                borderRadius: '6px',
+                padding: '10px',
+                fontFamily: clippingDraft.fontFamily || selectedFont,
+                border: '2px solid #90caf9'
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '16px',
+                  fontWeight: '900',
+                  background:
+                    clippingDraft.fontBgColor && clippingDraft.fontBgColor !== 'transparent'
+                      ? clippingDraft.fontBgColor
+                      : 'transparent',
+                  textShadow: '1px 1px 2px rgba(0,0,0,0.38)',
+                  padding: '2px 4px',
+                  borderRadius: '3px'
+                }}
+              >
+                {clippingDraft.headline || 'ముఖ్య వార్త'}
+              </div>
+
+              {clippingDraft.subHeadline && (
+                <div
+                  style={{
+                    fontSize: '13px',
+                    fontWeight: '700',
+                    whiteSpace: 'pre-line',
+                    marginTop: '4px',
+                    textShadow: '0 1px 1.5px rgba(0,0,0,0.32)'
+                  }}
+                >
+                  {clippingDraft.subHeadline}
+                </div>
+              )}
+
+              {clippingDraft.dateLine && (
+                <div style={{ fontSize: '11px', color: '#334155', marginTop: '4px', fontWeight: 'bold' }}>
+                  📅 {clippingDraft.dateLine}
+                </div>
+              )}
+
+              {Array.isArray(clippingDraft.photos) && clippingDraft.photos.length > 0 && (
+                <div style={{ display: 'flex', gap: '6px', marginTop: '8px', flexWrap: 'wrap' }}>
+                  {clippingDraft.photos.map((p) => (
+                    <img
+                      key={p.id}
+                      src={p.url}
+                      alt="clip-photo"
+                      style={{
+                        width: '78px',
+                        height: '78px',
+                        objectFit: 'cover',
+                        borderRadius: clippingDraft.photoShape === 'CIRCLE' ? '50%' : '4px',
+                        border: '1px solid #cbd5e1'
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+
+              <div
+                style={{
+                  fontSize: '12px',
+                  lineHeight: '1.45',
+                  marginTop: '8px',
+                  columnCount: clippingDraft.gridType === 'DOUBLE_COL' ? 2 : 1,
+                  columnGap: '12px',
+                  textAlign: 'justify'
+                }}
+              >
+                {clippingDraft.bodyText || 'వార్త పాఠం...'}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => placeQuickNewsPayloadOnCurrentPage(clippingDraft)}
+                style={{
+                  flex: 1,
+                  background: '#2e7d32',
+                  color: '#fff',
+                  border: '1px solid #a5d6a7',
+                  borderRadius: '5px',
+                  padding: '8px',
+                  fontWeight: 'bold',
+                  fontSize: '12px',
+                  cursor: 'pointer'
+                }}
+              >
+                ✓ OK (పేజీ {currentPage} గ్రిడ్‌లో పెట్టు)
+              </button>
+              <button
+                type="button"
+                onClick={() => setClippingDraft(null)}
+                style={{
+                  background: '#455a64',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '5px',
+                  padding: '8px 12px',
+                  fontWeight: 'bold',
+                  fontSize: '12px',
+                  cursor: 'pointer'
+                }}
+              >
+                రద్దు
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div
+        style={{
+          display: 'flex',
+          flex: 1,
+          minHeight: 0,
+          overflow: 'hidden',
+          flexDirection: isMobileView ? 'column' : 'row'
+        }}
+      >
+        {(!isMobileView || mobilePanel === 'TOOLS') && (
+          <PanelGuard label="లెఫ్ట్ సైడ్ ప్యానెల్">
+            <div style={{ height: isMobileView ? '100%' : 'auto', overflowY: 'auto' }}>
+              <LeftToolPanel
+                activeTool={activeTool}
+                selectedShape={selectedShape}
+                selectedElement={selectedElementObj}
+                paperSize={paperSize}
+                totalPages={totalPages}
+                savedLayoutsCount={savedMasters.length}
+                onSaveMasterLayout={handleSaveNamedMasterLayout}
+                onOpenSavedMasters={() => {
+                  setTopTabMode('saved-layouts');
+                  setShowMobileUploadModal(false);
+                  setShowSavedMastersPanel(true);
+                  if (isMobileView) setMobilePanel('CANVAS');
+                }}
+                onOpenPdfModal={() => setShowPdfModal(true)}
+                onSelectTool={(tool) => {
+                  setActiveTool(tool);
+                  if (tool === 'TEXT' && selectedElementId) {
+                    window.dispatchEvent(
+                      new CustomEvent('SATHVIKA_FOCUS_ELEMENT', { detail: { id: selectedElementId } })
+                    );
+                    if (isMobileView) setMobilePanel('CANVAS');
+                  }
+                }}
+                onSelectShape={handleSelectShapeWithContext}
+                onClearSelection={() => setSelectedElementId(null)}
+                onUpdateSelectedElement={(patch) =>
+                  selectedElementId && handleUpdateSingleElement(selectedElementId, patch)
+                }
+                onPageSizeChange={setPaperSize}
+                onPageCountChange={(cnt) => {
+                  const nextCnt = Math.max(1, Number(cnt) || 1);
+                  setPageCount(nextCnt);
+                  if (currentPage > nextCnt) setCurrentPage(nextCnt);
+                }}
+                onAutoPageSetup={handleAutoPageSetup}
+                onMirrorGridSetupFromPageTwo={handleMirrorGridSetupFromPageTwo}
+              />
+            </div>
+          </PanelGuard>
+        )}
+
+        {(!isMobileView || mobilePanel === 'CANVAS') && (
+          <div
+            ref={pageRef}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              overflow: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              background: '#3a3a3a',
+              padding: '6px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
+              touchAction: selectedShape ? 'none' : 'pan-x pan-y'
+            }}
+          >
+            <div
+              style={{
+                color: '#ffcc80',
+                fontSize: '12px',
+                fontWeight: 'bold',
+                paddingLeft: '4px'
+              }}
+            >
+              పేజీ {currentPage} / {totalPages} ({paperDisplayName})
+            </div>
+            <PanelGuard label={'పేజీ ' + currentPage + ' కాన్వాస్'}>
+              <PageCanvas
+                pageNumber={currentPage}
+                bgColor={bgColor}
+                selectedFont={selectedFont}
+                dimensions={dimensions}
+                scale={effectiveScale}
+                onCanvasClick={(e) => handleCanvasClickOnPage(e, currentPage)}
+                canvasElements={currentCanvasElements}
+                onUpdateElement={(elId, patch) => {
+                  updateElementsOnPage(currentPage, (els) =>
+                    els.map((el) => {
+                      if (el.id !== elId) return el;
+                      const merged = { ...el, ...patch };
+                      if (merged.type === 'SUB_HEADLINE') {
+                        merged.height = computeSubHeadlineHeight(
+                          merged.text || ''
