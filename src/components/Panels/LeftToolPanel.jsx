@@ -189,3 +189,386 @@ export function LeftToolPanel({
     setQuickNewsBgColor('transparent');
     setQuickStatusMsg('క్విక్ ఫామ్ క్లియర్ అయింది.');
   };
+  return (
+    <div
+      onMouseDown={(e) => {
+        const tag = e.target.tagName;
+        if (
+          tag !== 'SELECT' &&
+          tag !== 'OPTION' &&
+          tag !== 'INPUT' &&
+          tag !== 'TEXTAREA' &&
+          tag !== 'LABEL'
+        ) {
+          e.preventDefault();
+        }
+      }}
+      style={{
+        width: '232px',
+        background: '#2c2c2c',
+        color: '#fff',
+        padding: '10px',
+        paddingBottom: '120px',
+        borderRight: '1px solid #444',
+        overflowY: 'auto',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+        fontSize: '12px',
+        boxSizing: 'border-box',
+        flexShrink: 0
+      }}
+    >
+      <div
+        style={{
+          background: '#1f2933',
+          border: '1px solid #486581',
+          borderRadius: '6px',
+          padding: '8px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px'
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            borderBottom: '1px solid #3e4c59',
+            paddingBottom: '4px'
+          }}
+        >
+          <span style={{ fontWeight: 'bold', color: '#80cbc4' }}>⚡ క్విక్ న్యూస్ కంపోజర్</span>
+          <button
+            type="button"
+            onClick={() => setShowQuickComposer((prev) => !prev)}
+            style={{
+              background: '#323f4b',
+              color: '#fff',
+              border: '1px solid #52606d',
+              borderRadius: '3px',
+              padding: '2px 6px',
+              fontSize: '10px',
+              cursor: 'pointer'
+            }}
+          >
+            {showQuickComposer ? 'దాచు' : 'తెరువు'}
+          </button>
+        </div>
+
+        {showQuickComposer && (
+          <>
+            <input
+              type="text"
+              placeholder="హెడ్‌లైన్ పేస్ట్ చేయండి..."
+              value={quickHeadline}
+              onChange={(e) => setQuickHeadline(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '5px 6px',
+                borderRadius: '4px',
+                border: '1px solid #52606d',
+                background: '#111827',
+                color: '#fff',
+                fontSize: '11px',
+                boxSizing: 'border-box'
+              }}
+            />
+
+            <textarea
+              rows={2}
+              placeholder="సబ్-హెడ్‌లైన్స్ (1, 2 లేదా 3 లైన్లు)..."
+              value={quickSubHeadline}
+              onChange={(e) => setQuickSubHeadline(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '5px 6px',
+                borderRadius: '4px',
+                border: '1px solid #52606d',
+                background: '#111827',
+                color: '#fff',
+                fontSize: '11px',
+                resize: 'vertical',
+                boxSizing: 'border-box'
+              }}
+            />
+
+            <input
+              type="text"
+              placeholder="డేట్‌లైన్..."
+              value={quickDateLine}
+              onChange={(e) => setQuickDateLine(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '5px 6px',
+                borderRadius: '4px',
+                border: '1px solid #52606d',
+                background: '#111827',
+                color: '#fff',
+                fontSize: '11px',
+                boxSizing: 'border-box'
+              }}
+            />
+
+            <textarea
+              rows={3}
+              placeholder="వార్త పూర్తి పాఠం పేస్ట్ చేయండి..."
+              value={quickBodyText}
+              onChange={(e) => setQuickBodyText(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '5px 6px',
+                borderRadius: '4px',
+                border: '1px solid #52606d',
+                background: '#111827',
+                color: '#fff',
+                fontSize: '11px',
+                resize: 'vertical',
+                boxSizing: 'border-box'
+              }}
+            />
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
+              <span style={{ fontSize: '10px', color: '#cbd2d9' }}>ఫొటోలు:</span>
+              {[1, 2, 3].map((cnt) => (
+                <button
+                  key={cnt}
+                  type="button"
+                  onClick={() => {
+                    setQuickPhotoLimit(cnt);
+                    setQuickPhotos((prev) => prev.slice(0, cnt));
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '3px 0',
+                    borderRadius: '3px',
+                    border: '1px solid #616e7c',
+                    background: quickPhotoLimit === cnt ? '#0284c7' : '#323f4b',
+                    color: '#fff',
+                    fontSize: '10px',
+                    fontWeight: 'bold',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {cnt}
+                </button>
+              ))}
+              <label
+                style={{
+                  background: '#2e7d32',
+                  color: '#fff',
+                  borderRadius: '3px',
+                  padding: '3px 6px',
+                  fontSize: '10px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                గ్యాలరీ
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleQuickPhotosSelect}
+                  style={{ display: 'none' }}
+                />
+              </label>
+            </div>
+
+            {quickPhotos.length > 0 && (
+              <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                {quickPhotos.map((p) => (
+                  <img
+                    key={p.id}
+                    src={p.url}
+                    alt={p.name || 'photo'}
+                    style={{
+                      width: '36px',
+                      height: '36px',
+                      objectFit: 'cover',
+                      borderRadius: '3px',
+                      border: '1px solid #90caf9'
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+              <select
+                value={quickFontFamily}
+                onChange={(e) => setQuickFontFamily(e.target.value)}
+                style={{
+                  padding: '4px',
+                  borderRadius: '3px',
+                  border: '1px solid #52606d',
+                  background: '#111827',
+                  color: '#fff',
+                  fontSize: '10px'
+                }}
+              >
+                <option value="Gidugu">Gidugu</option>
+                <option value="Mandali">Mandali</option>
+                <option value="Ramabhadra">Ramabhadra</option>
+                <option value="NTR">NTR</option>
+              </select>
+
+              <select
+                value={quickBoldStyle}
+                onChange={(e) => setQuickBoldStyle(e.target.value)}
+                style={{
+                  padding: '4px',
+                  borderRadius: '3px',
+                  border: '1px solid #52606d',
+                  background: '#111827',
+                  color: '#fff',
+                  fontSize: '10px'
+                }}
+              >
+                <option value="EXTRA_BOLD">Extra Bold</option>
+                <option value="MEDIUM_BOLD">Medium Bold</option>
+                <option value="NORMAL_BOLD">Bold</option>
+                <option value="NORMAL">Normal</option>
+              </select>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '4px', alignItems: 'center' }}>
+              <label style={{ fontSize: '10px', color: '#e4e7eb', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                <span>టెక్స్ట్</span>
+                <input
+                  type="color"
+                  value={quickFontColor}
+                  onChange={(e) => setQuickFontColor(e.target.value)}
+                  style={{ width: '18px', height: '18px', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                />
+              </label>
+
+              <label style={{ fontSize: '10px', color: '#e4e7eb', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                <span>హైలైట్</span>
+                <input
+                  type="color"
+                  value={quickFontBgColor === 'transparent' ? '#fff59d' : quickFontBgColor}
+                  onChange={(e) => setQuickFontBgColor(e.target.value)}
+                  style={{ width: '18px', height: '18px', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                />
+              </label>
+
+              <label style={{ fontSize: '10px', color: '#e4e7eb', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                <span>బాక్స్BG</span>
+                <input
+                  type="color"
+                  value={quickNewsBgColor === 'transparent' ? '#f1f8e9' : quickNewsBgColor}
+                  onChange={(e) => setQuickNewsBgColor(e.target.value)}
+                  style={{ width: '18px', height: '18px', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                />
+              </label>
+            </div>
+
+            <div
+              style={{
+                background: quickNewsBgColor === 'transparent' ? '#ffffff' : quickNewsBgColor,
+                color: quickFontColor,
+                borderRadius: '4px',
+                padding: '5px',
+                border: '1px solid #90caf9',
+                fontFamily: quickFontFamily
+              }}
+            >
+              <div style={{ fontSize: '9px', color: '#475569', marginBottom: '2px' }}>
+                డమ్మీ ప్రివ్యూ • <strong>{newsClassification.label}</strong> ({newsClassification.wordCount} పదాలు)
+              </div>
+              <div
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 'bold',
+                  background: quickFontBgColor === 'transparent' ? 'transparent' : quickFontBgColor,
+                  textShadow: '1px 1px 2px rgba(0,0,0,0.3)',
+                  padding: '1px 3px',
+                  borderRadius: '2px'
+                }}
+              >
+                {quickHeadline.trim() || 'హెడ్‌లైన్ ప్రివ్యూ'}
+              </div>
+              {quickSubHeadline.trim() && (
+                <div style={{ fontSize: '10px', whiteSpace: 'pre-line', marginTop: '2px' }}>
+                  {quickSubHeadline.trim()}
+                </div>
+              )}
+              <div style={{ fontSize: '9px', marginTop: '2px', maxHeight: '28px', overflow: 'hidden' }}>
+                {quickBodyText.trim() || 'వార్త పాఠం ఇక్కడ డమ్మీగా కనిపిస్తుంది...'}
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+              {[
+                { key: 'AUTO', label: `స్మార్ట్ (${newsClassification.preferredGrid === 'DOUBLE_COL' ? '2-Col' : newsClassification.preferredGrid === 'L_SHAPE' ? 'L-Shape' : '1-Col'})` },
+                { key: 'DOUBLE_COL', label: 'డబుల్ కాలం' },
+                { key: 'L_SHAPE', label: 'L-షేప్' },
+                { key: 'L_SHAPE_OPP', label: 'L-ఆపోజిట్' }
+              ].map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => setQuickModel(m.key)}
+                  style={{
+                    padding: '4px',
+                    borderRadius: '3px',
+                    border: '1px solid #64b5f6',
+                    background: quickModel === m.key ? '#1565c0' : '#323f4b',
+                    color: '#fff',
+                    fontSize: '10px',
+                    fontWeight: 'bold',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={handleQuickNewsOk}
+                style={{
+                  flex: 2,
+                  background: '#2e7d32',
+                  color: '#fff',
+                  border: '1px solid #a5d6a7',
+                  borderRadius: '4px',
+                  padding: '6px',
+                  fontWeight: 'bold',
+                  fontSize: '11px',
+                  cursor: 'pointer'
+                }}
+              >
+                ✓ OK (గ్రిడ్‌లో పెట్టు)
+              </button>
+              <button
+                type="button"
+                onClick={handleClearQuickComposer}
+                style={{
+                  flex: 1,
+                  background: '#455a64',
+                  color: '#fff',
+                  border: '1px solid #90a4ae',
+                  borderRadius: '4px',
+                  padding: '6px',
+                  fontWeight: 'bold',
+                  fontSize: '10px',
+                  cursor: 'pointer'
+                }}
+              >
+                క్లియర్
+              </button>
+            </div>
+
+            {quickStatusMsg && (
+              <div style={{ fontSize: '10px', color: '#ffcc80' }}>{quickStatusMsg}</div>
+            )}
+          </>
+        )}
+      </div>
+            
