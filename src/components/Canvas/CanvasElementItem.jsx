@@ -627,3 +627,291 @@ export default function CanvasElementItem({
         </div>
       )}
             
+      {isPhoto && (
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            margin: 0,
+            padding: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            position: 'relative',
+            overflow: 'hidden',
+            borderRadius: el.type === 'CIRCLE_PHOTO' ? '50%' : '0px',
+            background: '#f5f5f5'
+          }}
+        >
+          {!el.imageUrl ? (
+            <label
+              style={{
+                width: '100%',
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                margin: 0,
+                padding: 0
+              }}
+            >
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => onImageFileChange(e, el)}
+                style={{ display: 'none' }}
+              />
+              <span style={{ fontSize: '11px', color: '#444', textAlign: 'center', padding: '2px' }}>
+                {el.type === 'CIRCLE_PHOTO' ? '⊗ రౌండ్ ఫోటో' : '📷 స్క్వేర్ ఫోటో'}
+              </span>
+            </label>
+          ) : (
+            <img
+              src={el.imageUrl}
+              alt="Uploaded"
+              draggable={false}
+              style={{
+                width: '100%',
+                height: '100%',
+                margin: 0,
+                padding: 0,
+                display: 'block',
+                objectFit: 'cover',
+                borderRadius: el.type === 'CIRCLE_PHOTO' ? '50%' : '0px',
+                transform:
+                  el.type === 'CIRCLE_PHOTO'
+                    ? 'scale(' + currentZoom + ') translateY(' + currentOffsetY + 'px)'
+                    : 'none',
+                transformOrigin: 'center center',
+                transition: 'transform 0.12s ease-out',
+                pointerEvents: 'none'
+              }}
+            />
+          )}
+        </div>
+      )}
+
+      {el.type === 'DIVIDER' && (
+        <div style={{ width: '100%', height: '2px', background: el.color || '#000' }} />
+      )}
+
+      {isTextEditableBox && (
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            maxWidth: '100%',
+            position: 'relative',
+            padding: isHeader ? '2px 5px' : topOffsetForNewsText + 'px 6px 4px 6px',
+            boxSizing: 'border-box',
+            textAlign: el.textAlign || (isGrid ? 'justify' : 'left'),
+            textJustify: 'inter-word',
+            lineHeight: isHeader ? '1.35' : '1.4',
+            overflow: !isPageOne && isGrid ? 'visible' : 'hidden'
+          }}
+        >
+          {overlappingImages.map((imgEl) => {
+            const relLeft = imgEl.x - clampedX;
+            const isRightSide = relLeft > clampedW / 2;
+            const floatSide =
+              el.type === 'L_SHAPE'
+                ? 'left'
+                : el.type === 'L_SHAPE_OPP'
+                  ? 'right'
+                  : isRightSide
+                    ? 'right'
+                    : 'left';
+            const isCircle = imgEl.type === 'CIRCLE_PHOTO';
+            const wrapW = Math.min(imgEl.width, clampedW * 0.65);
+            const wrapH = Math.min(imgEl.height, effectiveHeight * 0.8);
+            return (
+              <div
+                key={'wrap-' + imgEl.id}
+                style={{
+                  float: floatSide,
+                  margin: 0,
+                  padding: 0,
+                  width: wrapW + 'px',
+                  height: wrapH + 'px',
+                  shapeOutside: isCircle ? 'circle(50%)' : 'inset(0px)',
+                  shapeMargin: '0px',
+                  pointerEvents: 'none'
+                }}
+              />
+            );
+          })}
+          <div
+            ref={(node) => {
+              editableRefs.current[el.id] = node;
+            }}
+            contentEditable={!selectedShape && activeTool === 'TEXT'}
+            suppressContentEditableWarning={true}
+            onMouseDown={(e) => {
+              if (selectedShape || activeTool !== 'TEXT') return;
+              e.stopPropagation();
+              if (onSelectElement) onSelectElement(el.id);
+              setEditingId(el.id);
+            }}
+            onClick={(e) => {
+              if (selectedShape || activeTool !== 'TEXT') return;
+              e.stopPropagation();
+              if (onSelectElement) onSelectElement(el.id);
+              setEditingId(el.id);
+              saveCurrentSelection();
+              e.currentTarget.focus();
+            }}
+            onPaste={(e) => {
+              const pastedText =
+                (e.clipboardData || window.clipboardData).getData('text/plain') || '';
+              if (el.singleLine || isHeadline) {
+                e.preventDefault();
+                const cleanSingleLine = pastedText.replace(/\s+/g, ' ').trim();
+                e.currentTarget.innerText = cleanSingleLine;
+                const autoSize = calculateSingleLineFontSize(
+                  cleanSingleLine,
+                  clampedW,
+                  isSubHeadline
+                );
+                e.currentTarget.style.fontSize = autoSize + 'pt';
+                if (onUpdateElement) {
+                  const patch = {
+                    text: cleanSingleLine,
+                    fontSize: autoSize,
+                    manualFontSize: false
+                  };
+                  if (isSubHeadline) {
+                    const lines = estimateSubHeadlineLines(cleanSingleLine, clampedW, autoSize);
+                    patch.height = Math.max(
+                      30,
+                      lines * Math.max(18, Math.round(autoSize * 1.35)) + 10
+                    );
+                  }
+                  onUpdateElement(el.id, patch);
+                }
+              } else if (isSubHeadline) {
+                e.preventDefault();
+                const cleanMulti = pastedText.replace(/\r\n/g, '\n').trim();
+                e.currentTarget.innerText = cleanMulti;
+                const nextH = Math.max(
+                  30,
+                  estimateSubHeadlineLines(cleanMulti, clampedW, activePtSize) *
+                    Math.max(18, Math.round(activePtSize * 1.35)) +
+                    10
+                );
+                if (onUpdateElement) {
+                  onUpdateElement(el.id, { text: cleanMulti, height: nextH });
+                }
+              }
+            }}
+            onInput={(e) => {
+              const currentText = e.currentTarget.innerText || '';
+              if (el.singleLine) {
+                const autoSize = calculateSingleLineFontSize(
+                  currentText,
+                  clampedW,
+                  isSubHeadline
+                );
+                e.currentTarget.style.fontSize = autoSize + 'pt';
+              }
+              if (isSubHeadline && onUpdateElement) {
+                const nextH = Math.max(
+                  30,
+                  estimateSubHeadlineLines(currentText, clampedW, activePtSize) *
+                    Math.max(18, Math.round(activePtSize * 1.35)) +
+                    10
+                );
+                if (nextH !== el.height) {
+                  onUpdateElement(el.id, { height: nextH });
+                }
+              }
+            }}
+            onMouseUp={() => saveCurrentSelection()}
+            onKeyUp={() => saveCurrentSelection()}
+            onBlur={(e) => {
+              saveCurrentSelection();
+              const nextVal = e.currentTarget.innerText;
+              if (onUpdateElement && typeof nextVal === 'string') {
+                const patch = { text: nextVal };
+                if (isSubHeadline) {
+                  patch.height = Math.max(
+                    30,
+                    estimateSubHeadlineLines(nextVal, clampedW, activePtSize) *
+                      Math.max(18, Math.round(activePtSize * 1.35)) +
+                      10
+                  );
+                }
+                onUpdateElement(el.id, patch);
+              }
+            }}
+            style={{
+              width: '100%',
+              maxWidth: '100%',
+              minHeight: '100%',
+              margin: 0,
+              padding: '1px 0',
+              outline: 'none',
+              caretColor: '#000000',
+              fontFamily: activeElFont,
+              fontSize: activePtSize + 'pt',
+              color: el.color || '#000',
+              fontWeight: elBoldCss.fontWeight,
+              WebkitTextStroke: elBoldCss.webkitTextStroke,
+              textShadow: effectiveTextShadow,
+              textDecoration: el.underline ? 'underline' : 'none',
+              textAlign: el.textAlign || (isGrid ? 'justify' : 'left'),
+              textJustify: 'inter-word',
+              columnCount: el.type === 'DOUBLE_COL' ? 2 : 1,
+              columnGap: el.type === 'DOUBLE_COL' ? '12px' : '0px',
+              lineHeight: isHeader ? '1.35' : '1.4',
+              wordBreak: 'normal',
+              overflowWrap: 'break-word',
+              cursor: selectedShape
+                ? 'crosshair'
+                : activeTool === 'TEXT'
+                  ? 'text'
+                  : 'move',
+              userSelect: activeTool === 'TEXT' ? 'text' : 'none',
+              whiteSpace: isSubHeadline ? 'pre-line' : isHeader ? 'nowrap' : 'normal',
+              overflow: !isPageOne && isGrid ? 'visible' : 'hidden',
+              textOverflow: isHeadline ? 'ellipsis' : 'clip'
+            }}
+          >
+            {flowResult.page1Content ||
+              (isHeadline
+                ? 'హెడ్‌లైన్ ఇక్కడ టైప్ చేయండి...'
+                : isSubHeadline
+                  ? 'సబ్-హెడ్‌లైన్ టైప్ చేయండి...'
+                  : el.type === 'DATE_LINE'
+                    ? new Date().toLocaleDateString('te-IN')
+                    : 'ఇక్కడ మీ వార్త టైప్ చేయండి...')}
+          </div>
+        </div>
+      )}
+
+      {isSelected && activeTool === 'POINTER' && !selectedShape && (
+        <div
+          onMouseDown={(e) => {
+            e.stopPropagation();
+            setResizingId(el.id);
+          }}
+          title="లాగి సైజ్ పెంచండి / తగ్గించండి"
+          style={{
+            position: 'absolute',
+            right: '-6px',
+            bottom: '-6px',
+            width: '12px',
+            height: '12px',
+            background: '#1976d2',
+            border: '2px solid #fff',
+            borderRadius: '50%',
+            cursor: 'nwse-resize',
+            zIndex: 60
+          }}
+        />
+      )}
+    </div>
+  );
+}
