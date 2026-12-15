@@ -1706,10 +1706,78 @@ function NewspaperStudioApp() {
 
               {clippingDraft.dateLine && (
                 <div style={{ fontSize: '10px', color: '#334155', marginTop: '3px', fontWeight: 'bold' }}>
-                  📅 {clippingDraft.dateLine}
+                   📅 {clippingDraft.dateLine}
                 </div>
               )}
 
               {Array.isArray(clippingDraft.photos) && clippingDraft.photos.length > 0 && (
                 <div style={{ display: 'flex', gap: '5px', marginTop: '6px', flexWrap: 'wrap' }}>
-   
+                  {clippingDraft.photos.map((p) => (
+                    <img
+                      key={p.id}
+                      src={p.url}
+                      alt="clip-photo"
+                      style={{
+                        width: '68px',
+                        height: '68px',
+                        objectFit: 'cover',
+                        borderRadius: clippingDraft.photoShape === 'CIRCLE' ? '50%' : '4px',
+                        border: '1px solid #cbd5e1'
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+
+              <div
+                style={{
+                  fontSize: '11px',
+                  lineHeight: '1.4',
+                  marginTop: '6px',
+                  columnCount: clippingDraft.gridType === 'DOUBLE_COL' ? 2 : 1,
+                  columnGap: '10px',
+                  textAlign: 'justify'
+                }}
+              >
+                {clippingDraft.bodyText || 'బాడీ వార్త...'}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => placeQuickNewsPayloadOnCurrentPage(clippingDraft)}
+                style={{
+                  flex: 1,
+                  background: '#2e7d32',
+                  color: '#fff',
+                  border: '1px solid #a5d6a7',
+                  borderRadius: '5px',
+                  padding: '8px',
+                  fontWeight: 'bold',
+                  fontSize: '12px',
+                  cursor: 'pointer'
+                }}
+              >
+                ✓ OK (పేజీ {currentPage} గ్రిడ్‌లో పెట్టు)
+              </button>
+              <button
+                type="button"
+                onClick={() => setClippingDraft(null)}
+                style={{
+                  background: '#455a64',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '5px',
+                  padding: '8px 12px',
+                  fontWeight: 'bold',
+                  fontSize: '12px',
+                  cursor: 'pointer'
+                }}
+              >
+                రద్దు
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
