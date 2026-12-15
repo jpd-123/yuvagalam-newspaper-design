@@ -1145,3 +1145,598 @@ function NewspaperStudioApp() {
     }
   };
             
+  const renderRightStylePanelContent = () => (
+    <RightStylePanel
+      bgColor={bgColor}
+      onBgColorChange={(color) => {
+        setBgColor(color);
+        if (selectedElementId) handleUpdateSingleElement(selectedElementId, { bgColor: color });
+      }}
+      textColor={textColor}
+      onTextColorChange={(color) => {
+        setTextColor(color);
+        if (selectedElementId) handleUpdateSingleElement(selectedElementId, { color });
+      }}
+      selectedFont={activeDisplayFont}
+      onFontChange={(font) => {
+        setSelectedFont(font);
+        if (selectedElementId)
+          handleUpdateSingleElement(selectedElementId, { fontFamily: font });
+      }}
+      fontSize={activeDisplayFontSize}
+      onFontSizeChange={(nextSize) => {
+        const val = Math.max(6, Math.min(200, Number(nextSize) || 9));
+        setFontSize(val);
+        if (selectedElementId) {
+          handleUpdateSingleElement(selectedElementId, {
+            fontSize: val,
+            manualFontSize: true
+          });
+        }
+      }}
+      selectedElement={selectedElementObj}
+      onUpdateSelectedElement={(patch) =>
+        selectedElementId && handleUpdateSingleElement(selectedElementId, patch)
+      }
+      onDeleteSelectedElement={() => {
+        if (selectedElementId) {
+          updateElementsOnCurrentPage((els) =>
+            els.filter((el) => el.id !== selectedElementId)
+          );
+          setSelectedElementId(null);
+        }
+      }}
+      onClearCanvas={() => {
+        if (
+          typeof window !== 'undefined' &&
+          window.confirm('పేజీ ' + currentPage + 'లోని అంశాలన్నీ తొలగించాలా?')
+        ) {
+          updateElementsOnCurrentPage(() => []);
+          setSelectedElementId(null);
+        }
+      }}
+    />
+  );
+
+  const activeMobileSection =
+    topTabMode === 'tools-grids'
+      ? 'tools-grids'
+      : topTabMode === 'right-panel'
+        ? 'right-panel'
+        : topTabMode === 'white-paper'
+          ? 'white-paper'
+          : '';
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        minHeight: '100dvh',
+        overflowX: 'clip',
+        background: '#1e1e1e'
+      }}
+    >
+      <input
+        ref={importFileInputRef}
+        type="file"
+        accept="application/json,.json"
+        style={{ display: 'none' }}
+        onChange={handleImportJSONFileChange}
+      />
+
+      <PanelGuard label="టాప్ ప్యానెల్">
+        <TopPanel
+          activeMode={topTabMode}
+          onSelectMode={handleTopPanelModeSelect}
+          savedLayoutsCount={savedMasters.length}
+          isMobileView={isMobileView}
+          activeMobileSection={activeMobileSection}
+          onSelectMobileSection={(sec) => {
+            setTopTabMode(sec);
+            setShowSavedMastersPanel(false);
+            setShowMobileUploadModal(false);
+            if (sec === 'white-paper') setMobilePanel('CANVAS');
+            else if (sec === 'tools-grids') setMobilePanel('TOOLS');
+            else if (sec === 'right-panel') setMobilePanel('STYLE');
+          }}
+          renderMobileRightPanelContent={renderRightStylePanelContent}
+          onExportJSON={handleExportJSON}
+          onImportJSON={handleTriggerImportJSON}
+        />
+      </PanelGuard>
+
+      <div
+        style={{
+          background: '#1c1c1c',
+          color: '#ddd',
+          padding: '6px 10px',
+          borderBottom: '1px solid #333',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px',
+          fontSize: '11px',
+          flexShrink: 0
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '8px',
+            flexWrap: 'wrap'
+          }}
+        >
+          <span>
+            పేపర్: <strong style={{ color: '#ffcc80' }}>{paperDisplayName}</strong> | మొత్తం పేజీలు:{' '}
+            <strong style={{ color: '#80cbc4' }}>{totalPages}</strong> | ప్రస్తుతం:{' '}
+            <strong>పేజీ {currentPage}</strong>
+          </span>
+
+          <div style={{ display: 'flex', gap: '5px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setScrollFocusMode((prev) => !prev)}
+              style={{
+                padding: '2px 8px',
+                background: scrollFocusMode ? '#2e7d32' : '#424242',
+                color: '#fff',
+                border: '1px solid #90caf9',
+                borderRadius: '3px',
+                cursor: 'pointer',
+                fontWeight: 'bold'
+              }}
+            >
+              ↕↔ స్క్రోల్/జూమ్
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoomBoost((z) => Math.max(-0.5, +(z - 0.15).toFixed(2)))}
+              style={{
+                padding: '2px 8px',
+                background: '#333',
+                color: '#fff',
+                border: '1px solid #555',
+                borderRadius: '3px',
+                cursor: 'pointer',
+                fontWeight: 'bold'
+              }}
+            >
+              -
+            </button>
+            <span>{Math.round(effectiveScale * 100)}%</span>
+            <button
+              type="button"
+              onClick={() => setZoomBoost((z) => Math.min(2.0, +(z + 0.15).toFixed(2)))}
+              style={{
+                padding: '2px 8px',
+                background: '#333',
+                color: '#fff',
+                border: '1px solid #555',
+                borderRadius: '3px',
+                cursor: 'pointer',
+                fontWeight: 'bold'
+              }}
+            >
+              +
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoomBoost(0)}
+              style={{
+                padding: '2px 7px',
+                background: '#1976d2',
+                color: '#fff',
+                border: 'none',
+                borderRadius: '3px',
+                cursor: 'pointer',
+                fontWeight: 'bold'
+              }}
+            >
+              Fit
+            </button>
+          </div>
+        </div>
+
+        {scrollFocusMode && (
+          <div
+            style={{
+              display: 'flex',
+              gap: '6px',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              background: '#263238',
+              padding: '4px 6px',
+              borderRadius: '4px'
+            }}
+          >
+            <span style={{ color: '#80cbc4', fontWeight: 'bold' }}>పేజీ స్క్రోల్:</span>
+            <button type="button" onClick={() => scrollCanvasBy(-140, 0)}>← ఎడమ</button>
+            <button type="button" onClick={() => scrollCanvasBy(140, 0)}>కుడి →</button>
+            <button type="button" onClick={() => scrollCanvasBy(0, -180)}>↑ పైకి</button>
+            <button type="button" onClick={() => scrollCanvasBy(0, 180)}>↓ కిందకి</button>
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
+          {[...Array(totalPages)].map((_, idx) => {
+            const pNum = idx + 1;
+            const isSelected = currentPage === pNum;
+            return (
+              <button
+                key={pNum}
+                type="button"
+                onClick={() => handleSelectSinglePage(pNum)}
+                style={{
+                  padding: '4px 10px',
+                  background: isSelected ? '#1976d2' : '#2c2c2c',
+                  color: '#fff',
+                  border: isSelected ? '1px solid #90caf9' : '1px solid #555',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  fontWeight: 'bold',
+                  fontSize: '11px',
+                  flexShrink: 0
+                }}
+              >
+                పేజీ {pNum}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {showSavedMastersPanel && (
+        <div
+          style={{
+            background: '#263238',
+            color: '#fff',
+            padding: '10px 12px',
+            borderBottom: '1px solid #455a64',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+            fontSize: '12px',
+            flexShrink: 0
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '8px',
+              flexWrap: 'wrap'
+            }}
+          >
+            <strong>రోజువారీ వార్తల కోసం మాస్టర్ లేఅవుట్ ఎంచుకోండి:</strong>
+            <button
+              type="button"
+              onClick={() => setShowSavedMastersPanel(false)}
+              style={{
+                background: '#455a64',
+                color: '#fff',
+                border: 'none',
+                borderRadius: '3px',
+                padding: '3px 8px',
+                cursor: 'pointer'
+              }}
+            >
+              ✕ మూసివేయి
+            </button>
+          </div>
+          {savedMasters.length === 0 ? (
+            <div style={{ color: '#cfd8dc' }}>
+              ఇంకా మాస్టర్ లేఅవుట్‌లు సేవ్ చేయలేదు. ముందుగా "న్యూస్ మాస్టర్ డిజైన్" చేసి "మాస్టర్ సేవ్" నొక్కండి.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {savedMasters.map((m) => (
+                <button
+                  type="button"
+                  key={m.id}
+                  onClick={() => handleSelectSavedMaster(m)}
+                  style={{
+                    padding: '6px 10px',
+                    background: selectedMasterId === m.id ? '#2e7d32' : '#37474f',
+                    color: '#fff',
+                    border: '1px solid #78909c',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    fontWeight: 'bold'
+                  }}
+                >
+                  {m.name} ({m.paperSize})
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {showMobileUploadModal && (
+        <PanelGuard label="మొబైల్ అప్లోడ్ ఫారమ్">
+          <div
+            style={{
+              background: '#ffffff',
+              color: '#111',
+              padding: '12px',
+              borderBottom: '3px solid #d32f2f',
+              maxHeight: '60vh',
+              overflowY: 'auto',
+              flexShrink: 0
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: '10px'
+              }}
+            >
+              <strong style={{ color: '#d32f2f', fontSize: '14px' }}>📱 మొబైల్ వార్త అప్లోడ్</strong>
+              <button
+                type="button"
+                onClick={() => setShowMobileUploadModal(false)}
+                style={{
+                  background: '#333',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '4px',
+                  padding: '4px 10px',
+                  cursor: 'pointer',
+                  fontWeight: 'bold'
+                }}
+              >
+                ✕ మూసివేయి
+              </button>
+            </div>
+            <MobileToolbar
+              onUploadClick={() => {
+                setShowMobileUploadModal(false);
+                if (isMobileView) setMobilePanel('CANVAS');
+              }}
+            />
+          </div>
+        </PanelGuard>
+      )}
+
+      {clippingDraft && isMobileView && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.85)',
+            zIndex: 999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '10px'
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '480px',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              background: '#1f2933',
+              color: '#fff',
+              border: '1px solid #64b5f6',
+              borderRadius: '8px',
+              padding: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              boxSizing: 'border-box'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <strong style={{ color: '#80cbc4', fontSize: '13px' }}>
+                ✂ మొబైల్ క్లిప్ మోడ్ — పేజీ {currentPage}
+              </strong>
+              <button
+                type="button"
+                onClick={() => setClippingDraft(null)}
+                style={{
+                  background: '#37474f',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '4px',
+                  padding: '3px 8px',
+                  cursor: 'pointer',
+                  fontSize: '11px'
+                }}
+              >
+                ✕ మూసివేయి
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div>
+                <label style={{ fontSize: '10px', color: '#ffcc80', fontWeight: 'bold' }}>
+                  1. హెడ్‌లైన్
+                </label>
+                <input
+                  type="text"
+                  value={clippingDraft.headline}
+                  onChange={(e) =>
+                    setClippingDraft((prev) => ({ ...prev, headline: e.target.value }))
+                  }
+                  placeholder="హెడ్‌లైన్..."
+                  style={{
+                    width: '100%',
+                    padding: '5px 7px',
+                    borderRadius: '4px',
+                    border: '1px solid #52606d',
+                    background: '#111827',
+                    color: '#fff',
+                    fontSize: '12px',
+                    boxSizing: 'border-box'
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ fontSize: '10px', color: '#90caf9', fontWeight: 'bold' }}>
+                  2. సబ్‌హెడ్‌లైన్
+                </label>
+                <textarea
+                  rows={2}
+                  value={clippingDraft.subHeadline}
+                  onChange={(e) =>
+                    setClippingDraft((prev) => ({ ...prev, subHeadline: e.target.value }))
+                  }
+                  placeholder="సబ్‌హెడ్‌లైన్..."
+                  style={{
+                    width: '100%',
+                    padding: '5px 7px',
+                    borderRadius: '4px',
+                    border: '1px solid #52606d',
+                    background: '#111827',
+                    color: '#fff',
+                    fontSize: '11px',
+                    resize: 'vertical',
+                    boxSizing: 'border-box'
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ fontSize: '10px', color: '#ce93d8', fontWeight: 'bold' }}>
+                  3. డేట్‌లైన్
+                </label>
+                <input
+                  type="text"
+                  value={clippingDraft.dateLine}
+                  onChange={(e) =>
+                    setClippingDraft((prev) => ({ ...prev, dateLine: e.target.value }))
+                  }
+                  placeholder="తేదీ / ఊరు..."
+                  style={{
+                    width: '100%',
+                    padding: '5px 7px',
+                    borderRadius: '4px',
+                    border: '1px solid #52606d',
+                    background: '#111827',
+                    color: '#fff',
+                    fontSize: '11px',
+                    boxSizing: 'border-box'
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ fontSize: '10px', color: '#a5d6a7', fontWeight: 'bold' }}>
+                  4. బాడీ వార్త
+                </label>
+                <textarea
+                  rows={3}
+                  value={clippingDraft.bodyText}
+                  onChange={(e) =>
+                    setClippingDraft((prev) => ({ ...prev, bodyText: e.target.value }))
+                  }
+                  placeholder="బాడీ వార్త..."
+                  style={{
+                    width: '100%',
+                    padding: '5px 7px',
+                    borderRadius: '4px',
+                    border: '1px solid #52606d',
+                    background: '#111827',
+                    color: '#fff',
+                    fontSize: '11px',
+                    resize: 'vertical',
+                    boxSizing: 'border-box'
+                  }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+              {[
+                { key: 'SINGLE_COL', label: '1-Col' },
+                { key: 'DOUBLE_COL', label: '2-Col' },
+                { key: 'L_SHAPE', label: 'L-Shape' },
+                { key: 'L_SHAPE_OPP', label: 'L-Opp' }
+              ].map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => setClippingDraft((prev) => ({ ...prev, gridType: m.key }))}
+                  style={{
+                    padding: '4px 8px',
+                    borderRadius: '4px',
+                    border: '1px solid #90caf9',
+                    background: clippingDraft.gridType === m.key ? '#1565c0' : '#323f4b',
+                    color: '#fff',
+                    fontSize: '10px',
+                    fontWeight: 'bold',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {m.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  setClippingDraft((prev) => ({
+                    ...prev,
+                    photoShape: prev.photoShape === 'CIRCLE' ? 'SQUARE' : 'CIRCLE'
+                  }))
+                }
+                style={{
+                  padding: '4px 8px',
+                  borderRadius: '4px',
+                  border: '1px solid #ffcc80',
+                  background: '#ef6c00',
+                  color: '#fff',
+                  fontSize: '10px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer'
+                }}
+              >
+                {clippingDraft.photoShape === 'CIRCLE' ? '⊗ రౌండ్ ఫొటో' : '📷 స్క్వేర్ ఫొటో'}
+              </button>
+            </div>
+
+            <div
+              style={{
+                background:
+                  clippingDraft.newsBgColor && clippingDraft.newsBgColor !== 'transparent'
+                    ? clippingDraft.newsBgColor
+                    : '#ffffff',
+                color: clippingDraft.fontColor || '#000000',
+                borderRadius: '6px',
+                padding: '8px',
+                fontFamily: clippingDraft.fontFamily || selectedFont,
+                border: '2px solid #90caf9'
+              }}
+            >
+              {mainLogoUrl && (
+                <div
+                  style={{
+                    borderBottom: '1.5px solid #222',
+                    paddingBottom: '5px',
+                    marginBottom: '6px',
+                    display: 'flex',
+                    justifyContent: 'center'
+                  }}
+                >
+                  <img
+                    src={mainLogoUrl}
+                    alt="Newspaper Logo"
+                    style={{ maxHeight: '42px', maxWidth: '100%', objectFit: 'contain' }}
+                  />
+                </div>
+              )}
+
+              <div
+                style={{
+                  fontSize: '15px',
+                  fontWeight: '900',
+                  background:
+                    clippingDraft.fontBgColor && clippingDraft.fontBgColor !== 'transparent'
+                   
