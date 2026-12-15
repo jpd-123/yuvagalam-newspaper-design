@@ -388,3 +388,225 @@ function NewspaperStudioApp() {
     if (isMobileView) setMobilePanel('CANVAS');
   };
   
+  const handleApplyHeaderAndFooterBars = () => {
+    const targetTotal = Math.max(1, Number(pageCount) || 1);
+    const marginX = 20;
+    const fullW = Math.max(280, rawPaperWidth - marginX * 2);
+    const volStr = paperMeta.volume || 'సంపుటి:02';
+    const issueStr = paperMeta.issue || 'సంచిక:307';
+    const dateStr = paperMeta.dateText || 'మంగళవారం 15 డిసెంబర్ 2026';
+    const priceStr = paperMeta.priceText || 'వెల:2';
+    const secStr = paperMeta.sectionLabel || 'జనరల్ వార్తలు';
+
+    setPagesElements((prev) => {
+      const nextPages = { ...prev };
+      for (let pNum = 1; pNum <= targetTotal; pNum++) {
+        const existing = Array.isArray(prev[pNum]) ? prev[pNum] : [];
+        const filtered = existing.filter(
+          (el) => !el.isAutoMasthead && !el.isAutoTopStrip && !el.isAutoBottomBar
+        );
+        const added = [];
+        const stamp = `${Date.now()}_p${pNum}`;
+
+        if (pNum === 1) {
+          if (mainLogoUrl) {
+            added.push({
+              id: `${stamp}_logo`,
+              type: 'PICTURE',
+              x: marginX + 110,
+              y: 12,
+              width: Math.max(180, fullW - 220),
+              height: 76,
+              imageUrl: mainLogoUrl,
+              isAutoMasthead: true
+            });
+          } else {
+            added.push({
+              id: `${stamp}_logo_space`,
+              type: 'HEADLINE',
+              x: marginX + 110,
+              y: 14,
+              width: Math.max(180, fullW - 220),
+              height: 70,
+              text: 'పత్రిక మెయిన్ లోగో (ఇక్కడ అప్లోడ్ చేయండి)',
+              fontSize: 16,
+              manualFontSize: true,
+              fontFamily: selectedFont,
+              color: '#b71c1c',
+              bgColor: '#fffde7',
+              textAlign: 'center',
+              isAutoMasthead: true
+            });
+          }
+
+          added.push({
+            id: `${stamp}_strip1`,
+            type: 'SUB_HEADLINE',
+            x: marginX,
+            y: 94,
+            width: fullW,
+            height: 26,
+            text: `${volStr}   ${issueStr}   ${dateStr}   పేజీలు:${targetTotal}   ${priceStr}`,
+            fontSize: 10,
+            manualFontSize: true,
+            fontFamily: selectedFont,
+            boldStyle: 'EXTRA_BOLD',
+            color: '#000000',
+            bgColor: '#e3f2fd',
+            textAlign: 'center',
+            singleLine: true,
+            isAutoTopStrip: true
+          });
+        } else {
+          added.push({
+            id: `${stamp}_strip2`,
+            type: 'SUB_HEADLINE',
+            x: marginX,
+            y: 14,
+            width: fullW,
+            height: 26,
+            text: `${pNum}   యువగళం   ${dateStr}   ${secStr}`,
+            fontSize: 10,
+            manualFontSize: true,
+            fontFamily: selectedFont,
+            boldStyle: 'EXTRA_BOLD',
+            color: '#ffffff',
+            bgColor: '#0d47a1',
+            textAlign: 'center',
+            singleLine: true,
+            isAutoTopStrip: true
+          });
+        }
+
+        added.push({
+          id: `${stamp}_footer`,
+          type: 'SUB_HEADLINE',
+          x: marginX,
+          y: Math.max(120, rawPaperHeight - 30),
+          width: fullW,
+          height: 22,
+          text: '🔵  🩷  🟡  ⚫   ───   🔵  🩷  🟡  ⚫',
+          fontSize: 11,
+          manualFontSize: true,
+          fontFamily: selectedFont,
+          boldStyle: 'EXTRA_BOLD',
+          color: '#111111',
+          bgColor: 'transparent',
+          textAlign: 'center',
+          singleLine: true,
+          isAutoBottomBar: true
+        });
+
+        nextPages[pNum] = [...added, ...filtered];
+      }
+      return nextPages;
+    });
+  };
+
+  const syncPageTwoFromPageOne = (nextPage1Els) => {
+    const continuedItems = buildPageTwoFlowElements(nextPage1Els, rawPaperWidth);
+    setPagesElements((prev) => {
+      const existingPage2 = (prev[2] || []).filter(
+        (el) => !el.isContinuedHeader && !el.isContinuedNews
+      );
+      const nextPageCount =
+        continuedItems.length > 0 ? Math.max(Number(pageCount) || 1, 2) : pageCount;
+      if (nextPageCount !== pageCount) setPageCount(nextPageCount);
+      return {
+        ...prev,
+        1: nextPage1Els,
+        2: [...continuedItems, ...existingPage2]
+      };
+    });
+  };
+
+  const handleMirrorGridSetupFromPageTwo = (opts = {}) => {
+    const activeSize = opts.paperSize || paperSize || 'BROADSHEET';
+    const targetCount = Math.max(2, Number(opts.pageCount || pageCount) || 2);
+    const dims = getPaperDimensionsFromSize(activeSize);
+    const pWidth = parseInt(dims.width, 10) || 820;
+    const pHeight = parseInt(dims.minHeight, 10) || 1160;
+
+    const marginX = 24;
+    const topStartY = 64;
+    const colGap = 16;
+    const rowGap = 16;
+    const usableW = Math.max(260, pWidth - marginX * 2);
+    const bodyPt = activeSize === 'BROADSHEET' ? 9 : activeSize === 'A3 సైజ్' ? 9.5 : 9;
+
+    setPagesElements((prev) => {
+      const nextPages = { ...prev };
+      if (!nextPages[1]) nextPages[1] = [];
+
+      for (let pNum = 2; pNum <= targetCount; pNum++) {
+        const isEvenPage = pNum % 2 === 0;
+        const leftRatio = isEvenPage ? 0.38 : 0.62;
+
+        const leftW = Math.max(120, Math.floor((usableW - colGap) * leftRatio));
+        const rightW = Math.max(120, usableW - colGap - leftW);
+        const leftX = marginX;
+        const rightX = leftX + leftW + colGap;
+
+        const existingPageEls = Array.isArray(prev[pNum]) ? prev[pNum] : [];
+        const nonGridEls = existingPageEls.filter((el) => !isNewsGridType(el.type));
+        const existingGrids = existingPageEls.filter((el) => isNewsGridType(el.type));
+
+        const rowsCount = 3;
+        const availH = Math.max(360, pHeight - topStartY - 36 - rowGap * (rowsCount - 1));
+        const rowH = Math.max(115, Math.floor(availH / rowsCount));
+
+        const generatedGrids = [];
+        let gridIndex = 0;
+
+        for (let r = 0; r < rowsCount; r++) {
+          const rowY = topStartY + r * (rowH + rowGap);
+
+          const leftExisting = existingGrids[gridIndex];
+          generatedGrids.push({
+            id: leftExisting ? leftExisting.id : 'p' + pNum + '_g_' + Date.now() + '_' + gridIndex,
+            type: leftExisting && leftExisting.type ? leftExisting.type : 'SINGLE_COL',
+            x: leftX,
+            y: rowY,
+            width: leftW,
+            height: rowH,
+            text: leftExisting ? leftExisting.text || '' : '',
+            fontSize: leftExisting ? leftExisting.fontSize || bodyPt : bodyPt,
+            manualFontSize: true,
+            fontFamily: leftExisting ? leftExisting.fontFamily || selectedFont : selectedFont,
+            color: leftExisting ? leftExisting.color || textColor : textColor,
+            bgColor: leftExisting ? leftExisting.bgColor || 'transparent' : 'transparent',
+            textAlign: 'justify'
+          });
+          gridIndex++;
+
+          const rightExisting = existingGrids[gridIndex];
+          generatedGrids.push({
+            id: rightExisting ? rightExisting.id : 'p' + pNum + '_g_' + Date.now() + '_' + gridIndex,
+            type: rightExisting && rightExisting.type ? rightExisting.type : 'DOUBLE_COL',
+            x: rightX,
+            y: rowY,
+            width: rightW,
+            height: rowH,
+            text: rightExisting ? rightExisting.text || '' : '',
+            fontSize: rightExisting ? rightExisting.fontSize || bodyPt : bodyPt,
+            manualFontSize: true,
+            fontFamily: rightExisting ? rightExisting.fontFamily || selectedFont : selectedFont,
+            color: rightExisting ? rightExisting.color || textColor : textColor,
+            bgColor: rightExisting ? rightExisting.bgColor || 'transparent' : 'transparent',
+            textAlign: 'justify'
+          });
+          gridIndex++;
+        }
+
+        nextPages[pNum] = [...generatedGrids, ...nonGridEls];
+      }
+
+      return nextPages;
+    });
+
+    if (Number(pageCount) < targetCount) {
+      setPageCount(targetCount);
+    }
+    setFontSize(bodyPt);
+  };
+  
