@@ -491,3 +491,235 @@ function NewspaperStudioApp() {
     });
   };
           
+  const syncPageTwoFromPageOne = (nextPage1Els) => {
+    const continuedItems = buildPageTwoFlowElements(nextPage1Els, rawPaperWidth);
+    setPagesElements((prev) => {
+      const existingPage2 = (prev[2] || []).filter(
+        (el) => !el.isContinuedHeader && !el.isContinuedNews
+      );
+      const nextPageCount =
+        continuedItems.length > 0 ? Math.max(Number(pageCount) || 1, 2) : pageCount;
+      if (nextPageCount !== pageCount) setPageCount(nextPageCount);
+      return {
+        ...prev,
+        1: nextPage1Els,
+        2: [...continuedItems, ...existingPage2]
+      };
+    });
+  };
+
+  const handleMirrorGridSetupFromPageTwo = (opts = {}) => {
+    const activeSize = opts.paperSize || paperSize || 'BROADSHEET';
+    const targetCount = Math.max(2, Number(opts.pageCount || pageCount) || 2);
+    const dims = getPaperDimensionsFromSize(activeSize);
+    const pWidth = parseInt(dims.width, 10) || 820;
+    const pHeight = parseInt(dims.minHeight, 10) || 1160;
+
+    const marginX = 24;
+    const topStartY = 64;
+    const colGap = 16;
+    const rowGap = 16;
+    const usableW = Math.max(260, pWidth - marginX * 2);
+    const bodyPt = activeSize === 'BROADSHEET' ? 9 : activeSize === 'A3 సైజ్' ? 9.5 : 9;
+
+    setPagesElements((prev) => {
+      const nextPages = { ...prev };
+      if (!nextPages[1]) nextPages[1] = [];
+
+      for (let pNum = 2; pNum <= targetCount; pNum++) {
+        const isEvenPage = pNum % 2 === 0;
+        const leftRatio = isEvenPage ? 0.38 : 0.62;
+
+        const leftW = Math.max(120, Math.floor((usableW - colGap) * leftRatio));
+        const rightW = Math.max(120, usableW - colGap - leftW);
+        const leftX = marginX;
+        const rightX = leftX + leftW + colGap;
+
+        const existingPageEls = Array.isArray(prev[pNum]) ? prev[pNum] : [];
+        const nonGridEls = existingPageEls.filter((el) => !isNewsGridType(el.type));
+        const existingGrids = existingPageEls.filter((el) => isNewsGridType(el.type));
+
+        const rowsCount = 3;
+        const availH = Math.max(360, pHeight - topStartY - 36 - rowGap * (rowsCount - 1));
+        const rowH = Math.max(115, Math.floor(availH / rowsCount));
+
+        const generatedGrids = [];
+        let gridIndex = 0;
+
+        for (let r = 0; r < rowsCount; r++) {
+          const rowY = topStartY + r * (rowH + rowGap);
+
+          const leftExisting = existingGrids[gridIndex];
+          generatedGrids.push({
+            id: leftExisting ? leftExisting.id : 'p' + pNum + '_g_' + Date.now() + '_' + gridIndex,
+            type: leftExisting && leftExisting.type ? leftExisting.type : 'SINGLE_COL',
+            x: leftX,
+            y: rowY,
+            width: leftW,
+            height: rowH,
+            text: leftExisting ? leftExisting.text || '' : '',
+            fontSize: leftExisting ? leftExisting.fontSize || bodyPt : bodyPt,
+            manualFontSize: true,
+            fontFamily: leftExisting ? leftExisting.fontFamily || selectedFont : selectedFont,
+            color: leftExisting ? leftExisting.color || textColor : textColor,
+            bgColor: leftExisting ? leftExisting.bgColor || 'transparent' : 'transparent',
+            textAlign: 'justify'
+          });
+          gridIndex++;
+
+          const rightExisting = existingGrids[gridIndex];
+          generatedGrids.push({
+            id: rightExisting ? rightExisting.id : 'p' + pNum + '_g_' + Date.now() + '_' + gridIndex,
+            type: rightExisting && rightExisting.type ? rightExisting.type : 'DOUBLE_COL',
+            x: rightX,
+            y: rowY,
+            width: rightW,
+            height: rowH,
+            text: rightExisting ? rightExisting.text || '' : '',
+            fontSize: rightExisting ? rightExisting.fontSize || bodyPt : bodyPt,
+            manualFontSize: true,
+            fontFamily: rightExisting ? rightExisting.fontFamily || selectedFont : selectedFont,
+            color: rightExisting ? rightExisting.color || textColor : textColor,
+            bgColor: rightExisting ? rightExisting.bgColor || 'transparent' : 'transparent',
+            textAlign: 'justify'
+          });
+          gridIndex++;
+        }
+
+        nextPages[pNum] = [...generatedGrids, ...nonGridEls];
+      }
+
+      return nextPages;
+    });
+
+    if (Number(pageCount) < targetCount) {
+      setPageCount(targetCount);
+    }
+    setFontSize(bodyPt);
+  };
+
+  const getPageElements = (pageNum) => {
+    const rawEls = pagesElements[pageNum] || [];
+    const adjustedEls = rawEls.map((el) => {
+      if (el.type === 'SUB_HEADLINE' && !el.singleLine) {
+        const pt = el.fontSize || 14;
+        const dynamicH = computeSubHeadlineHeight(el.text || '', el.width || 300, pt);
+        return {
+          ...el,
+          height: dynamicH,
+          hasTextShadow: el.hasTextShadow !== false
+        };
+      }
+      if (el.type === 'HEADLINE') {
+        return {
+          ...el,
+          hasTextShadow: el.hasTextShadow !== false
+        };
+      }
+      return el;
+    });
+
+    if (pageNum === 1) {
+      const mastheadEl = adjustedEls.find((el) => el.isAutoMasthead);
+      const dynamicStripY = mastheadEl
+        ? (mastheadEl.y || 12) + (mastheadEl.height || 76) + 6
+        : 94;
+
+      return adjustedEls.map((el) => {
+        if (el.isAutoTopStrip) {
+          return { ...el, y: dynamicStripY };
+        }
+        if (!isNewsGridType(el.type)) return el;
+        const gridPt = el.fontSize || 9;
+        const hasPhotoInside = adjustedEls.some(
+          (p) =>
+            (p.type === 'PICTURE' || p.type === 'CIRCLE_PHOTO') &&
+            p.x < el.x + el.width &&
+            p.x + p.width > el.x &&
+            p.y < el.y + el.height &&
+            p.y + p.height > el.y
+        );
+        const info = splitPageOneNewsAndContinuation(
+          el.text || '',
+          el.width,
+          el.height,
+          gridPt,
+          hasPhotoInside
+        );
+        return {
+          ...el,
+          fontSize: gridPt,
+          text: info.hasContinuation ? info.page1Text : el.text
+        };
+      });
+    }
+    return adjustedEls;
+  };
+
+  const currentCanvasElements = getPageElements(currentPage);
+
+  const selectedElementObj =
+    currentCanvasElements.find((el) => el.id === selectedElementId) || null;
+  const activeDisplayFontSize =
+    selectedElementObj && typeof selectedElementObj.fontSize === 'number'
+      ? selectedElementObj.fontSize
+      : fontSize;
+  const activeDisplayFont =
+    selectedElementObj && selectedElementObj.fontFamily
+      ? selectedElementObj.fontFamily
+      : selectedFont;
+
+  const updateElementsOnPage = (pageNum, updaterFn) => {
+    setPagesElements((prev) => {
+      const nextEls = updaterFn(prev[pageNum] || []);
+      if (pageNum === 1) {
+        const continuedItems = buildPageTwoFlowElements(nextEls, rawPaperWidth);
+        const existingPage2 = (prev[2] || []).filter(
+          (el) => !el.isContinuedHeader && !el.isContinuedNews
+        );
+        return { ...prev, 1: nextEls, 2: [...continuedItems, ...existingPage2] };
+      }
+      return { ...prev, [pageNum]: nextEls };
+    });
+  };
+
+  const updateElementsOnCurrentPage = (updaterFn) =>
+    updateElementsOnPage(currentPage, updaterFn);
+
+  const handleUpdateSingleElement = (elementId, patch) =>
+    updateElementsOnCurrentPage((els) => {
+      const updatedEls = els.map((el) => {
+        if (el.id !== elementId) return el;
+        const merged = { ...el, ...patch };
+        if (merged.type === 'SUB_HEADLINE' && !merged.singleLine) {
+          merged.height = computeSubHeadlineHeight(
+            merged.text || '',
+            merged.width || 300,
+            merged.fontSize || 14
+          );
+        }
+        return merged;
+      });
+
+      const changedMasthead = updatedEls.find(
+        (item) => item.id === elementId && item.isAutoMasthead
+      );
+      if (changedMasthead) {
+        const nextStripY = (changedMasthead.y || 12) + (changedMasthead.height || 76) + 6;
+        return updatedEls.map((item) =>
+          item.isAutoTopStrip ? { ...item, y: nextStripY } : item
+        );
+      }
+      return updatedEls;
+    });
+
+  const handleSelectElement = (id) => {
+    setSelectedElementId(id);
+    if (!activeTool && !selectedShape) setActiveTool('POINTER');
+    const found = (pagesElements[currentPage] || []).find((el) => el.id === id);
+    if (found) {
+      if (typeof found.fontSize === 'number') setFontSize(found.fontSize);
+      if (found.fontFamily) setSelectedFont(found.fontFamily);
+    }
+  };
+  
