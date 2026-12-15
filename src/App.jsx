@@ -951,3 +951,197 @@ function NewspaperStudioApp() {
     if (isMobileView) setMobilePanel('CANVAS');
   };
       
+  useEffect(() => {
+    const handleQuickNewsEvent = (e) => {
+      placeQuickNewsPayloadOnCurrentPage(e?.detail);
+    };
+
+    const handleOpenClipEvent = (e) => {
+      if (!isMobileView) {
+        if (e?.detail) placeQuickNewsPayloadOnCurrentPage(e.detail);
+        return;
+      }
+      if (e?.detail) {
+        setClippingDraft({
+          headline: e.detail.headline || '',
+          subHeadline: e.detail.subHeadline || '',
+          dateLine: e.detail.dateLine || new Date().toLocaleDateString('te-IN'),
+          bodyText: e.detail.bodyText || '',
+          photos: Array.isArray(e.detail.photos) ? e.detail.photos : [],
+          photoShape: e.detail.photoShape || 'SQUARE',
+          gridType: e.detail.gridType || 'SINGLE_COL',
+          fontFamily: e.detail.fontFamily || selectedFont,
+          boldStyle: e.detail.boldStyle || 'EXTRA_BOLD',
+          fontColor: e.detail.fontColor || '#000000',
+          fontBgColor: e.detail.fontBgColor || 'transparent',
+          newsBgColor: e.detail.newsBgColor || 'transparent'
+        });
+      }
+    };
+
+    window.addEventListener('SATHVIKA_QUICK_NEWS_PLACE', handleQuickNewsEvent);
+    window.addEventListener('SATHVIKA_OPEN_CLIPPING_MODE', handleOpenClipEvent);
+    return () => {
+      window.removeEventListener('SATHVIKA_QUICK_NEWS_PLACE', handleQuickNewsEvent);
+      window.removeEventListener('SATHVIKA_OPEN_CLIPPING_MODE', handleOpenClipEvent);
+    };
+  });
+
+  const handleSelectShapeWithContext = (shapeName) => {
+    setSelectedShape(shapeName);
+    if (!shapeName) {
+      setActiveTool('POINTER');
+      return;
+    }
+    setActiveTool('SHAPE');
+    if (isMobileView) setMobilePanel('CANVAS');
+    if (selectedElementId && isNewsGridType(shapeName)) {
+      updateElementsOnCurrentPage((els) =>
+        els.map((el) => {
+          if (el.id !== selectedElementId) return el;
+          const nextWidth =
+            shapeName === 'SINGLE_COL' ? Math.min(300, el.width || 300) : Math.max(380, el.width || 440);
+          return { ...el, type: shapeName, width: nextWidth };
+        })
+      );
+    }
+  };
+
+  const handleCanvasClickOnPage = (e, targetPageNum = currentPage) => {
+    const activePage = Number(targetPageNum) || 1;
+    if (currentPage !== activePage) setCurrentPage(activePage);
+    if (selectedShape) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const clickX = Math.max(20, Math.round((e.clientX - rect.left) / effectiveScale));
+      const clickY = Math.max(20, Math.round((e.clientY - rect.top) / effectiveScale));
+      const newId = 'el_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      const bodyPt = paperSize === 'BROADSHEET' ? 9 : paperSize === 'A3 సైజ్' ? 9.5 : 9;
+      let newEl = null;
+
+      if (selectedShape === 'HEADLINE') {
+        newEl = {
+          id: newId,
+          type: 'HEADLINE',
+          x: clickX,
+          y: clickY,
+          width: 360,
+          height: 44,
+          text: 'ముఖ్య వార్త హెడ్‌లైన్',
+          fontSize: 18,
+          manualFontSize: true,
+          fontFamily: selectedFont,
+          boldStyle: 'EXTRA_BOLD',
+          color: textColor,
+          bgColor: 'transparent',
+          textShadow: '1px 1px 2px rgba(0, 0, 0, 0.38)',
+          hasTextShadow: true,
+          singleLine: true
+        };
+      } else if (selectedShape === 'SUB_HEADLINE') {
+        newEl = {
+          id: newId,
+          type: 'SUB_HEADLINE',
+          x: clickX,
+          y: clickY,
+          width: 340,
+          height: 36,
+          text: 'సబ్ హెడ్‌లైన్ వివరాలు',
+          fontSize: 13,
+          manualFontSize: true,
+          fontFamily: selectedFont,
+          boldStyle: 'MEDIUM_BOLD',
+          color: textColor,
+          bgColor: 'transparent',
+          textShadow: '0 1px 1.5px rgba(0, 0, 0, 0.32)',
+          hasTextShadow: true,
+          singleLine: false
+        };
+      } else if (selectedShape === 'DATE_LINE') {
+        newEl = {
+          id: newId,
+          type: 'DATE_LINE',
+          x: clickX,
+          y: clickY,
+          width: 180,
+          height: 24,
+          text: paperMeta.dateText || '15/12/2026',
+          fontSize: 10,
+          manualFontSize: true,
+          fontFamily: selectedFont,
+          color: textColor,
+          bgColor: 'transparent',
+          singleLine: true
+        };
+      } else if (selectedShape === 'PICTURE' || selectedShape === 'CIRCLE_PHOTO') {
+        newEl = {
+          id: newId,
+          type: selectedShape,
+          x: clickX,
+          y: clickY,
+          width: selectedShape === 'CIRCLE_PHOTO' ? 110 : 150,
+          height: selectedShape === 'CIRCLE_PHOTO' ? 110 : 115,
+          imageUrl: ''
+        };
+      } else if (selectedShape === 'DIVIDER') {
+        newEl = {
+          id: newId,
+          type: 'DIVIDER',
+          x: clickX,
+          y: clickY,
+          width: 320,
+          height: 4,
+          color: '#333333'
+        };
+      } else if (isNewsGridType(selectedShape)) {
+        newEl = {
+          id: newId,
+          type: selectedShape,
+          x: clickX,
+          y: clickY,
+          width: selectedShape === 'SINGLE_COL' ? 280 : 440,
+          height: 210,
+          text: '',
+          fontSize: bodyPt,
+          manualFontSize: true,
+          fontFamily: selectedFont,
+          color: textColor,
+          bgColor: 'transparent',
+          textAlign: 'justify'
+        };
+      }
+
+      if (newEl) {
+        updateElementsOnPage(activePage, (els) => [...els, newEl]);
+        setSelectedElementId(newId);
+      }
+      setSelectedShape(null);
+      setActiveTool('POINTER');
+      return;
+    }
+
+    if (activeTool === 'TEXT') {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const clickX = Math.max(20, Math.round((e.clientX - rect.left) / effectiveScale));
+      const clickY = Math.max(20, Math.round((e.clientY - rect.top) / effectiveScale));
+      const newId = 'txt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      const textEl = {
+        id: newId,
+        type: 'TEXT',
+        x: clickX,
+        y: clickY,
+        width: 260,
+        height: 48,
+        text: 'ఇక్కడ టెక్స్ట్ రాయండి',
+        fontSize: fontSize || 12,
+        manualFontSize: true,
+        fontFamily: selectedFont,
+        color: textColor,
+        bgColor: 'transparent',
+        textAlign: 'left'
+      };
+      updateElementsOnPage(activePage, (els) => [...els, textEl]);
+      setSelectedElementId(newId);
+      setActiveTool('POINTER');
+    }
+  };
+            
