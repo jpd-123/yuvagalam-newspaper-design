@@ -799,7 +799,7 @@ export function LeftToolPanel({
                   borderRadius: '2px'
                 }}
               >
-                {quickHeadline.trim() || 'హెడ్‌లైన్ ప్రివ్యూ'}
+                 {quickHeadline.trim() || 'హెడ్‌లైన్ ప్రివ్యూ'}
               </div>
               {quickSubHeadline.trim() && (
                 <div
@@ -827,4 +827,96 @@ export function LeftToolPanel({
                       alt="preview"
                       style={{
                         width: '28px',
+                        height: '28px',
+                        objectFit: 'cover',
+                        borderRadius: quickPhotoShape === 'CIRCLE' ? '50%' : '2px'
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+              <div style={{ fontSize: '9px', marginTop: '3px', maxHeight: '28px', overflow: 'hidden' }}>
+                {quickBodyText.trim() || 'వార్త పాఠం ఇక్కడ డమ్మీగా కనిపిస్తుంది...'}
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+              {[
+                {
+                  key: 'AUTO',
+                  label: `స్మార్ట్ (${
+                    newsClassification.preferredGrid === 'DOUBLE_COL'
+                      ? '2-Col'
+                      : newsClassification.preferredGrid === 'L_SHAPE'
+                        ? 'L-Shape'
+                        : '1-Col'
+                  })`
+                },
+                { key: 'DOUBLE_COL', label: 'డబుల్ కాలం' },
+                { key: 'L_SHAPE', label: 'L-షేప్' },
+                { key: 'L_SHAPE_OPP', label: 'L-ఆపోజిట్' }
+              ].map((m) => (
+                <button
+                  key={m.key}
+                  type="button"
+                  onClick={() => setQuickModel(m.key)}
+                  style={{
+                    padding: '4px',
+                    borderRadius: '3px',
+                    border: '1px solid #64b5f6',
+                    background: quickModel === m.key ? '#1565c0' : '#323f4b',
+                    color: '#fff',
+                    fontSize: '10px',
+                    fontWeight: 'bold',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={handleQuickNewsOk}
+                style={{
+                  flex: 2,
+                  background: '#2e7d32',
+                  color: '#fff',
+                  border: '1px solid #a5d6a7',
+                  borderRadius: '4px',
+                  padding: '6px',
+                  fontWeight: 'bold',
+                  fontSize: '11px',
+                  cursor: 'pointer'
+                }}
+              >
+                ✓ OK (గ్రిడ్‌లో పెట్టు)
+              </button>
+              <button
+                type="button"
+                onClick={handleClearQuickComposer}
+                style={{
+                  flex: 1,
+                  background: '#455a64',
+                  color: '#fff',
+                  border: '1px solid #90a4ae',
+                  borderRadius: '4px',
+                  padding: '6px',
+                  fontWeight: 'bold',
+                  fontSize: '10px',
+                  cursor: 'pointer'
+                }}
+              >
+                క్లియర్
+              </button>
+            </div>
+
+            {quickStatusMsg && (
+              <div style={{ fontSize: '10px', color: '#ffcc80' }}>{quickStatusMsg}</div>
+            )}
+          </>
+        )}
+      </div>
       
