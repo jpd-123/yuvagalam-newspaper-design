@@ -1601,4 +1601,96 @@ function NewspaperStudioApp() {
                       const merged = { ...el, ...patch };
                       if (merged.type === 'SUB_HEADLINE') {
                         merged.height = computeSubHeadlineHeight(
-                          merged.text || ''
+                          merged.text || '',
+                          merged.width || 300,
+                          merged.fontSize || 14
+                        );
+                        merged.singleLine = false;
+                      }
+                      return merged;
+                    })
+                  );
+                }}
+                onDeleteElement={(id) => {
+                  updateElementsOnPage(currentPage, (els) => els.filter((el) => el.id !== id));
+                  if (selectedElementId === id) setSelectedElementId(null);
+                }}
+                selectedElementId={selectedElementId}
+                onSelectElement={(id) => handleSelectElement(id)}
+                fontSize={activeDisplayFontSize}
+                isMasterDesignMode={activeMode === 'MASTER'}
+                activeTool={activeTool || 'POINTER'}
+                selectedShape={selectedShape}
+                onClearShape={() => setSelectedShape(null)}
+                isMobileView={isMobileView}
+              />
+            </PanelGuard>
+          </div>
+        )}
+
+        {!isMobileView && (
+          <PanelGuard label="రైట్ స్టైల్ ప్యానెల్">
+            <div style={{ overflowY: 'auto' }}>
+              {renderRightStylePanelContent()}
+            </div>
+          </PanelGuard>
+        )}
+      </div>
+
+      <PanelGuard label="బాటమ్ స్టైల్ ప్యానెల్">
+        <div style={{ flexShrink: 0, zIndex: 10 }}>
+          <BottomStyleBar
+            activeTool={activeTool || 'POINTER'}
+            selectedElementId={selectedElementId}
+            onBoldStyle={(v) => {
+              if (selectedElementId) handleUpdateSingleElement(selectedElementId, { boldStyle: v });
+              window.dispatchEvent(
+                new CustomEvent('SATHVIKA_APPLY_FORMAT', {
+                  detail: { kind: 'BOLD', value: v, targetId: selectedElementId }
+                })
+              );
+            }}
+            onUnderline={() => {
+              if (selectedElementId)
+                handleUpdateSingleElement(selectedElementId, {
+                  underline: !selectedElementObj?.underline
+                });
+              window.dispatchEvent(
+                new CustomEvent('SATHVIKA_APPLY_FORMAT', {
+                  detail: { kind: 'UNDERLINE', targetId: selectedElementId }
+                })
+              );
+            }}
+            onAlign={(a) => {
+              if (selectedElementId)
+                handleUpdateSingleElement(selectedElementId, {
+                  textAlign:
+                    a === 'justifyCenter' ? 'center' : a === 'justifyRight' ? 'right' : 'left'
+                });
+            }}
+          />
+        </div>
+      </PanelGuard>
+
+      {showPdfModal && (
+        <PanelGuard label="PDF మోడల్">
+          <ExportPdfModal
+            onClose={() => setShowPdfModal(false)}
+            pagesElements={pagesElements}
+            paperSize={paperSize}
+            bgColor={bgColor}
+            selectedFont={selectedFont}
+          />
+        </PanelGuard>
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <PanelGuard label="మెయిన్ యాప్">
+      <NewspaperStudioApp />
+    </PanelGuard>
+  );
+}
