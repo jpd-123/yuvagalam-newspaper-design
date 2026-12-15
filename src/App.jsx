@@ -1781,3 +1781,201 @@ function NewspaperStudioApp() {
           </div>
         </div>
       )}
+      <div
+        style={{
+          display: 'flex',
+          flex: 1,
+          minHeight: 0,
+          overflow: 'hidden',
+          flexDirection: isMobileView ? 'column' : 'row'
+        }}
+      >
+        {(!isMobileView || mobilePanel === 'TOOLS') && (
+          <PanelGuard label="లెఫ్ట్ సైడ్ ప్యానెల్">
+            <div style={{ height: isMobileView ? '100%' : 'auto', overflowY: 'auto' }}>
+              <LeftToolPanel
+                isMobileView={isMobileView}
+                activeTool={activeTool}
+                selectedShape={selectedShape}
+                selectedElement={selectedElementObj}
+                paperSize={paperSize}
+                totalPages={totalPages}
+                savedLayoutsCount={savedMasters.length}
+                mainLogoUrl={mainLogoUrl}
+                paperMeta={paperMeta}
+                onUploadMainLogo={(url) => setMainLogoUrl(url)}
+                onClearMainLogo={() => setMainLogoUrl('')}
+                onUpdatePaperMeta={(patch) =>
+                  setPaperMeta((prev) => ({ ...prev, ...patch }))
+                }
+                onApplyHeaderAndFooterBars={handleApplyHeaderAndFooterBars}
+                onSaveMasterLayout={handleSaveNamedMasterLayout}
+                onOpenSavedMasters={() => {
+                  setTopTabMode('saved-layouts');
+                  setShowMobileUploadModal(false);
+                  setShowSavedMastersPanel(true);
+                  if (isMobileView) setMobilePanel('CANVAS');
+                }}
+                onOpenPdfModal={() => setShowPdfModal(true)}
+                onSelectTool={(tool) => {
+                  setActiveTool(tool);
+                  if (tool === 'TEXT' && selectedElementId) {
+                    window.dispatchEvent(
+                      new CustomEvent('SATHVIKA_FOCUS_ELEMENT', { detail: { id: selectedElementId } })
+                    );
+                    if (isMobileView) setMobilePanel('CANVAS');
+                  }
+                }}
+                onSelectShape={handleSelectShapeWithContext}
+                onClearSelection={() => setSelectedElementId(null)}
+                onUpdateSelectedElement={(patch) =>
+                  selectedElementId && handleUpdateSingleElement(selectedElementId, patch)
+                }
+                onPageSizeChange={setPaperSize}
+                onPageCountChange={(cnt) => {
+                  const nextCnt = Math.max(1, Number(cnt) || 1);
+                  setPageCount(nextCnt);
+                  if (currentPage > nextCnt) setCurrentPage(nextCnt);
+                }}
+                onAutoPageSetup={handleAutoPageSetup}
+                onMirrorGridSetupFromPageTwo={handleMirrorGridSetupFromPageTwo}
+              />
+            </div>
+          </PanelGuard>
+        )}
+
+        {(!isMobileView || mobilePanel === 'CANVAS') && (
+          <div
+            ref={pageRef}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 0,
+              overflow: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              background: '#3a3a3a',
+              padding: '6px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
+              touchAction: selectedShape ? 'none' : 'pan-x pan-y'
+            }}
+          >
+            <div
+              style={{
+                color: '#ffcc80',
+                fontSize: '12px',
+                fontWeight: 'bold',
+                paddingLeft: '4px'
+              }}
+            >
+              పేజీ {currentPage} / {totalPages} ({paperDisplayName})
+            </div>
+            <PanelGuard label={'పేజీ ' + currentPage + ' కాన్వాస్'}>
+              <PageCanvas
+                pageNumber={currentPage}
+                bgColor={bgColor}
+                selectedFont={selectedFont}
+                dimensions={dimensions}
+                scale={effectiveScale}
+                onCanvasClick={(e) => handleCanvasClickOnPage(e, currentPage)}
+                canvasElements={currentCanvasElements}
+                onUpdateElement={(elId, patch) => {
+                  updateElementsOnPage(currentPage, (els) =>
+                    els.map((el) => {
+                      if (el.id !== elId) return el;
+                      const merged = { ...el, ...patch };
+                      if (merged.type === 'SUB_HEADLINE' && !merged.singleLine) {
+                        merged.height = computeSubHeadlineHeight(
+                          merged.text || '',
+                          merged.width || 300,
+                          merged.fontSize || 14
+                        );
+                      }
+                      return merged;
+                    })
+                  );
+                }}
+                onDeleteElement={(id) => {
+                  updateElementsOnPage(currentPage, (els) => els.filter((el) => el.id !== id));
+                  if (selectedElementId === id) setSelectedElementId(null);
+                }}
+                selectedElementId={selectedElementId}
+                onSelectElement={(id) => handleSelectElement(id)}
+                fontSize={activeDisplayFontSize}
+                isMasterDesignMode={activeMode === 'MASTER'}
+                activeTool={activeTool || 'POINTER'}
+                selectedShape={selectedShape}
+                onClearShape={() => setSelectedShape(null)}
+                isMobileView={isMobileView}
+              />
+            </PanelGuard>
+          </div>
+        )}
+
+        {!isMobileView && (
+          <PanelGuard label="రైట్ స్టైల్ ప్యానెల్">
+            <div style={{ overflowY: 'auto' }}>
+              {renderRightStylePanelContent()}
+            </div>
+          </PanelGuard>
+        )}
+      </div>
+
+      <PanelGuard label="బాటమ్ స్టైల్ ప్యానెల్">
+        <div style={{ flexShrink: 0, zIndex: 10 }}>
+          <BottomStyleBar
+            activeTool={activeTool || 'POINTER'}
+            selectedElementId={selectedElementId}
+            onBoldStyle={(v) => {
+              if (selectedElementId) handleUpdateSingleElement(selectedElementId, { boldStyle: v });
+              window.dispatchEvent(
+                new CustomEvent('SATHVIKA_APPLY_FORMAT', {
+                  detail: { kind: 'BOLD', value: v, targetId: selectedElementId }
+                })
+              );
+            }}
+            onUnderline={() => {
+              if (selectedElementId)
+                handleUpdateSingleElement(selectedElementId, {
+                  underline: !selectedElementObj?.underline
+                });
+              window.dispatchEvent(
+                new CustomEvent('SATHVIKA_APPLY_FORMAT', {
+                  detail: { kind: 'UNDERLINE', targetId: selectedElementId }
+                })
+              );
+            }}
+            onAlign={(a) => {
+              if (selectedElementId)
+                handleUpdateSingleElement(selectedElementId, {
+                  textAlign:
+                    a === 'justifyCenter' ? 'center' : a === 'justifyRight' ? 'right' : 'left'
+                });
+            }}
+          />
+        </div>
+      </PanelGuard>
+
+      {showPdfModal && (
+        <PanelGuard label="PDF మోడల్">
+          <ExportPdfModal
+            onClose={() => setShowPdfModal(false)}
+            pagesElements={pagesElements}
+            paperSize={paperSize}
+            bgColor={bgColor}
+            selectedFont={selectedFont}
+          />
+        </PanelGuard>
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <PanelGuard label="మెయిన్ యాప్">
+      <NewspaperStudioApp />
+    </PanelGuard>
+  );
+}
