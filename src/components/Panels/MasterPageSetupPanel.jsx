@@ -35,12 +35,12 @@ export function MasterPageSetupPanel({
   return (
     <div
       style={{
+        width: '100%',
         background: '#1e272e',
         color: '#f5f6fa',
         border: '1px solid #485460',
         borderRadius: '6px',
         padding: '10px',
-        margin: '6px',
         display: 'flex',
         flexDirection: 'column',
         gap: '10px',
@@ -68,9 +68,10 @@ export function MasterPageSetupPanel({
             color: '#fff',
             border: 'none',
             borderRadius: '4px',
-            padding: '3px 8px',
+            padding: '4px 10px',
             cursor: 'pointer',
-            fontSize: '11px'
+            fontSize: '11px',
+            fontWeight: 'bold'
           }}
         >
           ✕ మూసివేయి
@@ -86,12 +87,14 @@ export function MasterPageSetupPanel({
           value={paperSize}
           onChange={(e) => onPageSizeChange(e.target.value)}
           style={{
-            padding: '6px 8px',
+            width: '100%',
+            padding: '7px 8px',
             borderRadius: '4px',
             background: '#111827',
             color: '#fff',
             border: '1px solid #576574',
-            fontSize: '12px'
+            fontSize: '12px',
+            boxSizing: 'border-box'
           }}
         >
           <option value="BROADSHEET">బ్రాడ్ షీట్</option>
@@ -106,7 +109,7 @@ export function MasterPageSetupPanel({
         <label style={{ fontWeight: 'bold', color: '#7bed9f', fontSize: '11px' }}>
           2. నిలువు గీతలు (Vertical Lines)
         </label>
-        <div style={{ display: 'flex', gap: '5px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
           {[2, 3, 4, 6].map((cols) => (
             <button
               key={cols}
@@ -116,7 +119,7 @@ export function MasterPageSetupPanel({
                 onAddVerticalDividers(cols);
               }}
               style={{
-                padding: '4px 8px',
+                padding: '6px 8px',
                 borderRadius: '4px',
                 border: '1px solid #7bed9f',
                 background: columnCount === cols ? '#2ed573' : '#2f3542',
@@ -140,7 +143,7 @@ export function MasterPageSetupPanel({
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
           <label
             style={{
-              padding: '4px 8px',
+              padding: '6px 10px',
               background: '#1e90ff',
               color: '#fff',
               borderRadius: '4px',
@@ -161,7 +164,7 @@ export function MasterPageSetupPanel({
             type="button"
             onClick={() => onMoveMainLogo(-15)}
             style={{
-              padding: '4px 8px',
+              padding: '6px 9px',
               background: '#2f3542',
               color: '#fff',
               border: '1px solid #ffa502',
@@ -177,7 +180,7 @@ export function MasterPageSetupPanel({
             type="button"
             onClick={() => onMoveMainLogo(15)}
             style={{
-              padding: '4px 8px',
+              padding: '6px 9px',
               background: '#2f3542',
               color: '#fff',
               border: '1px solid #ffa502',
@@ -194,7 +197,7 @@ export function MasterPageSetupPanel({
               type="button"
               onClick={onClearMainLogo}
               style={{
-                padding: '4px 8px',
+                padding: '6px 9px',
                 background: '#c0392b',
                 color: '#fff',
                 border: 'none',
@@ -208,7 +211,7 @@ export function MasterPageSetupPanel({
           )}
         </div>
       </div>
-                
+
       {/* 4 & 5. సంపుటి-సంచిక బార్ & క్లోజింగ్ బార్ */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
         <label style={{ fontWeight: 'bold', color: '#ff7eb6', fontSize: '11px' }}>
@@ -221,12 +224,13 @@ export function MasterPageSetupPanel({
             onChange={(e) => onUpdatePaperMeta({ volume: e.target.value })}
             placeholder="సంపుటి:02"
             style={{
-              padding: '4px 6px',
+              padding: '6px',
               borderRadius: '4px',
               background: '#111827',
               color: '#fff',
               border: '1px solid #576574',
-              fontSize: '11px'
+              fontSize: '11px',
+              boxSizing: 'border-box'
             }}
           />
           <input
@@ -235,12 +239,13 @@ export function MasterPageSetupPanel({
             onChange={(e) => onUpdatePaperMeta({ issue: e.target.value })}
             placeholder="సంచిక:307"
             style={{
-              padding: '4px 6px',
+              padding: '6px',
               borderRadius: '4px',
               background: '#111827',
               color: '#fff',
               border: '1px solid #576574',
-              fontSize: '11px'
+              fontSize: '11px',
+              boxSizing: 'border-box'
             }}
           />
         </div>
@@ -248,7 +253,7 @@ export function MasterPageSetupPanel({
           type="button"
           onClick={onApplyHeaderAndFooterBars}
           style={{
-            padding: '6px 8px',
+            padding: '7px 8px',
             background: '#2e7d32',
             color: '#fff',
             border: '1px solid #a5d6a7',
@@ -267,7 +272,7 @@ export function MasterPageSetupPanel({
         <label style={{ fontWeight: 'bold', color: '#eccc68', fontSize: '11px' }}>
           6. వార్త గ్రిడ్‌లు (News Grids)
         </label>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
           {[
             { type: 'SINGLE_COL', label: 'సింగిల్ కాలమ్ గ్రిడ్' },
             { type: 'DOUBLE_COL', label: 'డబుల్ కాలమ్ గ్రిడ్' },
@@ -279,7 +284,7 @@ export function MasterPageSetupPanel({
               type="button"
               onClick={() => onSelectShape(selectedShape === g.type ? null : g.type)}
               style={{
-                padding: '5px 6px',
+                padding: '7px 6px',
                 borderRadius: '4px',
                 border: '1px solid #90caf9',
                 background: selectedShape === g.type ? '#1565c0' : '#2f3542',
@@ -299,7 +304,7 @@ export function MasterPageSetupPanel({
         type="button"
         onClick={onSaveMasterLayout}
         style={{
-          padding: '7px 10px',
+          padding: '8px 10px',
           background: '#ff9f43',
           color: '#000',
           border: 'none',
