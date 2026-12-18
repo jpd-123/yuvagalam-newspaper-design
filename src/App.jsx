@@ -65,3 +65,265 @@ function computeSubHeadlineHeight(text = '', width = 300, pt = 14) {
   const lines = estimateLinesCount(text, width, pt);
   return Math.max(30, lines * Math.max(18, Math.round((Number(pt) || 14) * 1.35)) + 10);
 }
+function NewspaperStudioApp() {
+  const store = typeof useMasterStore === 'function' ? useMasterStore() : {};
+  const activeMode = store?.activeMode === 'DAILY' ? 'DAILY' : 'MASTER';
+  const openDailyLayout = store?.openDailyLayout || (() => {});
+  const setActiveMode = store?.setActiveMode || (() => {});
+
+  const [showPdfModal, setShowPdfModal] = useState(false);
+  const [showMasterSetupPanel, setShowMasterSetupPanel] = useState(false);
+  const [paperSize, setPaperSize] = useState('BROADSHEET');
+  const [pageCount, setPageCount] = useState(1);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [activeTool, setActiveTool] = useState(null);
+  const [selectedShape, setSelectedShape] = useState(null);
+  const [bgColor, setBgColor] = useState('#ffffff');
+  const [textColor, setTextColor] = useState('#000000');
+  const [selectedFont, setSelectedFont] = useState('Gidugu');
+  const [fontSize, setFontSize] = useState(9);
+  const [pagesElements, setPagesElements] = useState({});
+  const [selectedElementId, setSelectedElementId] = useState(null);
+  const [showMobileUploadModal, setShowMobileUploadModal] = useState(false);
+  const [clippingDraft, setClippingDraft] = useState(null);
+  const [topTabMode, setTopTabMode] = useState('');
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const [scrollFocusMode, setScrollFocusMode] = useState(false);
+
+  const [mainLogoUrl, setMainLogoUrl] = useState('');
+  const [paperMeta, setPaperMeta] = useState({
+    volume: 'సంపుటి:02', issue: 'సంచిక:307',
+    dateText: 'మంగళవారం 15 డిసెంబర్ 2026', priceText: 'వెల:2', sectionLabel: 'జనరల్ వార్తలు'
+  });
+
+  const [savedMasters, setSavedMasters] = useState(() => loadSavedMastersFromStorage());
+  const [selectedMasterId, setSelectedMasterId] = useState('');
+  const [showSavedMastersPanel, setShowSavedMastersPanel] = useState(false);
+  const pageRef = useRef(null);
+  const importFileInputRef = useRef(null);
+
+  const [screenWidth, setScreenWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200);
+  const isMobileView = screenWidth < 768;
+  const [mobilePanel, setMobilePanel] = useState('CANVAS');
+  const [zoomBoost, setZoomBoost] = useState(0);
+
+  useEffect(() => {
+    const parsed = loadAutoDraftFromStorage();
+    if (parsed) {
+      if (parsed.pagesElements && typeof parsed.pagesElements === 'object') setPagesElements(parsed.pagesElements);
+      if (parsed.paperSize) setPaperSize(parsed.paperSize);
+      if (parsed.pageCount) setPageCount(Number(parsed.pageCount) || 1);
+      if (parsed.currentPage) setCurrentPage(Number(parsed.currentPage) || 1);
+      if (parsed.bgColor) setBgColor(parsed.bgColor);
+      if (parsed.textColor) setTextColor(parsed.textColor);
+      if (parsed.selectedFont) setSelectedFont(parsed.selectedFont);
+      if (parsed.fontSize) setFontSize(Number(parsed.fontSize) || 9);
+      if (typeof parsed.mainLogoUrl === 'string') setMainLogoUrl(parsed.mainLogoUrl);
+      if (parsed.paperMeta && typeof parsed.paperMeta === 'object') setPaperMeta((prev) => ({ ...prev, ...parsed.paperMeta }));
+    }
+    setDraftLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftLoaded) return;
+    saveAutoDraftToStorage({ pagesElements, paperSize, pageCount, currentPage, bgColor, textColor, selectedFont, fontSize, mainLogoUrl, paperMeta });
+  }, [draftLoaded, pagesElements, paperSize, pageCount, currentPage, bgColor, textColor, selectedFont, fontSize, mainLogoUrl, paperMeta]);
+
+  useEffect(() => {
+    const onResize = () => setScreenWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    saveSavedMastersToStorage(savedMasters);
+  }, [savedMasters]);
+                                    const dimensions = getPaperDimensionsFromSize(paperSize);
+  const rawPaperWidth = parseInt(dimensions.width, 10) || 820;
+  const rawPaperHeight = parseInt(dimensions.minHeight, 10) || 1160;
+  const fitScale = isMobileView ? Math.max(0.25, Math.min(1, (screenWidth - 16) / rawPaperWidth)) : 1;
+  const effectiveScale = isMobileView ? Math.max(0.25, Math.min(2.5, +(fitScale + zoomBoost).toFixed(2))) : 1;
+  const totalPages = Math.max(1, Number(pageCount) || 1);
+
+  const paperLabelMap = { BROADSHEET: 'బ్రాడ్ షీట్', 'A3 సైజ్': 'A3 సైజ్', 'మీడియం సైజ్': 'మీడియం సైజ్', 'జిల్లా టాబ్లెట్': 'జిల్లా టాబ్లెట్' };
+  const paperDisplayName = paperLabelMap[paperSize] || paperSize;
+
+  const handleAddExtraPage = () => {
+    const nextTotal = totalPages + 1;
+    setPageCount(nextTotal);
+    setCurrentPage(nextTotal);
+    setSelectedElementId(null);
+    setShowMasterSetupPanel(false);
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+
+  const scrollCanvasBy = (dx = 0, dy = 0) => {
+    if (pageRef.current) pageRef.current.scrollBy({ left: dx, top: dy, behavior: 'smooth' });
+  };
+
+  const moveMainLogoBy = (dx = 0) => {
+    setPagesElements((prev) => {
+      const p1 = Array.isArray(prev[1]) ? prev[1] : [];
+      return {
+        ...prev,
+        1: p1.map((el) => {
+          if (!el.isAutoMasthead) return el;
+          const maxX = Math.max(10, rawPaperWidth - (el.width || 240) - 10);
+          return { ...el, x: Math.max(10, Math.min(maxX, (el.x || 120) + dx)) };
+        })
+      };
+    });
+  };
+
+  const handleSelectSinglePage = (pNum) => {
+    setCurrentPage(Math.max(1, Math.min(totalPages, Number(pNum) || 1)));
+    setSelectedElementId(null);
+    setShowMasterSetupPanel(false);
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+
+  const handleNewMasterDesign = () => {
+    const hasElements = Object.values(pagesElements).some((arr) => Array.isArray(arr) && arr.length > 0);
+    if (hasElements && typeof window !== 'undefined' && !window.confirm('కొత్త మాస్టర్ లేఅవుట్ మొదలుపెట్టాలా?')) return;
+    setTopTabMode('new-master');
+    setShowSavedMastersPanel(false);
+    setShowMobileUploadModal(false);
+    setShowMasterSetupPanel(true);
+    setClippingDraft(null);
+    setActiveMode('MASTER');
+    setSelectedMasterId('');
+    setPagesElements({});
+    setCurrentPage(1);
+    setSelectedElementId(null);
+    setSelectedShape(null);
+    setActiveTool(null);
+    clearAutoDraftFromStorage();
+    if (isMobileView) setMobilePanel('SETUP');
+  };
+
+  const handleTopPanelModeSelect = (mode) => {
+    if (mode === 'new-master') return handleNewMasterDesign();
+    setTopTabMode(mode);
+    setShowMasterSetupPanel(false);
+    if (mode === 'saved-layouts') { setShowMobileUploadModal(false); setShowSavedMastersPanel((p) => !p); }
+    else if (mode === 'mobile-upload') { setShowSavedMastersPanel(false); setShowMobileUploadModal((p) => !p); }
+  };
+      const handleExportJSON = () => {
+    const res = exportLayoutAsJsonFile({ paperSize, pageCount, currentPage, bgColor, textColor, selectedFont, fontSize, pagesElements, savedMasters, mainLogoUrl, paperMeta });
+    if (!res.ok) alert(res.error);
+  };
+
+  const handleTriggerImportJSON = () => {
+    if (importFileInputRef.current) { importFileInputRef.current.value = ''; importFileInputRef.current.click(); }
+  };
+
+  const handleImportJSONFileChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const res = parseImportedLayoutJsonText(String(ev.target?.result || '{}'));
+      if (!res.ok) return alert(res.error);
+      const parsed = res.data;
+      if (parsed.paperSize) setPaperSize(parsed.paperSize);
+      if (parsed.pageCount) setPageCount(Number(parsed.pageCount) || 1);
+      if (parsed.currentPage) setCurrentPage(Number(parsed.currentPage) || 1);
+      if (parsed.bgColor) setBgColor(parsed.bgColor);
+      if (parsed.textColor) setTextColor(parsed.textColor);
+      if (parsed.selectedFont) setSelectedFont(parsed.selectedFont);
+      if (parsed.fontSize) setFontSize(Number(parsed.fontSize) || 9);
+      if (typeof parsed.mainLogoUrl === 'string') setMainLogoUrl(parsed.mainLogoUrl);
+      if (parsed.paperMeta && typeof parsed.paperMeta === 'object') setPaperMeta((prev) => ({ ...prev, ...parsed.paperMeta }));
+      if (parsed.pagesElements && typeof parsed.pagesElements === 'object') setPagesElements(parsed.pagesElements);
+      if (Array.isArray(parsed.savedMasters) && parsed.savedMasters.length > 0) {
+        setSavedMasters((prev) => {
+          const ids = new Set(prev.map((m) => m.id));
+          return [...parsed.savedMasters.filter((m) => m && !ids.has(m.id)), ...prev];
+        });
+      }
+      setSelectedElementId(null);
+      if (isMobileView) setMobilePanel('CANVAS');
+      alert('JSON డేటా విజయవంతంగా ఇంపోర్ట్ అయింది!');
+    };
+    reader.readAsText(file);
+  };
+
+  const handleSaveNamedMasterLayout = () => {
+    const defaultName = 'మాస్టర్ లేఅవుట్ ' + (savedMasters.length + 1);
+    const enteredName = typeof window !== 'undefined' ? window.prompt('ఈ మాస్టర్ లేఅవుట్‌కు ఒక పేరు పెట్టండి:', defaultName) : defaultName;
+    if (enteredName === null) return;
+    const record = createNamedMasterRecord({ name: enteredName, savedMastersCount: savedMasters.length, paperSize, pageCount, bgColor, selectedFont, pagesElements });
+    setSavedMasters((prev) => [record, ...prev]);
+    setSelectedMasterId(record.id);
+    setShowMasterSetupPanel(false);
+    setTopTabMode('saved-layouts');
+    setShowSavedMastersPanel(true);
+    alert('"' + record.name + '" పేరుతో మాస్టర్ లేఅవుట్ సేవ్ అయింది!');
+  };
+
+  const handleSelectSavedMaster = (masterObj) => {
+    if (!masterObj) return;
+    setSelectedMasterId(masterObj.id);
+    setPaperSize(masterObj.paperSize || 'BROADSHEET');
+    setPageCount(masterObj.pageCount || 1);
+    setBgColor(masterObj.bgColor || '#ffffff');
+    setSelectedFont(masterObj.selectedFont || 'Gidugu');
+    setPagesElements(masterObj.pagesElements || {});
+    setCurrentPage(1);
+    setSelectedElementId(null);
+    openDailyLayout(masterObj.id);
+    setActiveMode('DAILY');
+    setShowSavedMastersPanel(false);
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+                    const handleApplyHeaderAndFooterBars = () => {
+    const targetTotal = Math.max(1, Number(pageCount) || 1);
+    const marginX = 20;
+    const fullW = Math.max(280, rawPaperWidth - marginX * 2);
+    const volStr = paperMeta.volume || 'సంపుటి:02';
+    const issueStr = paperMeta.issue || 'సంచిక:307';
+    const dateStr = paperMeta.dateText || 'మంగళవారం 15 డిసెంబర్ 2026';
+    const priceStr = paperMeta.priceText || 'వెల:2';
+    const secStr = paperMeta.sectionLabel || 'జనరల్ వార్తలు';
+
+    setPagesElements((prev) => {
+      const nextPages = { ...prev };
+      for (let pNum = 1; pNum <= targetTotal; pNum++) {
+        const existing = Array.isArray(prev[pNum]) ? prev[pNum] : [];
+        const filtered = existing.filter((el) => !el.isAutoMasthead && !el.isAutoTopStrip && !el.isAutoBottomBar);
+        const added = [];
+        const stamp = `${Date.now()}_p${pNum}`;
+
+        if (pNum === 1) {
+          added.push(
+            mainLogoUrl
+              ? { id: `${stamp}_logo`, type: 'PICTURE', x: marginX + 110, y: 12, width: Math.max(180, fullW - 220), height: 76, imageUrl: mainLogoUrl, isAutoMasthead: true }
+              : { id: `${stamp}_logo_space`, type: 'HEADLINE', x: marginX + 110, y: 14, width: Math.max(180, fullW - 220), height: 70, text: 'పత్రిక మెయిన్ లోగో', fontSize: 16, manualFontSize: true, fontFamily: selectedFont, color: '#b71c1c', bgColor: '#fffde7', textAlign: 'center', isAutoMasthead: true }
+          );
+          added.push({ id: `${stamp}_strip1`, type: 'SUB_HEADLINE', x: marginX, y: 94, width: fullW, height: 26, text: `${volStr}   ${issueStr}   ${dateStr}   పేజీలు:${targetTotal}   ${priceStr}`, fontSize: 10, manualFontSize: true, fontFamily: selectedFont, boldStyle: 'EXTRA_BOLD', color: '#000000', bgColor: '#e3f2fd', textAlign: 'center', singleLine: true, isAutoTopStrip: true });
+        } else {
+          added.push({ id: `${stamp}_strip2`, type: 'SUB_HEADLINE', x: marginX, y: 14, width: fullW, height: 26, text: `${pNum}   యువగళం   ${dateStr}   ${secStr}`, fontSize: 10, manualFontSize: true, fontFamily: selectedFont, boldStyle: 'EXTRA_BOLD', color: '#ffffff', bgColor: '#0d47a1', textAlign: 'center', singleLine: true, isAutoTopStrip: true });
+        }
+        added.push({ id: `${stamp}_footer`, type: 'SUB_HEADLINE', x: marginX, y: Math.max(120, rawPaperHeight - 30), width: fullW, height: 22, text: '🔵  🩷  🟡  ⚫   ───   🔵  🩷  🟡  ⚫', fontSize: 11, manualFontSize: true, fontFamily: selectedFont, boldStyle: 'EXTRA_BOLD', color: '#111111', bgColor: 'transparent', textAlign: 'center', singleLine: true, isAutoBottomBar: true });
+        nextPages[pNum] = [...added, ...filtered];
+      }
+      return nextPages;
+    });
+  };
+
+  const handleAddVerticalDividers = (cols = 4) => {
+    const numCols = Math.max(2, Math.min(8, Number(cols) || 4));
+    const marginX = 24;
+    const topY = currentPage === 1 ? 126 : 44;
+    const lineHeight = Math.max(120, rawPaperHeight - 40 - topY);
+    const colStep = Math.max(240, rawPaperWidth - marginX * 2) / numCols;
+    updateElementsOnCurrentPage((els) => {
+      const withoutOld = els.filter((el) => !el.isAutoVerticalDivider);
+      const newDividers = [];
+      for (let i = 1; i < numCols; i++) {
+        newDividers.push({ id: `v_div_${currentPage}_${i}_${Date.now()}`, type: 'DIVIDER', x: Math.round(marginX + colStep * i), y: topY, width: 2, height: lineHeight, color: '#444444', isAutoVerticalDivider: true });
+      }
+      return [...withoutOld, ...newDividers];
+    });
+  };
+                         
