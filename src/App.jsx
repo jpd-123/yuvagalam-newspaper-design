@@ -485,3 +485,39 @@ function NewspaperStudioApp() {
     return () => window.removeEventListener('SATHVIKA_QUICK_NEWS_PLACE', onQuick);
   });
   
+  const handleSelectShapeWithContext = (shapeName) => {
+    setSelectedShape(shapeName);
+    if (!shapeName) { setActiveTool('POINTER'); return; }
+    setActiveTool('SHAPE');
+    if (isMobileView) setMobilePanel(showMasterSetupPanel ? 'SETUP' : 'CANVAS');
+  };
+
+  const handleCanvasClickOnPage = (e, targetPageNum = currentPage) => {
+    const activePage = Number(targetPageNum) || 1;
+    if (currentPage !== activePage) setCurrentPage(activePage);
+    if (!selectedShape && activeTool !== 'TEXT') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = Math.max(20, Math.round((e.clientX - rect.left) / effectiveScale));
+    const clickY = Math.max(20, Math.round((e.clientY - rect.top) / effectiveScale));
+    const newId = 'el_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const bodyPt = paperSize === 'A3 సైజ్' ? 9.5 : 9;
+    const newEl = selectedShape
+      ? { id: newId, type: selectedShape, x: clickX, y: clickY, width: selectedShape === 'DIVIDER' ? 320 : isNewsGridType(selectedShape) ? 340 : 180, height: selectedShape === 'DIVIDER' ? 4 : isNewsGridType(selectedShape) ? 210 : 44, text: isNewsGridType(selectedShape) ? '' : 'కొత్త అంశం', fontSize: isNewsGridType(selectedShape) ? bodyPt : 16, manualFontSize: true, fontFamily: selectedFont, color: textColor, bgColor: 'transparent', textAlign: isNewsGridType(selectedShape) ? 'justify' : 'left' }
+      : { id: newId, type: 'TEXT', x: clickX, y: clickY, width: 260, height: 48, text: 'ఇక్కడ టెక్స్ట్ రాయండి', fontSize: fontSize || 12, manualFontSize: true, fontFamily: selectedFont, color: textColor, bgColor: 'transparent', textAlign: 'left' };
+    updateElementsOnPage(activePage, (els) => [...els, newEl]);
+    setSelectedElementId(newId); setSelectedShape(null); setActiveTool('POINTER');
+  };
+
+  const renderRightStylePanelContent = () => (
+    <RightStylePanel
+      bgColor={bgColor} onBgColorChange={(c) => { setBgColor(c); if (selectedElementId) handleUpdateSingleElement(selectedElementId, { bgColor: c }); }}
+      textColor={textColor} onTextColorChange={(c) => { setTextColor(c); if (selectedElementId) handleUpdateSingleElement(selectedElementId, { color: c }); }}
+      selectedFont={activeDisplayFont} onFontChange={(f) => { setSelectedFont(f); if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontFamily: f }); }}
+      fontSize={activeDisplayFontSize} onFontSizeChange={(n) => { const v = Math.max(6, Math.min(200, Number(n) || 9)); setFontSize(v); if (selectedElementId) handleUpdateSingleElement(selectedElementId, { fontSize: v, manualFontSize: true }); }}
+      selectedElement={selectedElementObj}
+      onUpdateSelectedElement={(patch) => selectedElementId && handleUpdateSingleElement(selectedElementId, patch)}
+      onDeleteSelectedElement={() => { if (selectedElementId) { updateElementsOnCurrentPage((els) => els.filter((el) => el.id !== selectedElementId)); setSelectedElementId(null); } }}
+      onClearCanvas={() => { if (typeof window !== 'undefined' && window.confirm('పేజీ ' + currentPage + 'లోని అంశాలన్నీ తొలగించాలా?')) { updateElementsOnCurrentPage(() => []); setSelectedElementId(null); } }}
+    />
+  );
+  
