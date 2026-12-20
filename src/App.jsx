@@ -134,3 +134,87 @@ function NewspaperStudioApp() {
 
   useEffect(() => { saveSavedMastersToStorage(savedMasters); }, [savedMasters]);
   
+  const dimensions = getPaperDimensionsFromSize(paperSize);
+  const rawPaperWidth = parseInt(dimensions.width, 10) || 820;
+  const rawPaperHeight = parseInt(dimensions.minHeight, 10) || 1160;
+  const isSplitSetupMobile = isMobileView && showMasterSetupPanel;
+  const canvasBoxWidth = isSplitSetupMobile ? Math.max(180, screenWidth - 165) : screenWidth - 16;
+  const fitScale = isMobileView ? Math.max(0.22, Math.min(1, canvasBoxWidth / rawPaperWidth)) : 1;
+  const effectiveScale = isMobileView ? Math.max(0.22, Math.min(2.5, +(fitScale + zoomBoost).toFixed(2))) : 1;
+  const totalPages = Math.max(1, Number(pageCount) || 1);
+
+  const paperLabelMap = { BROADSHEET: 'బ్రాడ్ షీట్', 'A3 సైజ్': 'A3 సైజ్', 'మీడియం సైజ్': 'మీడియం సైజ్', 'జిల్లా టాబ్లెట్': 'జిల్లా టాబ్లెట్' };
+  const paperDisplayName = paperLabelMap[paperSize] || paperSize;
+
+  const handleToggleLockSetting = (key) => {
+    setLockSettings((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleToggleGuideLines = () => {
+    setShowGuideLines((prev) => !prev);
+  };
+
+  const moveMainLogoBy = (dx = 0) => {
+    setPagesElements((prev) => {
+      const p1 = Array.isArray(prev[1]) ? prev[1] : [];
+      return {
+        ...prev,
+        1: p1.map((el) => {
+          if (!el.isAutoMasthead) return el;
+          const maxX = Math.max(10, rawPaperWidth - (el.width || 240) - 10);
+          return { ...el, x: Math.max(10, Math.min(maxX, (el.x || 120) + dx)) };
+        })
+      };
+    });
+  };
+
+  const resizeMainLogoBy = (dw = 0, dh = 0) => {
+    setPagesElements((prev) => {
+      const p1 = Array.isArray(prev[1]) ? prev[1] : [];
+      return {
+        ...prev,
+        1: p1.map((el) => {
+          if (!el.isAutoMasthead) return el;
+          const nextW = Math.max(140, Math.min(rawPaperWidth - 40, (el.width || 360) + dw));
+          const nextH = Math.max(48, Math.min(160, (el.height || 76) + dh));
+          return { ...el, width: nextW, height: nextH };
+        })
+      };
+    });
+  };
+
+  const handleAddExtraPage = () => {
+    const nextTotal = totalPages + 1;
+    setPageCount(nextTotal); setCurrentPage(nextTotal); setSelectedElementId(null);
+    if (isMobileView) { setShowMasterSetupPanel(false); setMobilePanel('CANVAS'); }
+  };
+
+  const scrollCanvasBy = (dx = 0, dy = 0) => {
+    if (pageRef.current) pageRef.current.scrollBy({ left: dx, top: dy, behavior: 'smooth' });
+  };
+
+  const handleSelectSinglePage = (pNum) => {
+    setCurrentPage(Math.max(1, Math.min(totalPages, Number(pNum) || 1)));
+    setSelectedElementId(null);
+    if (isMobileView && !showMasterSetupPanel) setMobilePanel('CANVAS');
+  };
+
+  const handleNewMasterDesign = () => {
+    const hasElements = Object.values(pagesElements).some((arr) => Array.isArray(arr) && arr.length > 0);
+    if (hasElements && typeof window !== 'undefined' && !window.confirm('కొత్త మాస్టర్ లేఅవుట్ మొదలుపెట్టాలా?')) return;
+    setTopTabMode('new-master'); setShowSavedMastersPanel(false); setShowMobileUploadModal(false);
+    setShowMasterSetupPanel(true); setClippingDraft(null); setActiveMode('MASTER');
+    setSelectedMasterId(''); setPagesElements({}); setCurrentPage(1);
+    setSelectedElementId(null); setSelectedShape(null); setActiveTool(null);
+    clearAutoDraftFromStorage();
+    if (isMobileView) setMobilePanel('SETUP');
+  };
+
+  const handleTopPanelModeSelect = (mode) => {
+    if (mode === 'new-master') return handleNewMasterDesign();
+    setTopTabMode(mode);
+    if (isMobileView) setShowMasterSetupPanel(false);
+    if (mode === 'saved-layouts') { setShowMobileUploadModal(false); setShowSavedMastersPanel((p) => !p); }
+    else if (mode === 'mobile-upload') { setShowSavedMastersPanel(false); setShowMobileUploadModal((p) => !p); }
+  };
+  
