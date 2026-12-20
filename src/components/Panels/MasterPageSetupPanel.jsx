@@ -134,3 +134,59 @@ export function MasterPageSetupPanel({
           </button>
         </div>
       </div>
+      {/* 4. సంపుటి-సంచిక బార్ */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <label style={{ fontWeight: 'bold', color: '#ff7eb6', fontSize: '10.5px' }}>4. సంపుటి-సంచిక & బాటమ్ బార్</label>
+        <input type="text" value={paperMeta.volume || ''} onChange={(e) => onUpdatePaperMeta({ volume: e.target.value })} placeholder="సంపుటి:02" style={{ padding: '5px', borderRadius: '4px', background: '#111827', color: '#fff', border: '1px solid #576574', fontSize: '10.5px' }} />
+        <input type="text" value={paperMeta.issue || ''} onChange={(e) => onUpdatePaperMeta({ issue: e.target.value })} placeholder="సంచిక:307" style={{ padding: '5px', borderRadius: '4px', background: '#111827', color: '#fff', border: '1px solid #576574', fontSize: '10.5px' }} />
+        <button type="button" onClick={() => { onApplyHeaderAndFooterBars(); setStatusNote('బార్లు అప్లై అయ్యాయి'); }} style={{ padding: '6px', background: '#2e7d32', color: '#fff', border: '1px solid #a5d6a7', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontSize: '10px' }}>బార్లు అప్లై చేయి</button>
+      </div>
+
+      {/* 5. మాస్టర్ లాక్ ఆప్షన్లు */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <label style={{ fontWeight: 'bold', color: '#ffd32a', fontSize: '10.5px' }}>5. మాస్టర్ లాక్ (ఫాంట్ సైజ్ ఆటో-ఫిట్)</label>
+        {[
+          ['bgColor', 'BG కలర్ లాక్'],
+          ['photo', 'ఫోటో లాక్'],
+          ['font', 'ఫాంట్ లాక్'],
+          ['dimensions', 'H & W లాక్ (ఫాంట్ మారుతుంది)']
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => onToggleLockSetting(key)}
+            style={{ padding: '5px 6px', borderRadius: '4px', border: '1px solid #ffd32a', background: lockSettings[key] ? '#f9ca24' : '#2f3542', color: lockSettings[key] ? '#000' : '#fff', fontSize: '10px', fontWeight: 'bold', cursor: 'pointer', textAlign: 'left' }}
+          >
+            {lockSettings[key] ? '🔒 ' : '🔓 '} {label}
+          </button>
+        ))}
+      </div>
+
+      {/* 6. వార్త గ్రిడ్‌లు */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <label style={{ fontWeight: 'bold', color: '#eccc68', fontSize: '10.5px' }}>6. వార్త గ్రిడ్‌లు</label>
+        {[
+          ['SINGLE_COL', 'సింగిల్ కాలమ్'],
+          ['DOUBLE_COL', 'డబుల్ కాలమ్'],
+          ['L_SHAPE', 'L-షేప్'],
+          ['L_SHAPE_OPP', 'L-రివర్స్']
+        ].map(([type, label]) => (
+          <button
+            key={type}
+            type="button"
+            onClick={() => onSelectShape(selectedShape === type ? null : type)}
+            style={{ padding: '6px', borderRadius: '4px', border: '1px solid #90caf9', background: selectedShape === type ? '#1565c0' : '#2f3542', color: '#fff', fontSize: '10.5px', fontWeight: 'bold', cursor: 'pointer', textAlign: 'left' }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <button type="button" onClick={() => { onSetPageSetup(); setStatusNote('పేజీ సెటప్ సెట్ అయింది!'); }} style={{ padding: '8px 6px', background: '#00a8ff', color: '#000', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontSize: '11px' }}>✅ సెట్ ది పేజీ సెటప్</button>
+      <button type="button" onClick={onSaveMasterLayout} style={{ padding: '8px 6px', background: '#ff9f43', color: '#000', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontSize: '11px' }}>💾 మాస్టర్ సేవ్ చేయి</button>
+      {statusNote && <div style={{ color: '#7bed9f', fontSize: '10px', fontWeight: 'bold' }}>✔ {statusNote}</div>}
+    </div>
+  );
+}
+
+export default MasterPageSetupPanel;
