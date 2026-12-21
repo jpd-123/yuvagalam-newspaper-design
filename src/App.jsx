@@ -138,3 +138,106 @@ function NewspaperStudioApp() {
 
   useEffect(() => { saveSavedMastersToStorage(savedMasters); }, [savedMasters]);
   
+  const dimensions = getPaperDimensionsFromSize(paperSize);
+  const rawPaperWidth = parseInt(dimensions.width, 10) || 820;
+  const rawPaperHeight = parseInt(dimensions.minHeight, 10) || 1160;
+  const isSetupFocusView = Boolean(showMasterSetupPanel);
+  const isSplitSetupMobile = isMobileView && showMasterSetupPanel;
+  const canvasBoxWidth = isSplitSetupMobile ? Math.max(180, screenWidth - 165) : screenWidth - 16;
+  const fitScale = isMobileView ? Math.max(0.22, Math.min(1, canvasBoxWidth / rawPaperWidth)) : 1;
+  const effectiveScale = isMobileView ? Math.max(0.22, Math.min(2.5, +(fitScale + zoomBoost).toFixed(2))) : 1;
+  const totalPages = Math.max(1, Number(pageCount) || 1);
+
+  const logoW = Math.min(rawPaperWidth - 48, Math.max(180, mainLogoWidth || rawPaperWidth - 180));
+  const logoX = Math.round((rawPaperWidth - logoW) / 2);
+  const logoH = Math.max(54, Math.min(130, mainLogoHeight || 76));
+  const stripY = 12 + logoH + 10;
+
+  const paperLabelMap = { BROADSHEET: 'బ్రాడ్ షీట్', 'A3 సైజ్': 'A3 సైజ్', 'మీడియం సైజ్': 'మీడియం సైజ్', 'జిల్లా టాబ్లెట్': 'జిల్లా టాబ్లెట్' };
+  const paperDisplayName = paperLabelMap[paperSize] || paperSize;
+
+  const handleToggleLockSetting = (key) => setLockSettings((prev) => ({ ...prev, [key]: !prev[key] }));
+  const handleToggleGuideLines = () => setShowGuideLines((prev) => !prev);
+
+  const moveMainLogoBy = (dx = 0) => {
+    setPagesElements((prev) => {
+      const p1 = Array.isArray(prev[1]) ? prev[1] : [];
+      return {
+        ...prev,
+        1: p1.map((el) => {
+          if (!el.isAutoMasthead) return el;
+          const maxX = Math.max(10, rawPaperWidth - (el.width || logoW) - 10);
+          return { ...el, x: Math.max(10, Math.min(maxX, (el.x || logoX) + dx)) };
+        })
+      };
+    });
+  };
+
+  const resizeMainLogoBy = (dw = 0, dh = 0) => {
+    const nextW = Math.max(180, Math.min(rawPaperWidth - 48, mainLogoWidth + dw));
+    const nextH = Math.max(54, Math.min(130, mainLogoHeight + dh));
+    const nextX = Math.round((rawPaperWidth - nextW) / 2);
+    const nextStripY = 12 + nextH + 10;
+    setMainLogoWidth(nextW);
+    setMainLogoHeight(nextH);
+    setPagesElements((prev) => {
+      const p1 = Array.isArray(prev[1]) ? prev[1] : [];
+      return {
+        ...prev,
+        1: p1.map((el) => {
+          if (el.isAutoMasthead) return { ...el, x: nextX, width: nextW, height: nextH };
+          if (el.isAutoTopStrip) return { ...el, y: nextStripY };
+          return el;
+        })
+      };
+    });
+  };
+
+  const handleAddVerticalDividers = (cols = guideLineCount) => {
+    const numCols = Math.max(2, Math.min(10, Number(cols) || 4));
+    const marginX = 28;
+    const usableW = Math.max(200, rawPaperWidth - marginX * 2);
+    const topY = currentPage === 1 ? stripY + 34 : 48;
+    const lineHeight = Math.max(120, rawPaperHeight - topY - 46);
+    const step = usableW / numCols;
+    setGuideLineCount(numCols);
+
+    updateElementsOnCurrentPage((els) => {
+      const clean = els.filter((el) => !el.isAutoVerticalDivider);
+      const lines = [];
+      for (let i = 1; i < numCols; i++) {
+        lines.push({
+          id: `guide_${currentPage}_${i}`,
+          type: 'DIVIDER',
+          x: Math.round(marginX + step * i),
+          y: topY,
+          width: numCols >= 8 ? 2 : 1.5,
+          height: lineHeight,
+          color: i % 2 === 0 ? '#1565c0' : '#00acc1',
+          isAutoVerticalDivider: true,
+          isGuideLine: true,
+          hideOnPdfExport: true
+        });
+      }
+      return [...clean, ...lines];
+    });
+  };
+
+  const alignGridsInColumn = (side = 'LEFT') => {
+    const marginX = 28;
+    const colGap = 12;
+    const colW = Math.floor((rawPaperWidth - marginX * 2 - colGap) / 2);
+    const targetX = side === 'RIGHT' ? marginX + colW + colGap : marginX;
+    let cursorY = currentPage === 1 ? stripY + 42 : 56;
+
+    updateElementsOnCurrentPage((els) =>
+      els.map((el) => {
+        if (!isNewsGridType(el.type)) return el;
+        const h = Math.max(130, el.height || 180);
+        const next = { ...el, x: targetX, y: cursorY, width: colW, height: h };
+        cursorY += h + colGap;
+        return next;
+      })
+    );
+  };
+  
