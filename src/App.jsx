@@ -51,3 +51,90 @@ function estimateLinesCount(text = '', width = 300, pt = 14) {
 function computeSubHeadlineHeight(text = '', width = 300, pt = 14) {
   return Math.max(30, estimateLinesCount(text, width, pt) * Math.max(18, Math.round((Number(pt) || 14) * 1.35)) + 10);
 }
+function NewspaperStudioApp() {
+  const store = typeof useMasterStore === 'function' ? useMasterStore() : {};
+  const activeMode = store?.activeMode === 'DAILY' ? 'DAILY' : 'MASTER';
+  const openDailyLayout = store?.openDailyLayout || (() => {});
+  const setActiveMode = store?.setActiveMode || (() => {});
+
+  const [showPdfModal, setShowPdfModal] = useState(false);
+  const [showMasterSetupPanel, setShowMasterSetupPanel] = useState(
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+  const [paperSize, setPaperSize] = useState('BROADSHEET');
+  const [pageCount, setPageCount] = useState(1);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [activeTool, setActiveTool] = useState(null);
+  const [selectedShape, setSelectedShape] = useState(null);
+  const [bgColor, setBgColor] = useState('#ffffff');
+  const [textColor, setTextColor] = useState('#000000');
+  const [selectedFont, setSelectedFont] = useState('Gidugu');
+  const [fontSize, setFontSize] = useState(9);
+  const [pagesElements, setPagesElements] = useState({});
+  const [selectedElementId, setSelectedElementId] = useState(null);
+  const [showMobileUploadModal, setShowMobileUploadModal] = useState(false);
+  const [clippingDraft, setClippingDraft] = useState(null);
+  const [topTabMode, setTopTabMode] = useState('');
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const [scrollFocusMode, setScrollFocusMode] = useState(false);
+
+  const [guideLineCount, setGuideLineCount] = useState(4);
+  const [showGuideLines, setShowGuideLines] = useState(true);
+  const [lockSettings, setLockSettings] = useState({
+    bgColor: false, photo: false, font: false, dimensions: false
+  });
+
+  const [mainLogoUrl, setMainLogoUrl] = useState('');
+  const [mainLogoWidth, setMainLogoWidth] = useState(520);
+  const [mainLogoHeight, setMainLogoHeight] = useState(76);
+  const [paperMeta, setPaperMeta] = useState({
+    volume: 'సంపుటి:02', issue: 'సంచిక:307',
+    dateText: 'మంగళవారం 15 డిసెంబర్ 2026', priceText: 'వెల:2', sectionLabel: 'జనరల్ వార్తలు'
+  });
+
+  const [savedMasters, setSavedMasters] = useState(() => loadSavedMastersFromStorage());
+  const [selectedMasterId, setSelectedMasterId] = useState('');
+  const [showSavedMastersPanel, setShowSavedMastersPanel] = useState(false);
+  const pageRef = useRef(null);
+  const importFileInputRef = useRef(null);
+
+  const [screenWidth, setScreenWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200);
+  const isMobileView = screenWidth < 768;
+  const [mobilePanel, setMobilePanel] = useState('CANVAS');
+  const [zoomBoost, setZoomBoost] = useState(0);
+
+  useEffect(() => {
+    const parsed = loadAutoDraftFromStorage();
+    if (parsed) {
+      if (parsed.pagesElements && typeof parsed.pagesElements === 'object') setPagesElements(parsed.pagesElements);
+      if (parsed.paperSize) setPaperSize(parsed.paperSize);
+      if (parsed.pageCount) setPageCount(Number(parsed.pageCount) || 1);
+      if (parsed.currentPage) setCurrentPage(Number(parsed.currentPage) || 1);
+      if (parsed.bgColor) setBgColor(parsed.bgColor);
+      if (parsed.textColor) setTextColor(parsed.textColor);
+      if (parsed.selectedFont) setSelectedFont(parsed.selectedFont);
+      if (parsed.fontSize) setFontSize(Number(parsed.fontSize) || 9);
+      if (typeof parsed.mainLogoUrl === 'string') setMainLogoUrl(parsed.mainLogoUrl);
+      if (typeof parsed.mainLogoWidth === 'number') setMainLogoWidth(parsed.mainLogoWidth);
+      if (typeof parsed.mainLogoHeight === 'number') setMainLogoHeight(parsed.mainLogoHeight);
+      if (parsed.paperMeta && typeof parsed.paperMeta === 'object') setPaperMeta((prev) => ({ ...prev, ...parsed.paperMeta }));
+      if (typeof parsed.guideLineCount === 'number') setGuideLineCount(parsed.guideLineCount);
+      if (typeof parsed.showGuideLines === 'boolean') setShowGuideLines(parsed.showGuideLines);
+      if (parsed.lockSettings && typeof parsed.lockSettings === 'object') setLockSettings((prev) => ({ ...prev, ...parsed.lockSettings }));
+    }
+    setDraftLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftLoaded) return;
+    saveAutoDraftToStorage({ pagesElements, paperSize, pageCount, currentPage, bgColor, textColor, selectedFont, fontSize, mainLogoUrl, mainLogoWidth, mainLogoHeight, paperMeta, guideLineCount, showGuideLines, lockSettings });
+  }, [draftLoaded, pagesElements, paperSize, pageCount, currentPage, bgColor, textColor, selectedFont, fontSize, mainLogoUrl, mainLogoWidth, mainLogoHeight, paperMeta, guideLineCount, showGuideLines, lockSettings]);
+
+  useEffect(() => {
+    const onResize = () => setScreenWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => { saveSavedMastersToStorage(savedMasters); }, [savedMasters]);
+  
