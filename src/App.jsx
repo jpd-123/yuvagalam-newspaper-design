@@ -413,3 +413,123 @@ function NewspaperStudioApp() {
     if (isMobileView) { setShowMasterSetupPanel(false); setMobilePanel('CANVAS'); }
   };
   
+  const getPageElements = (pageNum) => {
+    const rawEls = pagesElements[pageNum] || [];
+    const adjustedEls = rawEls
+      .filter((el) => !(el.isGuideLine && !showGuideLines))
+      .map((el) => {
+        if (el.type === 'SUB_HEADLINE' && !el.singleLine) {
+          return { ...el, height: computeSubHeadlineHeight(el.text || '', el.width || 300, el.fontSize || 14), hasTextShadow: el.hasTextShadow !== false };
+        }
+        return el.type === 'HEADLINE' ? { ...el, hasTextShadow: el.hasTextShadow !== false } : el;
+      });
+    if (pageNum === 1 && logoEnabled) {
+      const mastheadEl = adjustedEls.find((el) => el.isAutoMasthead);
+      const dynamicStripY = mastheadEl ? Math.max(100, (mastheadEl.y || 12) + (mastheadEl.height || logoH) + 10) : stripY;
+      return adjustedEls.map((el) => (el.isAutoTopStrip ? { ...el, y: dynamicStripY } : el));
+    }
+    return adjustedEls;
+  };
+
+  const currentCanvasElements = getPageElements(currentPage);
+  const selectedElementObj = currentCanvasElements.find((el) => el.id === selectedElementId) || null;
+  const activeDisplayFontSize = typeof selectedElementObj?.fontSize === 'number' ? selectedElementObj.fontSize : fontSize;
+  const activeDisplayFont = selectedElementObj?.fontFamily || selectedFont;
+
+  const updateElementsOnPage = (pageNum, updaterFn) => {
+    setPagesElements((prev) => ({ ...prev, [pageNum]: updaterFn(prev[pageNum] || []) }));
+  };
+  const updateElementsOnCurrentPage = (updaterFn) => updateElementsOnPage(currentPage, updaterFn);
+
+  const handleUpdateSingleElement = (elementId, patch) =>
+    updateElementsOnCurrentPage((els) => els.map((el) => (el.id === elementId ? { ...el, ...patch } : el)));
+
+  const handleResizeSelectedElement = (dw = 0, dh = 0) => {
+    if (!selectedElementId) return;
+    updateElementsOnCurrentPage((els) =>
+      els.map((el) => el.id !== selectedElementId ? el : {
+        ...el,
+        width: Math.max(80, (el.width || 240) + dw),
+        height: Math.max(40, (el.height || 140) + dh)
+      })
+    );
+  };
+
+  const handleAddNewsGrid = () => {
+    const newId = 'grid_' + Date.now();
+    const bodyPt = paperSize === 'A3 సైజ్' ? 9.5 : 9;
+    const newGrid = {
+      id: newId, type: 'SINGLE_COL',
+      x: 36, y: currentPage === 1 ? stripY + 46 : 60,
+      width: 320, height: 210, text: '',
+      fontSize: bodyPt, manualFontSize: true, fontFamily: selectedFont,
+      color: textColor, bgColor: 'transparent', textAlign: 'justify'
+    };
+    updateElementsOnCurrentPage((els) => [...els, newGrid]);
+    setSelectedElementId(newId);
+  };
+
+  const handleSelectElement = (id) => {
+    setSelectedElementId(id);
+    if (!activeTool && !selectedShape) setActiveTool('POINTER');
+  };
+
+  const placeQuickNewsPayloadOnCurrentPage = (detail) => {
+    if (!detail) return;
+    const targetPage = Number(currentPage) || 1;
+    const chosenFont = lockSettings.font ? selectedFont : (detail.fontFamily || selectedFont || 'Gidugu');
+    const chosenColor = detail.fontColor || textColor || '#000000';
+    const textLen = String(detail.bodyText || '').length;
+    const lockedFontPt = textLen > 900 ? 7 : textLen > 550 ? 8 : 9;
+    const bodyPt = lockSettings.dimensions ? lockedFontPt : (paperSize === 'A3 సైజ్' ? 9.5 : 9);
+
+    setPagesElements((prev) => {
+      const existingEls = Array.isArray(prev[targetPage]) ? [...prev[targetPage]] : [];
+      const grids = existingEls.filter((item) => isNewsGridType(item.type));
+      const targetGrid = grids.find((g) => !String(g?.text || '').trim()) || grids[0] || null;
+      const baseStamp = Date.now(), gridId = targetGrid?.id || `quick_g_${baseStamp}`;
+      const gridX = targetGrid?.x ?? 28, gridY = targetGrid?.y ?? (targetPage === 1 ? stripY + 42 : 56);
+      const gridW = targetGrid?.width ?? 320, gridH = targetGrid?.height ?? 210;
+      const nextBg = lockSettings.bgColor ? (targetGrid?.bgColor || 'transparent') : (detail.newsBgColor || 'transparent');
+
+      let nextEls = targetGrid
+        ? existingEls.map((item) => item.id !== targetGrid.id ? item : { ...item, text: detail.bodyText || item.text || '', fontFamily: chosenFont, color: chosenColor, bgColor: nextBg, fontSize: bodyPt, manualFontSize: true, textAlign: 'justify' })
+        : [...existingEls, { id: gridId, type: detail.gridType || 'SINGLE_COL', x: gridX, y: gridY, width: gridW, height: gridH, text: detail.bodyText || '', fontFamily: chosenFont, color: chosenColor, bgColor: nextBg, fontSize: bodyPt, manualFontSize: true, textAlign: 'justify' }];
+      if (detail.headline) {
+        nextEls.push({ id: `${baseStamp}_hl`, type: 'HEADLINE', x: Math.max(22, gridX + 6), y: gridY + 4, width: Math.max(120, gridW - 12), height: lockSettings.dimensions ? 32 : 40, text: detail.headline, fontSize: lockSettings.dimensions ? 13 : Math.max(14, Math.min(22, calculateSingleLineFontSize(detail.headline, Math.max(120, gridW - 12), false))), manualFontSize: true, fontFamily: chosenFont, boldStyle: detail.boldStyle || 'EXTRA_BOLD', color: chosenColor, bgColor: 'transparent', hasTextShadow: true, parentRectId: gridId, singleLine: true });
+      }
+      return { ...prev, [targetPage]: nextEls };
+    });
+    setClippingDraft(null); setSelectedElementId(null);
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+
+  useEffect(() => {
+    const onQuick = (e) => placeQuickNewsPayloadOnCurrentPage(e?.detail);
+    window.addEventListener('SATHVIKA_QUICK_NEWS_PLACE', onQuick);
+    return () => window.removeEventListener('SATHVIKA_QUICK_NEWS_PLACE', onQuick);
+  });
+
+  const handleSelectShapeWithContext = (shapeName) => {
+    setSelectedShape(shapeName);
+    if (!shapeName) { setActiveTool('POINTER'); return; }
+    setActiveTool('SHAPE');
+    if (isMobileView) setMobilePanel(showMasterSetupPanel ? 'SETUP' : 'CANVAS');
+  };
+
+  const handleCanvasClickOnPage = (e, targetPageNum = currentPage) => {
+    const activePage = Number(targetPageNum) || 1;
+    if (currentPage !== activePage) setCurrentPage(activePage);
+    if (!selectedShape && activeTool !== 'TEXT') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = Math.max(20, Math.round((e.clientX - rect.left) / effectiveScale));
+    const clickY = Math.max(20, Math.round((e.clientY - rect.top) / effectiveScale));
+    const newId = 'el_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const bodyPt = paperSize === 'A3 సైజ్' ? 9.5 : 9;
+    const newEl = selectedShape
+      ? { id: newId, type: selectedShape, x: clickX, y: clickY, width: selectedShape === 'DIVIDER' ? 320 : isNewsGridType(selectedShape) ? 340 : 180, height: selectedShape === 'DIVIDER' ? 4 : isNewsGridType(selectedShape) ? 210 : 44, text: isNewsGridType(selectedShape) ? '' : 'కొత్త అంశం', fontSize: isNewsGridType(selectedShape) ? bodyPt : 16, manualFontSize: true, fontFamily: selectedFont, color: textColor, bgColor: 'transparent', textAlign: isNewsGridType(selectedShape) ? 'justify' : 'left' }
+      : { id: newId, type: 'TEXT', x: clickX, y: clickY, width: 260, height: 48, text: 'ఇక్కడ టెక్స్ట్ రాయండి', fontSize: fontSize || 12, manualFontSize: true, fontFamily: selectedFont, color: textColor, bgColor: 'transparent', textAlign: 'left' };
+    updateElementsOnPage(activePage, (els) => [...els, newEl]);
+    setSelectedElementId(newId); setSelectedShape(null); setActiveTool('POINTER');
+  };
+  
