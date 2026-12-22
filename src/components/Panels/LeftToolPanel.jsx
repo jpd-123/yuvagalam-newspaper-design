@@ -111,3 +111,80 @@ export function LeftToolPanel({
           );
         })}
       </div>
+      {/* గ్రిడ్ & షేప్స్ */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <label style={{ fontSize: '10px', color: '#eccc68', fontWeight: 'bold' }}>గ్రిడ్స్ & గీతలు</label>
+        {[
+          ['SINGLE_COL', 'సింగిల్ కాలమ్'],
+          ['DOUBLE_COL', 'డబుల్ కాలమ్'],
+          ['L_SHAPE', 'L-షేప్'],
+          ['DIVIDER', 'విభజన గీత']
+        ].map(([type, label]) => (
+          <button
+            key={type}
+            type="button"
+            onClick={() => onSelectShape(selectedShape === type ? null : type)}
+            style={{
+              padding: '5px 6px',
+              borderRadius: '4px',
+              border: '1px solid #90caf9',
+              background: selectedShape === type ? '#1565c0' : '#2f3542',
+              color: '#fff',
+              fontSize: '10px',
+              fontWeight: 'bold',
+              cursor: 'pointer',
+              textAlign: 'left'
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* సెలెక్ట్ అయిన ఎలిమెంట్ శీఘ్ర చర్యలు */}
+      {selectedElement && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid #34404a', paddingTop: '6px' }}>
+          <label style={{ fontSize: '10px', color: '#ffa502', fontWeight: 'bold' }}>సెలెక్ట్ అయిన అంశం</label>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+            <button
+              type="button"
+              onClick={() => onUpdateSelectedElement({ width: Math.max(80, (selectedElement.width || 240) - 12) })}
+              style={{ padding: '4px', fontSize: '10px' }}
+            >
+              W -
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdateSelectedElement({ width: (selectedElement.width || 240) + 12 })}
+              style={{ padding: '4px', fontSize: '10px' }}
+            >
+              W +
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={onClearSelection}
+            style={{ padding: '4px', fontSize: '10px', background: '#485460', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+          >
+            సెలక్షన్ తీసివేయి
+          </button>
+        </div>
+      )}
+
+      {/* పేజీ & ఎగుమతి చర్యలు */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: 'auto', borderTop: '1px solid #34404a', paddingTop: '6px' }}>
+        <button type="button" onClick={onAddPage} style={{ padding: '6px', background: '#2e7d32', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '10.5px', fontWeight: 'bold', cursor: 'pointer' }}>
+          + పేజీ ({totalPages})
+        </button>
+        <button type="button" onClick={onOpenSavedMasters} style={{ padding: '6px', background: '#37474f', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '10.5px', fontWeight: 'bold', cursor: 'pointer' }}>
+          సేవ్డ్ మాస్టర్స్ ({savedLayoutsCount})
+        </button>
+        <button type="button" onClick={onOpenPdfModal} style={{ padding: '6px', background: '#e65100', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '10.5px', fontWeight: 'bold', cursor: 'pointer' }}>
+          PDF ఎగుమతి
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default LeftToolPanel;
