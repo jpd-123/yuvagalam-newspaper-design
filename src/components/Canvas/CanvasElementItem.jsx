@@ -144,3 +144,84 @@ export default function CanvasElementItem({
     );
   }
   
+  const overlappingImages = isGrid
+    ? canvasElements.filter((other) => (other.type === 'PICTURE' || other.type === 'CIRCLE_PHOTO') && !other.isAutoMasthead && other.id !== el.id && (other.x || 0) < clampedX + clampedW && (other.x || 0) + (other.width || 0) > clampedX && (other.y || 0) < clampedY + clampedH && (other.y || 0) + (other.height || 0) > clampedY)
+    : [];
+
+  const imgSrc = el.imageUrl || el.src || '';
+
+  return (
+    <div
+      onMouseDown={(e) => {
+        if (selectedShape) return;
+        if (activeTool === 'POINTER') { e.stopPropagation(); startDragAtClientPoint(e.clientX, e.clientY, e.currentTarget); return; }
+        if (activeTool === 'TEXT') { e.stopPropagation(); onSelectElement && onSelectElement(el.id); if (isTextEditableBox) { setEditingId(el.id); setTimeout(() => editableRefs.current[el.id]?.focus(), 10); } }
+      }}
+      onTouchStart={(e) => {
+        if (selectedShape || activeTool !== 'POINTER') return;
+        const touch = e.touches?.[0];
+        if (!touch) return;
+        e.stopPropagation();
+        startDragAtClientPoint(touch.clientX, touch.clientY, e.currentTarget);
+      }}
+      onClick={(e) => {
+        if (selectedShape) return;
+        e.stopPropagation();
+        onSelectElement && onSelectElement(el.id);
+        if (activeTool === 'POINTER') setEditingId(null);
+        else if (activeTool === 'TEXT' && isTextEditableBox) { setEditingId(el.id); setTimeout(() => editableRefs.current[el.id]?.focus(), 10); }
+      }}
+      style={{
+        position: 'absolute', left: clampedX + 'px', top: clampedY + 'px', width: clampedW + 'px',
+        height: computedHeight + 'px', minHeight: computedHeight + 'px', maxWidth: (pageMaxW - clampedX - 16) + 'px',
+        border: isSelected ? '1.5px solid #1976d2' : gridBorderStyle,
+        background: isPhoto ? (el.isAutoMasthead ? '#ffffff' : 'transparent') : (el.bgColor || 'transparent'),
+        color: el.color || '#000',
+        borderRadius: (el.type === 'CIRCLE' || el.type === 'CIRCLE_PHOTO') ? '50%' : (el.type === 'OVAL' ? '50% / 30%' : '0px'),
+        padding: '0px', margin: '0px', boxSizing: 'border-box',
+        touchAction: activeTool === 'POINTER' && !selectedShape ? 'none' : 'pan-x pan-y',
+        cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' && isTextEditableBox ? 'text' : (activeTool === 'POINTER' ? 'move' : 'default')),
+        zIndex: el.isAutoMasthead ? 25 : (isPhoto ? 18 : (isHeader ? 8 : 4)),
+        overflow: (!isPageOne && isGrid) ? 'visible' : 'hidden', userSelect: 'text'
+      }}
+    >
+      {isSelected && !el.isAutoMasthead && (
+        <div onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', top: '-22px', right: '0px', display: 'flex', gap: '3px', zIndex: 80 }}>
+          {isGrid && (
+            <button type="button" onClick={() => handleGridModelSwitch(el.type === 'DOUBLE_COL' ? 'SINGLE_COL' : 'DOUBLE_COL')} style={{ background: '#1565c0', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '9px', padding: '1px 5px', cursor: 'pointer' }}>
+              {el.type === 'DOUBLE_COL' ? '1C' : '2C'}
+            </button>
+          )}
+          {onDeleteElement && (
+            <button type="button" onClick={() => onDeleteElement(el.id)} style={{ background: '#c0392b', color: '#fff', border: 'none', borderRadius: '2px', fontSize: '9px', padding: '1px 5px', cursor: 'pointer' }}>✕</button>
+          )}
+        </div>
+      )}
+
+      {isPhoto ? (
+        <div style={{ width: '100%', height: '100%', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          {imgSrc ? (
+            <img
+              src={imgSrc}
+              alt={el.alt || 'లోగో'}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: el.objectFit || (el.isAutoMasthead ? 'contain' : 'cover'),
+                objectPosition: 'center',
+                transform: el.isAutoMasthead ? 'none' : `scale(${currentZoom}) translateY(${currentOffsetY}px)`,
+                display: 'block',
+                pointerEvents: 'none'
+              }}
+            />
+          ) : (
+            <span style={{ fontSize: '11px', color: '#888' }}>ఫోటో / లోగో</span>
+          )}
+          {onImageFileChange && !el.isAutoMasthead && (
+            <label onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', bottom: '2px', right: '2px', background: 'rgba(0,0,0,0.7)', color: '#fff', fontSize: '9px', padding: '1px 4px', borderRadius: '2px', cursor: 'pointer' }}>
+              📷 <input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => e.target.files?.[0] && onImageFileChange(e, el)} />
+            </label>
+          )}
+        </div>
+      ) : (
+      
