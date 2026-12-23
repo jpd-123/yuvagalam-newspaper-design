@@ -33,6 +33,12 @@ export default function PageCanvas({
   const [editingId, setEditingId] = useState(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
 
+  const recordPointer = (clientX, clientY) => {
+    if (typeof window !== 'undefined' && Number.isFinite(clientX) && Number.isFinite(clientY)) {
+      window.__lastPointerClient = { x: clientX, y: clientY };
+    }
+  };
+
   const clearDragSession = () => {
     if (holdTimerRef.current) {
       clearTimeout(holdTimerRef.current);
@@ -85,6 +91,7 @@ export default function PageCanvas({
     window.addEventListener('SATHVIKA_APPLY_FORMAT', onFormat);
     return () => window.removeEventListener('SATHVIKA_APPLY_FORMAT', onFormat);
   }, [selectedElementId, editingId, onUpdateElement, canvasElements]);
+
   const clampElementToPaper = (el) => {
     const safeX = Math.max(20, Math.min(innerRightLimit - 70, el.x || 20));
     const maxW = Math.max(70, innerRightLimit - safeX);
@@ -136,20 +143,19 @@ export default function PageCanvas({
   };
 
   const updateElementPositionOrSize = (clientX, clientY) => {
+    recordPointer(clientX, clientY);
     if (!canvasRef.current || activeTool === 'TEXT' || selectedShape) return;
 
     if (dragSessionRef.current && !resizingId) {
       const sess = dragSessionRef.current;
       const movedPx = Math.hypot(clientX - sess.startClientX, clientY - sess.startClientY);
 
-      // హోల్డ్ టైమ్ పూర్తి కాకముందే వేలు వేగంగా జారితే అది స్క్రోల్/టచ్ — డ్రాగ్ కాదు
       if (!sess.holdReady && movedPx > 14 && (Date.now() - sess.startedAt) < HOLD_DELAY_MS) {
         clearDragSession();
         setDraggingId(null);
         return;
       }
 
-      // ఒత్తి పట్టిన తర్వాత కనీసం 8px కదిలితేనే డ్రాగ్ యాక్టివ్ అవుతుంది (టచ్ చేసిన చోటుకే జంప్ అవ్వదు)
       if (sess.holdReady && !sess.dragActive && movedPx >= DRAG_START_THRESHOLD_PX) {
         sess.dragActive = true;
         setDraggingId(sess.id);
@@ -217,6 +223,11 @@ export default function PageCanvas({
 
   return (
     <div
+      onMouseDown={(e) => recordPointer(e.clientX, e.clientY)}
+      onTouchStart={(e) => {
+        const t = e.touches?.[0];
+        if (t) recordPointer(t.clientX, t.clientY);
+      }}
       onMouseMove={handleMouseMove}
       onMouseUp={stopDragOrResize}
       onTouchMove={handleTouchMove}
@@ -244,7 +255,12 @@ export default function PageCanvas({
         <div
           ref={canvasRef}
           onClick={(e) => {
-            if (selectedShape) { if (onCanvasClick) onCanvasClick(e); if (onClearShape) onClearShape(); return; }
+            recordPointer(e.clientX, e.clientY);
+            if (selectedShape) {
+              if (onCanvasClick) onCanvasClick(e);
+              if (onClearShape) onClearShape();
+              return;
+            }
             if (activeTool === 'TEXT' || editingId !== null) return;
             if (activeTool === 'POINTER') setEditingId(null);
             if (onCanvasClick) onCanvasClick(e);
@@ -305,4 +321,4 @@ export default function PageCanvas({
       </div>
     </div>
   );
-                                       }
+}
