@@ -225,3 +225,72 @@ export default function CanvasElementItem({
         </div>
       ) : (
       
+        <div style={{ height: '100%', maxWidth: '100%', position: 'relative', padding: isHeader ? '2px 5px' : topOffsetForNewsText + 'px 6px 4px 6px', boxSizing: 'border-box', textAlign: el.textAlign || (isGrid ? 'justify' : 'left'), textJustify: 'inter-word', lineHeight: isHeader ? '1.35' : '1.4', overflow: (!isPageOne && isGrid) ? 'visible' : 'hidden' }}>
+          {overlappingImages.map((imgEl) => {
+            const relLeft = (imgEl.x || 0) - clampedX;
+            const floatSide = el.type === 'L_SHAPE' ? 'left' : (el.type === 'L_SHAPE_OPP' ? 'right' : (relLeft > clampedW / 2 ? 'right' : 'left'));
+            return <div key={'wrap-' + imgEl.id} style={{ float: floatSide, width: Math.min(imgEl.width || 120, clampedW * 0.65) + 'px', height: Math.min(imgEl.height || 100, effectiveHeight * 0.8) + 'px', pointerEvents: 'none' }} />;
+          })}
+          <div
+            ref={(node) => { if (editableRefs) editableRefs.current[el.id] = node; }}
+            contentEditable={!selectedShape && activeTool === 'TEXT'}
+            suppressContentEditableWarning={true}
+            onMouseDown={(e) => { if (!selectedShape && activeTool === 'TEXT') { e.stopPropagation(); onSelectElement && onSelectElement(el.id); setEditingId(el.id); } }}
+            onClick={(e) => { if (!selectedShape && activeTool === 'TEXT') { e.stopPropagation(); onSelectElement && onSelectElement(el.id); setEditingId(el.id); saveCurrentSelection && saveCurrentSelection(); e.currentTarget.focus(); } }}
+            onPaste={(e) => {
+              const pastedText = (e.clipboardData || window.clipboardData).getData('text/plain') || '';
+              if (el.singleLine || isHeadline) {
+                e.preventDefault();
+                const cleanSingleLine = pastedText.replace(/\s+/g, ' ').trim();
+                e.currentTarget.innerText = cleanSingleLine;
+                const autoSize = calculateSingleLineFontSize(cleanSingleLine, clampedW, isSubHeadline);
+                e.currentTarget.style.fontSize = autoSize + 'pt';
+                onUpdateElement && onUpdateElement(el.id, { text: cleanSingleLine, fontSize: autoSize, manualFontSize: false });
+              }
+            }}
+            onInput={(e) => {
+              const currentText = e.currentTarget.innerText || '';
+              if (el.singleLine) {
+                const autoSize = calculateSingleLineFontSize(currentText, clampedW, isSubHeadline);
+                e.currentTarget.style.fontSize = autoSize + 'pt';
+              }
+              if (isSubHeadline && onUpdateElement) {
+                const nextH = Math.max(30, estimateSubHeadlineLines(currentText, clampedW, activePtSize) * Math.max(18, Math.round(activePtSize * 1.35)) + 10);
+                if (nextH !== el.height) onUpdateElement(el.id, { height: nextH });
+              }
+            }}
+            onMouseUp={() => saveCurrentSelection && saveCurrentSelection()}
+            onKeyUp={() => saveCurrentSelection && saveCurrentSelection()}
+            onBlur={(e) => {
+              saveCurrentSelection && saveCurrentSelection();
+              const nextVal = e.currentTarget.innerText;
+              if (onUpdateElement && typeof nextVal === 'string') {
+                const patch = { text: nextVal };
+                if (isSubHeadline) patch.height = Math.max(30, estimateSubHeadlineLines(nextVal, clampedW, activePtSize) * Math.max(18, Math.round(activePtSize * 1.35)) + 10);
+                onUpdateElement(el.id, patch);
+              }
+            }}
+            style={{
+              width: '100%', maxWidth: '100%', minHeight: '100%', margin: 0, padding: '1px 0', outline: 'none',
+              caretColor: '#000000', fontFamily: activeElFont, fontSize: activePtSize + 'pt', color: el.color || '#000',
+              fontWeight: elBoldCss.fontWeight, WebkitTextStroke: elBoldCss.webkitTextStroke, textShadow: effectiveTextShadow,
+              textDecoration: el.underline ? 'underline' : 'none', textAlign: el.textAlign || (isGrid ? 'justify' : 'left'),
+              textJustify: 'inter-word', columnCount: el.type === 'DOUBLE_COL' ? 2 : 1, columnGap: el.type === 'DOUBLE_COL' ? '12px' : '0px',
+              lineHeight: isHeader ? '1.35' : '1.4', wordBreak: 'normal', overflowWrap: 'break-word',
+              cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' ? 'text' : 'move'),
+              userSelect: activeTool === 'TEXT' ? 'text' : 'none',
+              whiteSpace: el.whiteSpace || (isSubHeadline ? 'pre-line' : (isHeader ? 'nowrap' : 'normal')),
+              overflow: (!isPageOne && isGrid) ? 'visible' : 'hidden', textOverflow: isHeadline ? 'ellipsis' : 'clip'
+            }}
+          >
+            {flowResult.page1Content || (isHeadline ? 'హెడ్‌లైన్ ఇక్కడ టైప్ చేయండి...' : isSubHeadline ? 'సబ్-హెడ్‌లైన్ టైప్ చేయండి...' : el.type === 'DATE_LINE' ? new Date().toLocaleDateString('te-IN') : 'ఇక్కడ మీ వార్త టైప్ చేయండి...')}
+          </div>
+        </div>
+      )}
+
+      {isSelected && activeTool === 'POINTER' && !selectedShape && !isGrid && !el.isAutoMasthead && (
+        <div onMouseDown={(e) => { e.stopPropagation(); setResizingId && setResizingId(el.id); }} title="లాగి సైజ్ పెంచండి / తగ్గించండి" style={{ position: 'absolute', right: '-6px', bottom: '-6px', width: '12px', height: '12px', background: '#1976d2', border: '2px solid #fff', borderRadius: '50%', cursor: 'nwse-resize', zIndex: 60 }} />
+      )}
+    </div>
+  );
+}
