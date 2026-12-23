@@ -24,32 +24,6 @@ export function MasterPageSetupPanel({
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-import React, { useState } from 'react';
-
-export function MasterPageSetupPanel({
-  paperSize = 'BROADSHEET', onPageSizeChange = () => {},
-  pageCount = 1, onPageCountChange = () => {},
-  currentPage = 1, totalPages = 1, onSelectPage = () => {},
-  savedPagesMap = {}, logoEnabled = true, onToggleLogoEnabled = () => {},
-  mainLogoUrl = '', onUploadMainLogo = () => {}, onClearMainLogo = () => {},
-  onMoveMainLogo = () => {}, paperMeta = {}, onUpdatePaperMeta = () => {},
-  headerBarEnabled = true, onToggleHeaderBarEnabled = () => {},
-  footerBarEnabled = true, onToggleFooterBarEnabled = () => {},
-  onAddVerticalDividers = () => {}, guideLineCount = 4, onGuideLineCountChange = () => {},
-  showGuideLines = true, onToggleGuideLines = () => {},
-  pendingGridPlacement = false, onArmNewsGridPlacement = () => {},
-  hasSelectedElement = false, onResizeSelectedElement = () => {},
-  onSaveCurrentPageAndNext = () => {}, onSaveFinalMasterDesign = () => {},
-  onClose = () => {}, compact = false
-}) {
-  const [statusNote, setStatusNote] = useState('');
-  const activeCount = Math.max(1, Number(pageCount || totalPages) || 1);
-  const savedCount = Object.values(savedPagesMap || {}).filter(Boolean).length;
-
-  const handleLogoFile = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
     reader.onload = (ev) => {
       if (typeof ev.target?.result === 'string') {
         onUploadMainLogo(ev.target.result);
