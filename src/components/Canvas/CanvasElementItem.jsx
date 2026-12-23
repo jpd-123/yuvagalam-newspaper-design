@@ -86,3 +86,61 @@ export default function CanvasElementItem({
   const topOffsetForNewsText = isGrid && hasLinkedHeaders ? Math.max(4, Math.min(180, headersBottom - clampedY + 4)) : 4;
   const effectiveHeight = isGrid && hasLinkedHeaders ? Math.max(80, clampedY + clampedH - headersBottom) : clampedH;
   
+  const elBoldCss = getBoldCssValues(
+    el.boldStyle || (isHeadline ? 'EXTRA_BOLD' : isSubHeadline ? 'MEDIUM_BOLD' : 'NORMAL')
+  );
+
+  const autoHeaderShadow = isHeadline
+    ? '1px 1px 2px rgba(0, 0, 0, 0.38), 0 0 1px rgba(0, 0, 0, 0.28)'
+    : isSubHeadline ? '0 1px 1.5px rgba(0, 0, 0, 0.32)' : 'none';
+
+  const effectiveTextShadow = el.hasTextShadow === false
+    ? elBoldCss.textShadow || 'none'
+    : combineTextShadows(elBoldCss.textShadow, el.textShadow || autoHeaderShadow);
+
+  const flowResult = isGrid && isPageOne && el.text
+    ? handleTextFlow(el.text, effectiveHeight, activePtSize, 1)
+    : { page1Content: el.text };
+
+  const currentZoom = el.photoZoom || 1;
+  const currentOffsetY = el.photoOffsetY || 0;
+  const computedHeight = isHeadline
+    ? Math.max(36, clampedH || 40)
+    : isSubHeadline ? Math.max(30, dynamicSubHeadlineH || clampedH || 32) : clampedH;
+
+  const gridBorderStyle = el.type === 'DOUBLE_COL'
+    ? '1px solid #888'
+    : (el.type === 'L_SHAPE' || el.type === 'L_SHAPE_OPP')
+      ? '1px solid #666'
+      : (isGrid && !hasLinkedHeaders ? '1px dashed #bbb' : 'none');
+
+  const handleGridModelSwitch = (nextType) => {
+    if (!onUpdateElement) return;
+    const nextWidth = nextType === 'SINGLE_COL'
+      ? Math.max(180, Math.min(pageMaxW - 40, clampedW))
+      : Math.max(320, Math.min(pageMaxW - 40, clampedW));
+    const nextX = Math.max(20, Math.min(pageMaxW - nextWidth - 20, clampedX));
+    onUpdateElement(el.id, { type: nextType, width: nextWidth, x: nextX });
+  };
+
+  const startDragAtClientPoint = (clientX, clientY, targetNode) => {
+    if (typeof window !== 'undefined') window.__lastPointerClient = { x: clientX, y: clientY };
+    if (onSelectElement) onSelectElement(el.id);
+    setEditingId(null);
+    if (targetNode) {
+      const rect = targetNode.getBoundingClientRect();
+      setDragOffset({ x: clientX - rect.left, y: clientY - rect.top });
+    }
+    if (setDraggingId) setDraggingId(el.id);
+  };
+
+  if (isDivider) {
+    return (
+      <div
+        onMouseDown={(e) => { if (!selectedShape && activeTool === 'POINTER') { e.stopPropagation(); startDragAtClientPoint(e.clientX, e.clientY, e.currentTarget); } }}
+        onClick={(e) => { if (!selectedShape) { e.stopPropagation(); onSelectElement && onSelectElement(el.id); } }}
+        style={{ position: 'absolute', left: clampedX + 'px', top: clampedY + 'px', width: clampedW + 'px', height: Math.max(2, clampedH) + 'px', background: el.color || '#1565c0', outline: isSelected ? '1.5px solid #ff9f43' : 'none', cursor: 'move', zIndex: el.isGuideLine ? 2 : 6 }}
+      />
+    );
+  }
+  
