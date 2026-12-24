@@ -87,3 +87,152 @@ export default function CanvasElementItem({
   const clampedH = autoExpandedHeight;
   const topOffsetForNewsText = isGrid && hasLinkedHeaders ? Math.max(4, Math.min(180, headersBottom - clampedY + 4)) : 4;
   const effectiveHeight = isGrid && hasLinkedHeaders ? Math.max(80, clampedY + clampedH - headersBottom) : clampedH;
+  const elBoldCss = getBoldCssValues(
+    el.boldStyle || (isHeadline ? 'EXTRA_BOLD' : isSubHeadline ? 'MEDIUM_BOLD' : 'NORMAL')
+  );
+
+  const autoHeaderShadow = isHeadline
+    ? '1px 1px 2px rgba(0, 0, 0, 0.38), 0 0 1px rgba(0, 0, 0, 0.28)'
+    : isSubHeadline ? '0 1px 1.5px rgba(0, 0, 0, 0.32)' : 'none';
+
+  const effectiveTextShadow = el.hasTextShadow === false
+    ? elBoldCss.textShadow || 'none'
+    : combineTextShadows(elBoldCss.textShadow, el.textShadow || autoHeaderShadow);
+
+  const flowResult = isGrid && isPageOne && el.text
+    ? handleTextFlow(el.text, effectiveHeight, activePtSize, 1)
+    : { page1Content: el.text };
+
+  const currentZoom = el.photoZoom || 1;
+  const currentOffsetY = el.photoOffsetY || 0;
+  const computedHeight = isHeadline
+    ? Math.max(36, clampedH || 40)
+    : isSubHeadline ? Math.max(30, dynamicSubHeadlineH || clampedH || 32) : clampedH;
+
+  const gridBorderStyle = el.type === 'DOUBLE_COL'
+    ? '1px solid #888'
+    : (el.type === 'L_SHAPE' || el.type === 'L_SHAPE_OPP')
+      ? '1px solid #666'
+      : (isGrid && !hasLinkedHeaders ? '1px dashed #bbb' : 'none');
+
+  const startDragAtClientPoint = (clientX, clientY, targetNode) => {
+    if (typeof window !== 'undefined') window.__lastPointerClient = { x: clientX, y: clientY };
+    if (onSelectElement) onSelectElement(el.id);
+    setEditingId && setEditingId(null);
+    if (targetNode) {
+      const rect = targetNode.getBoundingClientRect();
+      setDragOffset && setDragOffset({ x: clientX - rect.left, y: clientY - rect.top });
+    }
+    setDraggingId && setDraggingId(el.id);
+  };
+
+  if (isDivider) {
+    if (el.hideOnPdfExport && el.isPrintingPdf) return null;
+    const isTwinGuide = Boolean(el.isGuideLine);
+    return (
+      <div
+        onMouseDown={(e) => {
+          if (!selectedShape && activeTool === 'POINTER') {
+            e.stopPropagation();
+            startDragAtClientPoint(e.clientX, e.clientY, e.currentTarget);
+          }
+        }}
+        onClick={(e) => {
+          if (!selectedShape) {
+            e.stopPropagation();
+            onSelectElement && onSelectElement(el.id);
+          }
+        }}
+        style={{
+          position: 'absolute',
+          left: clampedX + 'px',
+          top: clampedY + 'px',
+          width: isTwinGuide ? '7px' : Math.max(1, clampedW) + 'px',
+          height: Math.max(2, clampedH) + 'px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          background: isTwinGuide ? 'transparent' : (el.color || '#1565c0'),
+          outline: isSelected ? '1.5px solid #ff9f43' : 'none',
+          cursor: 'move',
+          pointerEvents: isTwinGuide ? 'none' : 'auto',
+          zIndex: el.isGuideLine ? 2 : 6
+        }}
+      >
+        {isTwinGuide && (
+          <>
+            <span style={{ width: '1px', height: '100%', background: '#90a4ae', display: 'block' }} />
+            <span style={{ width: '1px', height: '100%', background: '#90a4ae', display: 'block' }} />
+          </>
+        )}
+      </div>
+    );
+  }
+
+  const overlappingImages = isGrid
+    ? canvasElements.filter((other) => (other.type === 'PICTURE' || other.type === 'CIRCLE_PHOTO') && !other.isAutoMasthead && other.id !== el.id && (other.x || 0) < clampedX + clampedW && (other.x || 0) + (other.width || 0) > clampedX && (other.y || 0) < clampedY + clampedH && (other.y || 0) + (other.height || 0) > clampedY)
+    : [];
+
+  const imgSrc = el.imageUrl || el.src || '';
+
+  return (
+    <div
+      onMouseDown={(e) => {
+        if (selectedShape) return;
+        if (activeTool === 'POINTER') { e.stopPropagation(); startDragAtClientPoint(e.clientX, e.clientY, e.currentTarget); return; }
+        if (activeTool === 'TEXT') { e.stopPropagation(); onSelectElement && onSelectElement(el.id); if (isTextEditableBox) { setEditingId && setEditingId(el.id); setTimeout(() => editableRefs?.current?.[el.id]?.focus(), 10); } }
+      }}
+      onTouchStart={(e) => {
+        if (selectedShape || activeTool !== 'POINTER') return;
+        const touch = e.touches?.[0];
+        if (!touch) return;
+        e.stopPropagation();
+        startDragAtClientPoint(touch.clientX, touch.clientY, e.currentTarget);
+      }}
+      onClick={(e) => {
+        if (selectedShape) return;
+        e.stopPropagation();
+        onSelectElement && onSelectElement(el.id);
+        if (activeTool === 'POINTER') setEditingId && setEditingId(null);
+        else if (activeTool === 'TEXT' && isTextEditableBox) { setEditingId && setEditingId(el.id); setTimeout(() => editableRefs?.current?.[el.id]?.focus(), 10); }
+      }}
+      style={{
+        position: 'absolute', left: clampedX + 'px', top: clampedY + 'px', width: clampedW + 'px',
+        height: computedHeight + 'px', minHeight: computedHeight + 'px', maxWidth: (pageMaxW - clampedX - 16) + 'px',
+        border: isSelected ? '1.5px solid #1976d2' : gridBorderStyle,
+        background: isPhoto ? (el.isAutoMasthead ? '#ffffff' : 'transparent') : (el.bgColor || 'transparent'),
+        color: el.color || '#000',
+        borderRadius: (el.type === 'CIRCLE' || el.type === 'CIRCLE_PHOTO') ? '50%' : (el.type === 'OVAL' ? '50% / 30%' : '0px'),
+        padding: '0px', margin: '0px', boxSizing: 'border-box',
+        touchAction: activeTool === 'POINTER' && !selectedShape ? 'none' : 'pan-x pan-y',
+        cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' && isTextEditableBox ? 'text' : (activeTool === 'POINTER' ? 'move' : 'default')),
+        zIndex: el.isAutoMasthead ? 25 : (isPhoto ? 18 : (isHeader ? 8 : 4)),
+        overflow: (!isPageOne && isGrid) ? 'visible' : 'hidden', userSelect: 'text'
+      }}
+    >
+      {isPhoto ? (
+        <div style={{ width: '100%', height: '100%', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          {imgSrc ? (
+            <img
+              src={imgSrc}
+              alt={el.alt || 'లోగో'}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: el.objectFit || (el.isAutoMasthead ? 'contain' : 'cover'),
+                objectPosition: 'center',
+                transform: el.isAutoMasthead ? 'none' : `scale(${currentZoom}) translateY(${currentOffsetY}px)`,
+                display: 'block',
+                pointerEvents: 'none'
+              }}
+            />
+          ) : (
+            <span style={{ fontSize: '11px', color: '#888' }}>ఫోటో / లోగో</span>
+          )}
+          {onImageFileChange && !el.isAutoMasthead && (
+            <label onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', bottom: '2px', right: '2px', background: 'rgba(0,0,0,0.7)', color: '#fff', fontSize: '9px', padding: '1px 4px', borderRadius: '2px', cursor: 'pointer' }}>
+              📷 <input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => e.target.files?.[0] && onImageFileChange(e, el)} />
+            </label>
+          )}
+        </div>
+      ) : (
+      
