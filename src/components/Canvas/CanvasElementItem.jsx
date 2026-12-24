@@ -52,9 +52,10 @@ export default function CanvasElementItem({
   const isDivider = el.type === 'DIVIDER';
   const isTextEditableBox = !isPhoto && !isDivider;
 
-  const clampedX = Math.max(12, Math.min(pageMaxW - 60, el.x || 20));
+  const marginLock = isDivider ? 16 : 28;
+  const clampedX = Math.max(marginLock, Math.min(pageMaxW - 60, el.x || 28));
   const clampedY = Math.max(10, Math.min(pageMaxH - 30, el.y || 20));
-  const rawClampedW = Math.max(40, Math.min(pageMaxW - clampedX - 16, el.width || 240));
+  const rawClampedW = Math.max(40, Math.min(pageMaxW - clampedX - marginLock, el.width || 240));
   const rawClampedH = Math.max(20, Math.min(pageMaxH - clampedY - 16, el.height || 120));
 
   const activeElFont = el.fontFamily || selectedFont;
@@ -197,7 +198,7 @@ export default function CanvasElementItem({
       }}
       style={{
         position: 'absolute', left: clampedX + 'px', top: clampedY + 'px', width: clampedW + 'px',
-        height: computedHeight + 'px', minHeight: computedHeight + 'px', maxWidth: (pageMaxW - clampedX - 16) + 'px',
+        height: computedHeight + 'px', minHeight: computedHeight + 'px', maxWidth: (pageMaxW - clampedX - marginLock) + 'px',
         border: isSelected ? '1.5px solid #1976d2' : gridBorderStyle,
         background: isPhoto ? (el.isAutoMasthead ? '#ffffff' : 'transparent') : (el.bgColor || 'transparent'),
         color: el.color || '#000',
@@ -235,7 +236,6 @@ export default function CanvasElementItem({
           )}
         </div>
       ) : (
-      
         <div style={{ height: '100%', maxWidth: '100%', position: 'relative', padding: isHeader ? '2px 5px' : topOffsetForNewsText + 'px 6px 4px 6px', boxSizing: 'border-box', textAlign: el.textAlign || (isGrid ? 'justify' : 'left'), textJustify: 'inter-word', lineHeight: isHeader ? '1.35' : '1.4', overflow: (!isPageOne && isGrid) ? 'visible' : 'hidden' }}>
           {overlappingImages.map((imgEl) => {
             const relLeft = (imgEl.x || 0) - clampedX;
