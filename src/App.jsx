@@ -334,3 +334,121 @@ function NewspaperStudioApp() {
     );
   };
   
+  const handleAddExtraPage = () => {
+    const nextTotal = totalPages + 1;
+    setPageCount(nextTotal); setCurrentPage(nextTotal); setSelectedElementId(null);
+    setLogoEnabled(false);
+    if (isMobileView) { setShowMasterSetupPanel(false); setMobilePanel('CANVAS'); }
+  };
+
+  const scrollCanvasBy = (dx = 0, dy = 0) => {
+    if (pageRef.current) pageRef.current.scrollBy({ left: dx, top: dy, behavior: 'smooth' });
+  };
+
+  const handleSelectSinglePage = (pNum) => {
+    const nextP = Math.max(1, Math.min(totalPages, Number(pNum) || 1));
+    setCurrentPage(nextP);
+    setSelectedElementId(null);
+    if (nextP > 1) setLogoEnabled(false);
+    if (isMobileView && !showMasterSetupPanel) setMobilePanel('CANVAS');
+  };
+
+  const handleNewMasterDesign = () => {
+    const hasElements = Object.values(pagesElements).some((arr) => Array.isArray(arr) && arr.length > 0);
+    if (hasElements && typeof window !== 'undefined' && !window.confirm('కొత్త మాస్టర్ లేఅవుట్ మొదలుపెట్టాలా?')) return;
+    setTopTabMode('new-master'); setShowSavedMastersPanel(false); setShowMobileUploadModal(false);
+    setShowMasterSetupPanel(true); setClippingDraft(null); setActiveMode('MASTER');
+    setSelectedMasterId(''); setPagesElements({}); setSavedPagesMap({});
+    setPendingGridPlacement(false); setLogoEnabled(true); setCurrentPage(1);
+    setSelectedElementId(null); setSelectedShape(null); setActiveTool(null);
+    clearAutoDraftFromStorage();
+    if (isMobileView) setMobilePanel('SETUP');
+  };
+
+  const handleTopPanelModeSelect = (mode) => {
+    if (mode === 'new-master') return handleNewMasterDesign();
+    setTopTabMode(mode);
+    if (isMobileView) setShowMasterSetupPanel(false);
+    if (mode === 'saved-layouts') { setShowMobileUploadModal(false); setShowSavedMastersPanel((p) => !p); }
+    else if (mode === 'mobile-upload') { setShowSavedMastersPanel(false); setShowMobileUploadModal((p) => !p); }
+  };
+
+  const handleExportJSON = () => {
+    const res = exportLayoutAsJsonFile({ paperSize, pageCount, currentPage, bgColor, textColor, selectedFont, fontSize, pagesElements, savedMasters, mainLogoUrl, mainLogoWidth, mainLogoHeight, paperMeta, guideLineCount, showGuideLines, lockSettings, savedPagesMap, logoEnabled, headerBarEnabled, footerBarEnabled });
+    if (!res.ok) alert(res.error);
+  };
+
+  const handleTriggerImportJSON = () => {
+    if (importFileInputRef.current) { importFileInputRef.current.value = ''; importFileInputRef.current.click(); }
+  };
+
+  const handleImportJSONFileChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const res = parseImportedLayoutJsonText(String(ev.target?.result || '{}'));
+      if (!res.ok) return alert(res.error);
+      const parsed = res.data;
+      if (parsed.paperSize) setPaperSize(parsed.paperSize);
+      if (parsed.pageCount) setPageCount(Number(parsed.pageCount) || 1);
+      if (parsed.currentPage) setCurrentPage(Number(parsed.currentPage) || 1);
+      if (parsed.bgColor) setBgColor(parsed.bgColor);
+      if (parsed.textColor) setTextColor(parsed.textColor);
+      if (parsed.selectedFont) setSelectedFont(parsed.selectedFont);
+      if (parsed.fontSize) setFontSize(Number(parsed.fontSize) || 9);
+      if (typeof parsed.mainLogoUrl === 'string') setMainLogoUrl(parsed.mainLogoUrl);
+      if (typeof parsed.mainLogoWidth === 'number') setMainLogoWidth(parsed.mainLogoWidth);
+      if (typeof parsed.mainLogoHeight === 'number') setMainLogoHeight(parsed.mainLogoHeight);
+      if (parsed.paperMeta && typeof parsed.paperMeta === 'object') setPaperMeta((prev) => ({ ...prev, ...parsed.paperMeta }));
+      if (parsed.pagesElements && typeof parsed.pagesElements === 'object') setPagesElements(parsed.pagesElements);
+      if (typeof parsed.guideLineCount === 'number') setGuideLineCount(parsed.guideLineCount);
+      if (typeof parsed.showGuideLines === 'boolean') setShowGuideLines(parsed.showGuideLines);
+      if (parsed.lockSettings && typeof parsed.lockSettings === 'object') setLockSettings((prev) => ({ ...prev, ...parsed.lockSettings }));
+      if (parsed.savedPagesMap && typeof parsed.savedPagesMap === 'object') setSavedPagesMap(parsed.savedPagesMap);
+      setSelectedElementId(null);
+      if (isMobileView) setMobilePanel('CANVAS');
+      alert('JSON డేటా విజయవంతంగా ఇంపోర్ట్ అయింది!');
+    };
+    reader.readAsText(file);
+  };
+
+  const handleSaveNamedMasterLayout = () => {
+    const defaultName = 'మాస్టర్ లేఅవుట్ ' + (savedMasters.length + 1);
+    const enteredName = typeof window !== 'undefined' ? window.prompt('ఈ మాస్టర్ లేఅవుట్‌కు ఒక పేరు పెట్టండి:', defaultName) : defaultName;
+    if (enteredName === null) return;
+    const record = createNamedMasterRecord({ name: enteredName, savedMastersCount: savedMasters.length, paperSize, pageCount, bgColor, selectedFont, pagesElements });
+    setSavedMasters((prev) => [record, ...prev]);
+    setSelectedMasterId(record.id);
+    if (isMobileView) { setShowMasterSetupPanel(false); setMobilePanel('CANVAS'); }
+    setTopTabMode('saved-layouts'); setShowSavedMastersPanel(true);
+    alert('"' + record.name + '" పేరుతో మాస్టర్ లేఅవుట్ సేవ్ అయింది!');
+  };
+
+  const handleSaveCurrentPageAndNext = () => {
+    setSavedPagesMap((prev) => ({ ...prev, [currentPage]: true }));
+    if (currentPage < totalPages) {
+      const nextPage = currentPage + 1;
+      setCurrentPage(nextPage);
+      setLogoEnabled(false);
+    }
+  };
+
+  const handleSaveFinalMasterDesign = () => {
+    setSavedPagesMap((prev) => ({ ...prev, [currentPage]: true }));
+    setPendingGridPlacement(false);
+    handleSaveNamedMasterLayout();
+    setShowMasterSetupPanel(false);
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+
+  const handleSelectSavedMaster = (masterObj) => {
+    if (!masterObj) return;
+    setSelectedMasterId(masterObj.id); setPaperSize(masterObj.paperSize || 'BROADSHEET');
+    setPageCount(masterObj.pageCount || 1); setBgColor(masterObj.bgColor || '#ffffff');
+    setSelectedFont(masterObj.selectedFont || 'Gidugu'); setPagesElements(masterObj.pagesElements || {});
+    setCurrentPage(1); setSelectedElementId(null); openDailyLayout(masterObj.id);
+    setActiveMode('DAILY'); setShowSavedMastersPanel(false);
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+  
