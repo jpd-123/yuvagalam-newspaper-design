@@ -191,3 +191,91 @@ export default function CanvasElementItem({
       </div>
     );
   }
+  const overlappingImages = isGrid
+    ? canvasElements.filter((other) => (other.type === 'PICTURE' || other.type === 'CIRCLE_PHOTO') && !other.isAutoMasthead && other.id !== el.id && (other.x || 0) < clampedX + clampedW && (other.x || 0) + (other.width || 0) > clampedX && (other.y || 0) < clampedY + clampedH && (other.y || 0) + (other.height || 0) > clampedY)
+    : [];
+
+  const imgSrc = el.imageUrl || el.src || '';
+  const footerParts = isFooterBar
+    ? String(el.text || '').split(/\s{2,}/).map((s) => s.trim()).filter(Boolean)
+    : [];
+
+  return (
+    <div
+      onMouseDown={(e) => {
+        if (selectedShape) return;
+        if (activeTool === 'POINTER') { e.stopPropagation(); startDragAtClientPoint(e.clientX, e.clientY, e.currentTarget); return; }
+        if (activeTool === 'TEXT') { e.stopPropagation(); onSelectElement && onSelectElement(el.id); if (isTextEditableBox) { setEditingId && setEditingId(el.id); setTimeout(() => editableRefs?.current?.[el.id]?.focus(), 10); } }
+      }}
+      onTouchStart={(e) => {
+        if (selectedShape || activeTool !== 'POINTER') return;
+        const touch = e.touches?.[0];
+        if (!touch) return;
+        e.stopPropagation();
+        startDragAtClientPoint(touch.clientX, touch.clientY, e.currentTarget);
+      }}
+      onClick={(e) => {
+        if (selectedShape) return;
+        e.stopPropagation();
+        onSelectElement && onSelectElement(el.id);
+        if (activeTool === 'POINTER') setEditingId && setEditingId(null);
+        else if (activeTool === 'TEXT' && isTextEditableBox) { setEditingId && setEditingId(el.id); setTimeout(() => editableRefs?.current?.[el.id]?.focus(), 10); }
+      }}
+      style={{
+        position: 'absolute', left: clampedX + 'px', top: clampedY + 'px', width: clampedW + 'px',
+        height: computedHeight + 'px', minHeight: computedHeight + 'px', maxWidth: (pageMaxW - clampedX - marginLock) + 'px',
+        border: isSelected ? '1.5px solid #1976d2' : gridBorderStyle,
+        background: isPhoto ? (el.isAutoMasthead ? '#ffffff' : 'transparent') : (el.bgColor || 'transparent'),
+        color: el.color || '#000',
+        borderRadius: (el.type === 'CIRCLE' || el.type === 'CIRCLE_PHOTO') ? '50%' : (el.type === 'OVAL' ? '50% / 30%' : '0px'),
+        padding: '0px', margin: '0px', boxSizing: 'border-box',
+        touchAction: activeTool === 'POINTER' && !selectedShape ? 'none' : 'pan-x pan-y',
+        cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' && isTextEditableBox ? 'text' : (activeTool === 'POINTER' ? 'move' : 'default')),
+        zIndex: el.isAutoMasthead ? 25 : (isPhoto ? 18 : (isHeader ? 8 : 4)),
+        overflow: (!isPageOne && isGrid) ? 'visible' : 'hidden', userSelect: 'text'
+      }}
+    >
+      {isPhoto ? (
+        <div style={{ width: '100%', height: '100%', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+          {imgSrc ? (
+            <img
+              src={imgSrc}
+              alt={el.alt || 'లోగో'}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: el.objectFit || (el.isAutoMasthead ? 'contain' : 'cover'),
+                objectPosition: 'center',
+                transform: el.isAutoMasthead ? 'none' : `scale(${currentZoom}) translateY(${currentOffsetY}px)`,
+                display: 'block',
+                pointerEvents: 'none'
+              }}
+            />
+          ) : (
+            <span style={{ fontSize: '11px', color: '#888' }}>ఫోటో / లోగో</span>
+          )}
+          {onImageFileChange && !el.isAutoMasthead && (
+            <label onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', bottom: '2px', right: '2px', background: 'rgba(0,0,0,0.7)', color: '#fff', fontSize: '9px', padding: '1px 4px', borderRadius: '2px', cursor: 'pointer' }}>
+              📷 <input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => e.target.files?.[0] && onImageFileChange(e, el)} />
+            </label>
+          )}
+        </div>
+      ) : (
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            maxWidth: '100%',
+            position: 'relative',
+            display: isFooterBar ? 'flex' : 'block',
+            justifyContent: isFooterBar ? 'space-between' : undefined,
+            alignItems: isFooterBar ? 'center' : undefined,
+            padding: isFooterBar ? '0 8px' : (isHeader ? '2px 5px' : topOffsetForNewsText + 'px 6px 4px 6px'),
+            boxSizing: 'border-box',
+            textAlign: el.textAlign || (isGrid ? 'justify' : 'left'),
+            textJustify: 'inter-word',
+            lineHeight: isHeader ? '1.35' : '1.4',
+            overflow: (!isPageOne && isGrid) ? 'visible' : 'hidden'
+          }}
+        >
+        
