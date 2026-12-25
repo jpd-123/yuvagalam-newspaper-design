@@ -76,6 +76,52 @@ export function computeFiveTouchResizeWidth({
   return Math.max(40, Math.min(maxRightX - safeStartX, Math.round(nextEndX - safeStartX)));
 }
 
+export function computeMirrorExpandLeft({
+  x,
+  curW,
+  dw,
+  guideLineCount = 4,
+  rawPaperWidth = 820
+}) {
+  const { marginX, maxRightX, boxes } = getColumnBoxes({ rawPaperWidth, guideLineCount });
+  const safeCurW = Math.max(40, curW || 120);
+  const fixedRightX = Math.max(marginX + safeCurW, Math.min(maxRightX, (x || marginX) + safeCurW));
+  const dir = dw >= 0 ? 1 : -1;
+
+  // ప్రస్తుత బాక్స్ ఇండెక్స్ (కుడి అంచు ఆధారంగా)
+  let curIdx = 0;
+  let bestDist = Infinity;
+  boxes.forEach((b, i) => {
+    const d = Math.abs(b.right - fixedRightX);
+    if (d < bestDist) {
+      bestDist = d;
+      curIdx = i;
+    }
+  });
+
+  const stopsLeft = boxes
+    .slice(0, curIdx + 1)
+    .map((b) => b.left)
+    .reverse();
+  stopsLeft.push(marginX);
+
+  const curLeftX = fixedRightX - safeCurW;
+
+  if (dir > 0) {
+    // ప్రతి W+ క్లిక్‌కు ఎడమవైపు తదుపరి బాక్స్ ఎడమ గీత వరకు సాగుతుంది
+    const nextLeft = stopsLeft.find((l) => l < curLeftX - 4) ?? marginX;
+    const nextX = Math.max(marginX, Math.min(fixedRightX - 40, Math.round(nextLeft)));
+    return { x: nextX, width: Math.max(40, Math.round(fixedRightX - nextX)) };
+  } else {
+    // ప్రతి W- క్లిక్‌కు కుడివైపు (అసలు బాక్స్ వెడల్పు వరకు) తగ్గుతుంది
+    const minW = boxes[curIdx]?.width || 80;
+    const maxLeft = fixedRightX - minW;
+    const prevLefts = stopsLeft.filter((l) => l > curLeftX + 4 && l <= maxLeft);
+    const nextX = prevLefts.length ? prevLefts[0] : maxLeft;
+    return { x: nextX, width: Math.max(minW, Math.round(fixedRightX - nextX)) };
+  }
+}
+
 export function buildVerticalDividerElements({
   pNum = 1,
   cols = 7,
@@ -226,4 +272,3 @@ export function pushDownOverlappingGrids(els, gap = 14) {
     return parentShift ? { ...item, y: (item.y || 0) + parentShift } : item;
   });
 }
-
