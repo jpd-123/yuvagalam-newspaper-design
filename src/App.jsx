@@ -783,3 +783,66 @@ function NewspaperStudioApp() {
           </PanelGuard>
         )}
         
+        {!showMasterSetupPanel && (!isMobileView || mobilePanel === 'TOOLS') && (
+          <PanelGuard label="లెఫ్ట్ సైడ్ ప్యానెల్">
+            <div style={{ height: isMobileView ? '100%' : 'auto', overflowY: 'auto' }}>
+              <LeftToolPanel
+                isMobileView={isMobileView} activeTool={activeTool} selectedShape={selectedShape} selectedElement={selectedElementObj}
+                totalPages={totalPages} savedLayoutsCount={savedMasters.length}
+                lockSettings={lockSettings} onToggleLockSetting={handleToggleLockSetting}
+                onAddPage={handleAddExtraPage}
+                onOpenSavedMasters={() => { setShowMasterSetupPanel(false); setShowSavedMastersPanel(true); if (isMobileView) setMobilePanel('CANVAS'); }}
+                onOpenPdfModal={() => setShowPdfModal(true)} onSelectTool={setActiveTool} onSelectShape={handleSelectShapeWithContext}
+                onClearSelection={() => setSelectedElementId(null)} onUpdateSelectedElement={(patch) => selectedElementId && handleUpdateSingleElement(selectedElementId, patch)}
+                onAutoPageSetup={() => {}} onMirrorGridSetupFromPageTwo={() => {}}
+              />
+            </div>
+          </PanelGuard>
+        )}
+
+        {(showMasterSetupPanel || !isMobileView || mobilePanel === 'CANVAS') && (
+          <div ref={pageRef} style={{ flex: 1, minWidth: 0, minHeight: 0, overflow: 'auto', background: '#3a3a3a', padding: '6px' }}>
+            <div style={{ color: '#ffcc80', fontSize: '12px', fontWeight: 'bold', marginBottom: '4px' }}>పేజీ {currentPage} / {totalPages} ({paperDisplayName})</div>
+            <div style={{ width: `${Math.round(rawPaperWidth * effectiveScale)}px`, minHeight: `${Math.round(rawPaperHeight * effectiveScale)}px`, position: 'relative' }}>
+              <div style={{ width: `${rawPaperWidth}px` }}>
+                <PageCanvas
+                  pageNumber={currentPage} bgColor={bgColor} selectedFont={selectedFont} dimensions={dimensions} scale={effectiveScale}
+                  onCanvasClick={(e) => handleCanvasClickOnPage(e, currentPage)} canvasElements={currentCanvasElements}
+                  onUpdateElement={(elId, patch) => updateElementsOnPage(currentPage, (els) => {
+                    const updated = els.map((el) => el.id === elId ? clampElementToPageBounds({ ...el, ...patch }, lockOpts) : el);
+                    return (patch && ('y' in patch || 'height' in patch)) ? pushDownOverlappingGrids(updated, 14) : updated;
+                  })}
+                  onDeleteElement={(id) => { updateElementsOnPage(currentPage, (els) => els.filter((el) => el.id !== id)); if (selectedElementId === id) setSelectedElementId(null); }}
+                  selectedElementId={selectedElementId} onSelectElement={handleSelectElement} fontSize={activeDisplayFontSize}
+                  isMasterDesignMode={activeMode === 'MASTER'} activeTool={activeTool || 'POINTER'} selectedShape={selectedShape}
+                  onClearShape={() => setSelectedShape(null)} isMobileView={isMobileView}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {!isMobileView && (
+          <PanelGuard label="రైట్ స్టైల్ ప్యానెల్"><div style={{ overflowY: 'auto' }}>{renderRightStylePanelContent()}</div></PanelGuard>
+        )}
+      </div>
+
+      {!isSetupFocusView && (
+        <BottomStyleBar
+          activeTool={activeTool || 'POINTER'} selectedElementId={selectedElementId}
+          onBoldStyle={(v) => selectedElementId && handleUpdateSingleElement(selectedElementId, { boldStyle: v })}
+          onUnderline={() => selectedElementId && handleUpdateSingleElement(selectedElementId, { underline: !selectedElementObj?.underline })}
+          onAlign={(a) => selectedElementId && handleUpdateSingleElement(selectedElementId, { textAlign: a === 'justifyCenter' ? 'center' : a === 'justifyRight' ? 'right' : 'left' })}
+        />
+      )}
+
+      {showPdfModal && (
+        <ExportPdfModal onClose={() => setShowPdfModal(false)} pagesElements={pagesElements} paperSize={paperSize} bgColor={bgColor} selectedFont={selectedFont} />
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  return <PanelGuard label="మెయిన్ యాప్"><NewspaperStudioApp /></PanelGuard>;
+}
