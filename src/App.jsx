@@ -679,3 +679,107 @@ function NewspaperStudioApp() {
     />
   );
   
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh', overflowX: 'clip', background: '#1e1e1e' }}>
+      <input ref={importFileInputRef} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={handleImportJSONFileChange} />
+
+      {!isSetupFocusView && (
+        <PanelGuard label="టాప్ ప్యానెల్">
+          <TopPanel
+            activeMode={topTabMode} onSelectMode={handleTopPanelModeSelect} savedLayoutsCount={savedMasters.length}
+            isMobileView={isMobileView}
+            activeMobileSection={topTabMode === 'tools-grids' ? 'tools-grids' : topTabMode === 'right-panel' ? 'right-panel' : topTabMode === 'white-paper' ? 'white-paper' : ''}
+            onSelectMobileSection={(sec) => { setTopTabMode(sec); if (isMobileView) setShowMasterSetupPanel(false); setShowSavedMastersPanel(false); setShowMobileUploadModal(false); if (sec === 'white-paper') setMobilePanel('CANVAS'); else if (sec === 'tools-grids') setMobilePanel('TOOLS'); else if (sec === 'right-panel') setMobilePanel('STYLE'); }}
+            renderMobileRightPanelContent={renderRightStylePanelContent} onExportJSON={handleExportJSON} onImportJSON={handleTriggerImportJSON}
+          />
+        </PanelGuard>
+      )}
+
+      <div style={{ background: '#1c1c1c', color: '#ddd', padding: '6px 10px', borderBottom: '1px solid #333', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '11px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span>పేపర్: <strong style={{ color: '#ffcc80' }}>{paperDisplayName}</strong> | మొత్తం: <strong style={{ color: '#80cbc4' }}>{totalPages}</strong> | పేజీ <strong>{currentPage}</strong></span>
+          <div style={{ display: 'flex', gap: '5px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button type="button" onClick={() => setShowMasterSetupPanel((prev) => { const next = !prev; if (isMobileView) setMobilePanel(next ? 'SETUP' : 'CANVAS'); return next; })} style={{ padding: '3px 9px', background: showMasterSetupPanel ? '#ef6c00' : '#37474f', color: '#fff', border: '1px solid #ffcc80', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}>📐 పేజీ సెటప్</button>
+            {!isSetupFocusView && (
+              <button type="button" onClick={() => { if (isMobileView) setMobilePanel('CANVAS'); setScrollFocusMode((p) => !p); }} style={{ padding: '3px 8px', background: scrollFocusMode ? '#2e7d32' : '#424242', color: '#fff', border: '1px solid #90caf9', borderRadius: '3px', cursor: 'pointer', fontWeight: 'bold' }}>↕↔ స్క్రోల్/జూమ్</button>
+            )}
+            <button type="button" onClick={() => setZoomBoost((z) => Math.max(-0.5, +(z - 0.15).toFixed(2)))}>-</button>
+            <span>{Math.round(effectiveScale * 100)}%</span>
+            <button type="button" onClick={() => setZoomBoost((z) => Math.min(2.0, +(z + 0.15).toFixed(2)))}>+</button>
+            <button type="button" onClick={() => setZoomBoost(0)}>Fit</button>
+            {isSetupFocusView && (
+              <>
+                <button type="button" onClick={() => alignGridsInColumn('LEFT')} style={{ padding: '3px 7px', background: '#263238', color: '#7bed9f', border: '1px solid #7bed9f', borderRadius: '3px', cursor: 'pointer' }}>↕ లెఫ్ట్ లైన్</button>
+                <button type="button" onClick={() => alignGridsInColumn('RIGHT')} style={{ padding: '3px 7px', background: '#263238', color: '#70a1ff', border: '1px solid #70a1ff', borderRadius: '3px', cursor: 'pointer' }}>↕ రైట్ లైన్</button>
+              </>
+            )}
+          </div>
+        </div>
+        {!isSetupFocusView && scrollFocusMode && (
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', background: '#263238', padding: '4px 6px', borderRadius: '4px' }}>
+            <button type="button" onClick={() => scrollCanvasBy(-140, 0)}>← ఎడమ</button>
+            <button type="button" onClick={() => scrollCanvasBy(140, 0)}>కుడి →</button>
+            <button type="button" onClick={() => scrollCanvasBy(0, -180)}>↑ పైకి</button>
+            <button type="button" onClick={() => scrollCanvasBy(0, 180)}>↓ కిందకి</button>
+          </div>
+        )}
+        {!isSetupFocusView && (
+          <div style={{ display: 'flex', gap: '6px', overflowX: 'auto' }}>
+            {[...Array(totalPages)].map((_, idx) => {
+              const pNum = idx + 1;
+              return <button key={pNum} type="button" onClick={() => handleSelectSinglePage(pNum)} style={{ padding: '4px 10px', background: currentPage === pNum ? '#1976d2' : '#2c2c2c', color: '#fff', border: '1px solid #555', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontSize: '11px', flexShrink: 0 }}>పేజీ {pNum}</button>;
+            })}
+            <button type="button" onClick={handleAddExtraPage} style={{ padding: '4px 10px', background: '#2e7d32', color: '#fff', border: '1px solid #a5d6a7', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontSize: '11px', flexShrink: 0 }}>+ యాడ్ పేజీ</button>
+          </div>
+        )}
+      </div>
+
+      {showSavedMastersPanel && (
+        <div style={{ background: '#263238', color: '#fff', padding: '10px', fontSize: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}><strong>మాస్టర్ లేఅవుట్‌లు:</strong><button type="button" onClick={() => setShowSavedMastersPanel(false)}>✕</button></div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {savedMasters.map((m) => <button key={m.id} type="button" onClick={() => handleSelectSavedMaster(m)}>{m.name}</button>)}
+          </div>
+        </div>
+      )}
+
+      {showMobileUploadModal && <div style={{ background: '#fff', padding: '10px' }}><MobileToolbar onUploadClick={() => { setShowMobileUploadModal(false); if (isMobileView) setMobilePanel('CANVAS'); }} /></div>}
+
+      <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden', flexDirection: 'row' }}>
+        {showMasterSetupPanel && (
+          <PanelGuard label="మాస్టర్ పేజీ సెటప్">
+            <div style={{ width: isMobileView ? '156px' : '270px', height: '100%', overflowY: 'auto', flexShrink: 0 }}>
+              <MasterPageSetupPanel
+                paperSize={paperSize} onPageSizeChange={setPaperSize} pageCount={pageCount} onPageCountChange={setPageCount}
+                currentPage={currentPage} totalPages={totalPages} onSelectPage={handleSelectSinglePage}
+                savedPagesMap={savedPagesMap} logoEnabled={logoEnabled} onToggleLogoEnabled={handleToggleLogoEnabled}
+                mainLogoUrl={mainLogoUrl} onUploadMainLogo={handleUploadMainLogo}
+                onClearMainLogo={() => handleUploadMainLogo('')} onMoveMainLogo={moveMainLogoBy} onResizeMainLogo={resizeMainLogoBy}
+                onAddMastheadSideSlot={handleAddMastheadSideSlot}
+                paperMeta={paperMeta} onUpdatePaperMeta={(patch) => setPaperMeta((prev) => ({ ...prev, ...patch }))}
+                headerBarEnabled={headerBarEnabled} onToggleHeaderBarEnabled={() => setHeaderBarEnabled((p) => !p)}
+                footerBarEnabled={footerBarEnabled} onToggleFooterBarEnabled={() => setFooterBarEnabled((p) => !p)}
+                onAddVerticalDividers={(n) => handleAddVerticalDividers(n, currentPage)}
+                guideLineCount={guideLineCount} onGuideLineCountChange={setGuideLineCount}
+                showGuideLines={showGuideLines} onToggleGuideLines={handleToggleGuideLines}
+                pendingGridPlacement={pendingGridPlacement} onArmNewsGridPlacement={handleArmNewsGridPlacement}
+                hasSelectedElement={Boolean(selectedElementId)} onResizeSelectedElement={handleResizeSelectedElement}
+                onToggleSelectedGridCols={() => {
+                  if (!selectedElementObj || !isNewsGridType(selectedElementObj.type)) return;
+                  const nextType = selectedElementObj.type === 'DOUBLE_COL' ? 'SINGLE_COL' : 'DOUBLE_COL';
+                  handleUpdateSingleElement(selectedElementObj.id, { type: nextType });
+                }}
+                onDeleteSelectedElement={() => {
+                  if (!selectedElementId) return;
+                  updateElementsOnCurrentPage((els) => els.filter((el) => el.id !== selectedElementId));
+                  setSelectedElementId(null);
+                }}
+                onSaveCurrentPageAndNext={handleSaveCurrentPageAndNext} onSaveFinalMasterDesign={handleSaveFinalMasterDesign}
+                selectedShape={selectedShape} onSelectShape={handleSelectShapeWithContext}
+                onClose={() => { setPendingGridPlacement(false); setShowMasterSetupPanel(false); if (isMobileView) setMobilePanel('CANVAS'); }}
+                compact={isMobileView}
+              />
+            </div>
+          </PanelGuard>
+        )}
+        
