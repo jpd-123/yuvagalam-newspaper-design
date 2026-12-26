@@ -14,17 +14,18 @@ export function getPageVerticalBounds({
   return { topLockY, bottomLockY };
 }
 
-export function getColumnBoxes({ rawPaperWidth = 820, guideLineCount = 7, marginX = 28 }) {
-  const frameW = Math.max(200, rawPaperWidth - marginX * 2);
+export function getColumnBoxes({ rawPaperWidth = 820, guideLineCount = 7, marginX = 24 }) {
+  const safeMarginX = Math.max(16, Number(marginX) || 24);
+  const frameW = Math.max(200, rawPaperWidth - safeMarginX * 2);
   const numCols = Math.max(1, Math.min(12, Number(guideLineCount) || 7));
-  const step = frameW / (numCols + 1);
+  const step = frameW / numCols;
   const boxes = [];
-  for (let i = 0; i <= numCols; i++) {
-    const left = Math.round(marginX + i * step + 3.5);
-    const right = Math.round(marginX + (i + 1) * step - 3.5);
+  for (let i = 0; i < numCols; i++) {
+    const left = Math.round(safeMarginX + i * step + 3.5);
+    const right = Math.round(safeMarginX + (i + 1) * step - 3.5);
     boxes.push({ left, right, width: Math.max(40, right - left) });
   }
-  return { marginX, frameW, step, maxRightX: marginX + frameW, boxes };
+  return { marginX: safeMarginX, frameW, step, maxRightX: safeMarginX + frameW, boxes };
 }
 
 export function computeFiveTouchResizeWidth({
@@ -132,7 +133,11 @@ export function buildVerticalDividerElements({
   stripY = 110
 }) {
   const numCols = Math.max(1, Math.min(12, Number(cols) || 7));
-  const { marginX, frameW, step } = getColumnBoxes({ rawPaperWidth, guideLineCount: numCols });
+  const { marginX, frameW, step } = getColumnBoxes({
+    rawPaperWidth,
+    guideLineCount: numCols,
+    marginX: 24
+  });
 
   const topFrameY = pNum === 1 && logoEnabled ? 6 : 12;
   const bottomFrameY = footerBarEnabled
@@ -163,7 +168,7 @@ export function buildVerticalDividerElements({
     }
   ];
 
-  for (let i = 1; i <= numCols; i++) {
+  for (let i = 1; i < numCols; i++) {
     lines.push({
       id: `guide_${pNum}_${i}`,
       type: 'DIVIDER',
