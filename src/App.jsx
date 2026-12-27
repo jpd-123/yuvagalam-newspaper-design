@@ -400,3 +400,174 @@ function NewspaperStudioApp() {
     if (importFileInputRef.current) { importFileInputRef.current.value = ''; importFileInputRef.current.click(); }
   };
   
+  const handleImportJSONFileChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const res = parseImportedLayoutJsonText(String(ev.target?.result || '{}'));
+      if (!res.ok) return alert(res.error);
+      const parsed = res.data;
+      if (parsed.paperSize) setPaperSize(parsed.paperSize);
+      if (parsed.pageCount) setPageCount(Number(parsed.pageCount) || 1);
+      if (parsed.currentPage) setCurrentPage(Number(parsed.currentPage) || 1);
+      if (parsed.bgColor) setBgColor(parsed.bgColor);
+      if (parsed.textColor) setTextColor(parsed.textColor);
+      if (parsed.selectedFont) setSelectedFont(parsed.selectedFont);
+      if (parsed.fontSize) setFontSize(Number(parsed.fontSize) || 9);
+      if (typeof parsed.mainLogoUrl === 'string') setMainLogoUrl(parsed.mainLogoUrl);
+      if (typeof parsed.mainLogoWidth === 'number') setMainLogoWidth(parsed.mainLogoWidth);
+      if (typeof parsed.mainLogoHeight === 'number') setMainLogoHeight(parsed.mainLogoHeight);
+      if (parsed.paperMeta && typeof parsed.paperMeta === 'object') setPaperMeta((prev) => ({ ...prev, ...parsed.paperMeta }));
+      if (parsed.pagesElements && typeof parsed.pagesElements === 'object') setPagesElements(parsed.pagesElements);
+      if (typeof parsed.guideLineCount === 'number') setGuideLineCount(parsed.guideLineCount);
+      if (typeof parsed.showGuideLines === 'boolean') setShowGuideLines(parsed.showGuideLines);
+      if (parsed.lockSettings && typeof parsed.lockSettings === 'object') setLockSettings((prev) => ({ ...prev, ...parsed.lockSettings }));
+      if (parsed.savedPagesMap && typeof parsed.savedPagesMap === 'object') setSavedPagesMap(parsed.savedPagesMap);
+      setSelectedElementId(null);
+      if (isMobileView) setMobilePanel('CANVAS');
+      alert('JSON డేటా విజయవంతంగా ఇంపోర్ట్ అయింది!');
+    };
+    reader.readAsText(file);
+  };
+
+  const handleSaveNamedMasterLayout = () => {
+    const defaultName = 'మాస్టర్ లేఅవుట్ ' + (savedMasters.length + 1);
+    const enteredName = typeof window !== 'undefined' ? window.prompt('ఈ మాస్టర్ లేఅవుట్‌కు ఒక పేరు పెట్టండి:', defaultName) : defaultName;
+    if (enteredName === null) return;
+    const snapshotPages = {};
+    for (let p = 1; p <= totalPages; p++) {
+      const els = Array.isArray(pagesElements[p]) ? pagesElements[p] : [];
+      snapshotPages[p] = lockElementsWithinPageBottom(els, { pageNum: p, logoEnabled: logoEnabled && p === 1, stripY, footerBarEnabled, rawPaperWidth, rawPaperHeight, marginX: PAGE_MARGIN_X });
+    }
+    const baseRecord = createNamedMasterRecord({ name: enteredName, savedMastersCount: savedMasters.length, paperSize, pageCount: totalPages, bgColor, selectedFont, pagesElements: snapshotPages });
+    const record = { ...baseRecord, guideLineCount, showGuideLines, logoEnabled, mainLogoUrl, mainLogoWidth, mainLogoHeight, headerBarEnabled, footerBarEnabled, paperMeta };
+    setSavedMasters((prev) => [record, ...prev]);
+    setSelectedMasterId(record.id);
+    if (isMobileView) { setShowMasterSetupPanel(false); setMobilePanel('CANVAS'); }
+    setTopTabMode('saved-layouts'); setShowSavedMastersPanel(true);
+    alert('"' + record.name + '" పేరుతో మాస్టర్ లేఅవుట్ సేవ్ అయింది!');
+  };
+
+  const handleDeleteSavedMaster = (masterId, masterName) => {
+    if (!masterId) return;
+    if (typeof window !== 'undefined' && !window.confirm(`"${masterName || 'మాస్టర్ లేఅవుట్'}" ను తొలగించాలా?`)) return;
+    setSavedMasters((prev) => prev.filter((m) => m.id !== masterId));
+    if (selectedMasterId === masterId) setSelectedMasterId('');
+  };
+
+  const handleSaveCurrentPageAndNext = () => {
+    setSavedPagesMap((prev) => ({ ...prev, [currentPage]: true }));
+    if (currentPage < totalPages) { const nextPage = currentPage + 1; setCurrentPage(nextPage); setLogoEnabled(false); }
+  };
+
+  const handleSaveFinalMasterDesign = () => {
+    const allSaved = {};
+    for (let p = 1; p <= totalPages; p++) allSaved[p] = true;
+    setSavedPagesMap(allSaved); setPendingGridPlacement(false); handleSaveNamedMasterLayout(); setShowMasterSetupPanel(false);
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+
+  const handleSelectSavedMaster = (masterObj) => {
+    if (!masterObj) return;
+    const nextCols = Number(masterObj.guideLineCount) || guideLineCount || 4;
+    const nextLogoEnabled = typeof masterObj.logoEnabled === 'boolean' ? masterObj.logoEnabled : true;
+    const nextHeader = typeof masterObj.headerBarEnabled === 'boolean' ? masterObj.headerBarEnabled : true;
+    const nextFooter = typeof masterObj.footerBarEnabled === 'boolean' ? masterObj.footerBarEnabled : true;
+    const nextLogoUrl = typeof masterObj.mainLogoUrl === 'string' ? masterObj.mainLogoUrl : mainLogoUrl;
+    setSelectedMasterId(masterObj.id); setPaperSize(masterObj.paperSize || 'BROADSHEET'); setPageCount(Number(masterObj.pageCount) || 1);
+    setBgColor(masterObj.bgColor || '#ffffff'); setSelectedFont(masterObj.selectedFont || 'Gidugu'); setGuideLineCount(nextCols);
+    if (typeof masterObj.showGuideLines === 'boolean') setShowGuideLines(masterObj.showGuideLines);
+    setLogoEnabled(nextLogoEnabled); setMainLogoUrl(nextLogoUrl);
+    if (typeof masterObj.mainLogoWidth === 'number') setMainLogoWidth(masterObj.mainLogoWidth);
+    if (typeof masterObj.mainLogoHeight === 'number') setMainLogoHeight(masterObj.mainLogoHeight);
+    setHeaderBarEnabled(nextHeader); setFooterBarEnabled(nextFooter);
+    if (masterObj.paperMeta && typeof masterObj.paperMeta === 'object') setPaperMeta((prev) => ({ ...prev, ...masterObj.paperMeta }));
+    const restoredPages = { ...(masterObj.pagesElements || {}) };
+    const p1Els = Array.isArray(restoredPages[1]) ? restoredPages[1] : [];
+    if (nextLogoEnabled && !p1Els.some((el) => el.isAutoMasthead)) {
+      const masthead = nextLogoUrl
+        ? { id: `restored_logo_p1_${Date.now()}`, type: 'PICTURE', x: logoX, y: 12, width: logoW, height: logoH, imageUrl: nextLogoUrl, objectFit: 'contain', isAutoMasthead: true }
+        : { id: `restored_logo_space_p1_${Date.now()}`, type: 'HEADLINE', x: logoX, y: 12, width: logoW, height: logoH, text: 'పత్రిక మెయిన్ లోగో', fontSize: 16, manualFontSize: true, fontFamily: masterObj.selectedFont || selectedFont, color: '#b71c1c', bgColor: '#fffde7', textAlign: 'center', isAutoMasthead: true };
+      restoredPages[1] = [masthead, ...p1Els];
+    }
+    setPagesElements(restoredPages); setCurrentPage(1); setSelectedElementId(null);
+    openDailyLayout(masterObj.id); setActiveMode('DAILY'); setShowSavedMastersPanel(false);
+    if (isMobileView) setMobilePanel('CANVAS');
+    setTimeout(() => handleAddVerticalDividers(nextCols, 1), 0);
+  };
+
+  const getPageElements = (pageNum) => {
+    const rawEls = pagesElements[pageNum] || [];
+    const filtered = rawEls.filter((el) => !(el.isGuideLine && !showGuideLines));
+    if (pageNum === 1 && logoEnabled) {
+      const mastheadEl = filtered.find((el) => el.isAutoMasthead);
+      const dynamicStripY = mastheadEl ? Math.max(100, (mastheadEl.y || 12) + (mastheadEl.height || logoH) + 10) : stripY;
+      return filtered.map((el) => (el.isAutoTopStrip ? { ...el, y: dynamicStripY } : el));
+    }
+    return filtered;
+  };
+
+  const currentCanvasElements = getPageElements(currentPage);
+  const selectedElementObj = currentCanvasElements.find((el) => el.id === selectedElementId) || null;
+  const activeStyleKey = STYLE_KEY_MAP[activeField] || 'headlineStyle';
+  const activeDisplayFontSize = typeof selectedElementObj?.[activeStyleKey]?.fontSize === 'number'
+    ? selectedElementObj[activeStyleKey].fontSize
+    : (typeof selectedElementObj?.fontSize === 'number' ? selectedElementObj.fontSize : fontSize);
+  const activeDisplayFont = selectedElementObj?.[activeStyleKey]?.fontFamily || selectedElementObj?.fontFamily || selectedFont;
+
+  const lockOpts = { pageNum: currentPage, logoEnabled, stripY, footerBarEnabled, rawPaperWidth, rawPaperHeight, marginX: PAGE_MARGIN_X };
+
+  const updateElementsOnPage = (pageNum, updaterFn) => {
+    setPagesElements((prev) => ({ ...prev, [pageNum]: updaterFn(prev[pageNum] || []) }));
+  };
+  const updateElementsOnCurrentPage = (updaterFn) => updateElementsOnPage(currentPage, updaterFn);
+
+  const handleUpdateSingleElement = (elementId, patch) =>
+    updateElementsOnCurrentPage((els) => {
+      const updated = els.map((el) =>
+        el.id === elementId ? preserveNewsFields(el, clampElementToPageBounds({ ...el, ...patch }, lockOpts)) : el
+      );
+      const shouldPush = patch && ('y' in patch || 'height' in patch);
+      return shouldPush ? lockElementsWithinPageBottom(updated, lockOpts) : updated;
+    });
+
+  const applyStyleToActiveField = (patch) => {
+    if (!selectedElementId) return;
+    const key = STYLE_KEY_MAP[activeField] || 'headlineStyle';
+    handleUpdateSingleElement(selectedElementId, {
+      [key]: { ...(selectedElementObj?.[key] || {}), ...patch },
+      ...(activeField === 'Body' ? {
+        ...(patch.color ? { color: patch.color } : {}),
+        ...(patch.bgColor ? { bgColor: patch.bgColor } : {}),
+        ...(patch.fontFamily ? { fontFamily: patch.fontFamily } : {}),
+        ...(patch.textAlign ? { textAlign: patch.textAlign } : {}),
+        ...(patch.boldStyle ? { boldStyle: patch.boldStyle } : {}),
+        ...(patch.underline !== undefined ? { underline: patch.underline } : {}),
+        ...(patch.fontSize ? { fontSize: patch.fontSize, manualFontSize: true } : {})
+      } : {})
+    });
+  };
+
+  const rightPanelProps = {
+    selectedFont: activeDisplayFont,
+    onFontSelect: (f) => { setSelectedFont(f); applyStyleToActiveField({ fontFamily: f }); },
+    onColorSelect: (tone, color) => {
+      if (tone === 'DARK') { setTextColor(color); applyStyleToActiveField({ color }); }
+      else { setBgColor(color); applyStyleToActiveField({ bgColor: color }); }
+    }
+  };
+
+  useEffect(() => {
+    const onFormatEvent = (e) => {
+      const { kind, value } = e.detail || {};
+      if (!selectedElementId) return;
+      if (kind === 'BOLD') applyStyleToActiveField({ boldStyle: value, bold: value !== 'NORMAL' });
+      if (kind === 'UNDERLINE') applyStyleToActiveField({ underline: !selectedElementObj?.[activeStyleKey]?.underline });
+      if (kind === 'ALIGN') applyStyleToActiveField({ textAlign: value === 'justifyCenter' ? 'center' : value === 'justifyRight' ? 'right' : 'left' });
+      if (kind === 'FONT_SIZE') { setFontSize(value); applyStyleToActiveField({ fontSize: value, manualFontSize: true }); }
+    };
+    window.addEventListener('SATHVIKA_APPLY_FORMAT', onFormatEvent);
+    return () => window.removeEventListener('SATHVIKA_APPLY_FORMAT', onFormatEvent);
+  });
+  
