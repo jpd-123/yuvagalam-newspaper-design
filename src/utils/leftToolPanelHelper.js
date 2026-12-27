@@ -15,3 +15,30 @@ export function buildGridContentPatch(current = {}, patch = {}, fallback = {}) {
   return { ...patch, headline, subHeadlines, dateLine, text: bodyText };
 }
 
+export function buildPhotoUploadPatch(element = {}, imageUrl = '') {
+  const isGrid = Boolean(element?.type && element.type !== 'PICTURE');
+  if (isGrid) {
+    return {
+      photoUrl: imageUrl,
+      photoShape: element.photoShape || 'RECT',
+      photoWidth: element.photoWidth || Math.min(180, (element.width || 240) - 24),
+      photoHeight: element.photoHeight || 110,
+      photoX: element.photoX ?? 12,
+      photoY: element.photoY ?? 56
+    };
+  }
+  return { imageUrl, photoUrl: imageUrl, objectFit: 'cover' };
+}
+
+export function preserveNewsFields(prevEl = {}, nextEl = {}) {
+  const keys = [
+    'headline', 'subHeadlines', 'dateLine',
+    'photoUrl', 'photoShape', 'photoBorderRadius',
+    'photoWidth', 'photoHeight', 'photoX', 'photoY'
+  ];
+  const merged = { ...nextEl };
+  keys.forEach((k) => {
+    if (merged[k] === undefined && prevEl[k] !== undefined) merged[k] = prevEl[k];
+  });
+  return merged;
+}
