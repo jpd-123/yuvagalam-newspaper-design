@@ -6,7 +6,8 @@ export function MasterPageSetupPanel({
   currentPage = 1, totalPages = 1, onSelectPage = () => {},
   savedPagesMap = {}, logoEnabled = true, onToggleLogoEnabled = () => {},
   mainLogoUrl = '', onUploadMainLogo = () => {}, onClearMainLogo = () => {},
-  onMoveMainLogo = () => {}, paperMeta = {}, onUpdatePaperMeta = () => {},
+  onMoveMainLogo = () => {}, onAddMastheadSideSlot = () => {},
+  paperMeta = {}, onUpdatePaperMeta = () => {},
   headerBarEnabled = true, onToggleHeaderBarEnabled = () => {},
   footerBarEnabled = true, onToggleFooterBarEnabled = () => {},
   onAddVerticalDividers = () => {}, guideLineCount = 4, onGuideLineCountChange = () => {},
@@ -75,16 +76,37 @@ export function MasterPageSetupPanel({
             </button>
           </div>
           {logoEnabled && (
-            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-              <label style={{ padding: '4px 6px', background: '#1e90ff', color: '#fff', borderRadius: '4px', cursor: 'pointer', fontSize: '10px' }}>
-                అప్లోడ్ <input type="file" accept="image/*" onChange={handleLogoFile} style={{ display: 'none' }} />
-              </label>
-              <button type="button" onClick={() => onMoveMainLogo(-15, 0)} style={{ padding: '4px 6px' }}>←</button>
-              <button type="button" onClick={() => onMoveMainLogo(15, 0)} style={{ padding: '4px 6px' }}>→</button>
-              <button type="button" onClick={() => onMoveMainLogo(0, -8)} style={{ padding: '4px 6px' }}>↑</button>
-              <button type="button" onClick={() => onMoveMainLogo(0, 8)} style={{ padding: '4px 6px' }}>↓</button>
-              {mainLogoUrl && <button type="button" onClick={onClearMainLogo} style={{ padding: '4px 6px', background: '#c0392b', color: '#fff', border: 'none', borderRadius: '4px' }}>✕</button>}
-            </div>
+            <>
+              <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                <label style={{ padding: '4px 6px', background: '#1e90ff', color: '#fff', borderRadius: '4px', cursor: 'pointer', fontSize: '10px' }}>
+                  అప్లోడ్ <input type="file" accept="image/*" onChange={handleLogoFile} style={{ display: 'none' }} />
+                </label>
+                <button type="button" onClick={() => onMoveMainLogo(-15, 0)} style={{ padding: '4px 6px' }}>←</button>
+                <button type="button" onClick={() => onMoveMainLogo(15, 0)} style={{ padding: '4px 6px' }}>→</button>
+                <button type="button" onClick={() => onMoveMainLogo(0, -8)} style={{ padding: '4px 6px' }}>↑</button>
+                <button type="button" onClick={() => onMoveMainLogo(0, 8)} style={{ padding: '4px 6px' }}>↓</button>
+                {mainLogoUrl && <button type="button" onClick={onClearMainLogo} style={{ padding: '4px 6px', background: '#c0392b', color: '#fff', border: 'none', borderRadius: '4px' }}>✕</button>}
+              </div>
+
+              {typeof onAddMastheadSideSlot === 'function' && (
+                <div style={{ marginTop: '6px', padding: '6px', background: '#263238', borderRadius: '4px', border: '1px solid #455a64' }}>
+                  <div style={{ fontSize: '10.5px', color: '#ffcc80', fontWeight: 'bold', marginBottom: '4px' }}>
+                    లోగో పక్కన స్లాట్ (ఎడమ / కుడి)
+                  </div>
+                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                    <button type="button" onClick={() => { onAddMastheadSideSlot('LEFT', 'IMAGE'); setStatusNote('ఎడమవైపు ఇమేజ్ స్లాట్ చేరింది'); }} style={{ fontSize: '10px', padding: '4px 6px', borderRadius: '4px', border: 'none', cursor: 'pointer' }}>
+                      🖼 ఇమేజ్
+                    </button>
+                    <button type="button" onClick={() => { onAddMastheadSideSlot('RIGHT', 'NEWS'); setStatusNote('కుడివైపు చిన్న వార్త స్లాట్ చేరింది'); }} style={{ fontSize: '10px', padding: '4px 6px', borderRadius: '4px', border: 'none', cursor: 'pointer' }}>
+                      📰 చిన్న వార్త
+                    </button>
+                    <button type="button" onClick={() => { onAddMastheadSideSlot('LEFT', 'REPORTERS_AD'); setStatusNote('విలేకరులు కావలెను యాడ్ చేరింది'); }} style={{ fontSize: '10px', padding: '4px 6px', background: '#b71c1c', color: '#fff', borderRadius: '4px', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}>
+                      📢 విలేకరులు కావలెను
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
