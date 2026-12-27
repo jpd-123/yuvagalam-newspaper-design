@@ -115,11 +115,83 @@ export function clampElementToPageBounds(el, {
   const x = Math.max(minX, Math.min(maxRightX - w, el.x ?? minX));
 
   const minY = el.isMastheadSideSlot ? 10 : topLockY;
-  const maxBottomY = el.isMastheadSideSlot ? topLockY - 6 : bottomLockY;
+  const maxBottomY = bottomLockY;
   const h = Math.max(24, Math.min(Math.max(40, maxBottomY - minY), el.height || 140));
   const y = Math.max(minY, Math.min(maxBottomY - h, el.y ?? minY));
 
   return { ...el, x, y, width: w, height: h };
+}
+
+export function computeExpandRightSafe({
+  x,
+  curW,
+  dw,
+  elements = [],
+  elementId = null,
+  y = 0,
+  height = 140,
+  guideLineCount = 5,
+  rawPaperWidth = 820,
+  marginX = 24,
+  gap = 8
+}) {
+  const { marginX: safeMargin, maxRightX, boxes } = getColumnBoxes({
+    rawPaperWidth,
+    guideLineCount,
+    marginX
+  });
+
+  const safeX = Math.max(safeMargin + 2, Math.min(maxRightX - 60, x ?? safeMargin + 2));
+  const safeCurW = Math.max(40, curW || 120);
+  const dir = dw >= 0 ? 1 : -1;
+
+  const y1 = y || 0;
+  const y2 = y1 + (height || 140);
+  let blockingLeftX = maxRightX - 2;
+
+  for (const other of elements) {
+    if (
+      !other ||
+      other.id === elementId ||
+      other.isGuideLine ||
+      other.isAutoTopStrip ||
+      other.isAutoBottomBar ||
+      other.isAutoMasthead
+    ) {
+      continue;
+    }
+    const oX = other.x ?? 0;
+    const oY1 = other.y ?? 0;
+    const oY2 = oY1 + (other.height ?? 140);
+    const overlapsY = Math.min(y2, oY2) - Math.max(y1, oY1) > 16;
+    if (overlapsY && oX > safeX + safeCurW - 4) {
+      blockingLeftX = Math.min(blockingLeftX, oX - gap);
+    }
+  }
+
+  const rightStops = boxes
+    .map((b) => b.right)
+    .filter((r) => r > safeX + 50 && r <= blockingLeftX);
+  rightStops.push(blockingLeftX);
+  const uniqueStops = Array.from(new Set(rightStops)).sort((a, b) => a - b);
+
+  const curRightX = safeX + safeCurW;
+
+  if (dir > 0) {
+    const nextRight = uniqueStops.find((r) => r > curRightX + 4);
+    const targetRight = nextRight !== undefined ? nextRight : blockingLeftX;
+    return {
+      x: safeX,
+      width: Math.max(40, Math.min(blockingLeftX - safeX, Math.round(targetRight - safeX)))
+    };
+  }
+
+  const prevStops = uniqueStops.filter((r) => r < curRightX - 4);
+  const targetRight = prevStops.length ? prevStops[prevStops.length - 1] : Math.max(safeX + 60, curRightX - 24);
+  return {
+    x: safeX,
+    width: Math.max(40, Math.round(targetRight - safeX))
+  };
 }
 
 export function computeMirrorExpandLeft({
@@ -163,14 +235,14 @@ export function computeMirrorExpandLeft({
     const targetLeft = nextLeft !== undefined ? nextLeft : safeMargin + 2;
     const nextX = Math.max(safeMargin + 2, Math.min(fixedRightX - 40, Math.round(targetLeft)));
     return { x: nextX, width: Math.max(40, Math.min(maxRightX - nextX, Math.round(fixedRightX - nextX))) };
-  } else {
-    const baseBoxW = boxes[curIdx]?.width || 80;
-    const minLeft = Math.min(fixedRightX - 40, fixedRightX - baseBoxW);
-    const prevLeft = uniqueStops.find((l) => l > curLeftX + 4 && l <= minLeft);
-    const targetLeft = prevLeft !== undefined ? prevLeft : minLeft;
-    const nextX = Math.max(safeMargin + 2, Math.min(fixedRightX - 40, Math.round(targetLeft)));
-    return { x: nextX, width: Math.max(40, Math.round(fixedRightX - nextX)) };
   }
+
+  const baseBoxW = boxes[curIdx]?.width || 80;
+  const minLeft = Math.min(fixedRightX - 40, fixedRightX - baseBoxW);
+  const prevLeft = uniqueStops.find((l) => l > curLeftX + 4 && l <= minLeft);
+  const targetLeft = prevLeft !== undefined ? prevLeft : minLeft;
+  const nextX = Math.max(safeMargin + 2, Math.min(fixedRightX - 40, Math.round(targetLeft)));
+  return { x: nextX, width: Math.max(40, Math.round(fixedRightX - nextX)) };
 }
 
 export function reflowGridsForPaperChange(els, {
@@ -225,179 +297,5 @@ export function reflowGridsForPaperChange(els, {
       { ...el, x: nextX, y: nextY, width: nextW, height: nextH },
       { pageNum, logoEnabled, stripY, footerBarEnabled, rawPaperWidth: newWidth, rawPaperHeight: newHeight, marginX }
     );
-  });
-}
-export function buildVerticalDividerElements({
-  pNum = 1,
-  cols = 7,
-  rawPaperWidth = 820,
-  rawPaperHeight = 1160,
-  logoEnabled = true,
-  footerBarEnabled = true,
-  stripY = 110
-}) {
-  const numCols = Math.max(1, Math.min(12, Number(cols) || 7));
-  const { marginX, frameW, step } = getColumnBoxes({
-    rawPaperWidth,
-    guideLineCount: numCols,
-    marginX: 24
-  });
-
-  const topFrameY = pNum === 1 && logoEnabled ? 6 : 12;
-  const bottomFrameY = footerBarEnabled
-    ? Math.max(220, rawPaperHeight - 30 + 24)
-    : rawPaperHeight - 16;
-  const frameH = Math.max(160, bottomFrameY - topFrameY);
-
-  const guideTopY = pNum === 1 && logoEnabled ? stripY + 26 : 40;
-  const guideBottomY = footerBarEnabled
-    ? Math.max(200, rawPaperHeight - 30)
-    : rawPaperHeight - 20;
-  const guideH = Math.max(120, guideBottomY - guideTopY);
-
-  const lines = [
-    {
-      id: `frame_${pNum}`,
-      type: 'RECTANGLE',
-      x: marginX,
-      y: topFrameY,
-      width: frameW,
-      height: frameH,
-      color: '#455a64',
-      bgColor: 'transparent',
-      borderWidth: 1,
-      isAutoPageFrame: true,
-      isGuideLine: true,
-      hideOnPdfExport: true
-    }
-  ];
-
-  for (let i = 1; i < numCols; i++) {
-    lines.push({
-      id: `guide_${pNum}_${i}`,
-      type: 'DIVIDER',
-      x: Math.round(marginX + step * i - 3.5),
-      y: guideTopY,
-      width: 7,
-      height: guideH,
-      color: 'transparent',
-      isAutoVerticalDivider: true,
-      isGuideLine: true,
-      hideOnPdfExport: true
-    });
-  }
-
-  return lines;
-}
-
-export function buildMastheadSideSlotElement({
-  side = 'LEFT',
-  kind = 'NEWS',
-  rawPaperWidth = 820,
-  logoX = 150,
-  logoW = 520,
-  logoH = 76,
-  selectedFont = 'Gidugu',
-  textColor = '#000000'
-}) {
-  const marginX = 24;
-  const slotW = Math.max(90, Math.floor((rawPaperWidth - marginX * 2 - logoW) / 2) - 8);
-  const slotH = Math.max(54, logoH);
-  const slotX = side === 'RIGHT'
-    ? Math.min(rawPaperWidth - marginX - slotW, logoX + logoW + 8)
-    : Math.max(marginX, logoX - slotW - 8);
-  const id = `masthead_${side.toLowerCase()}_${kind.toLowerCase()}_${Date.now()}`;
-
-  if (kind === 'IMAGE') {
-    return {
-      id,
-      type: 'PICTURE',
-      x: slotX,
-      y: 12,
-      width: slotW,
-      height: slotH,
-      imageUrl: '',
-      objectFit: 'cover',
-      isMastheadSideSlot: true
-    };
-  }
-
-  if (kind === 'REPORTERS_AD') {
-    return {
-      id,
-      type: 'HEADLINE',
-      x: slotX,
-      y: 12,
-      width: slotW,
-      height: slotH,
-      text: 'విలేకరులు కావలెను\nమండల/గ్రామ స్థాయిలో సంప్రదించండి',
-      fontSize: 10,
-      manualFontSize: true,
-      fontFamily: selectedFont,
-      boldStyle: 'EXTRA_BOLD',
-      color: '#fffde7',
-      bgColor: '#b71c1c',
-      textAlign: 'center',
-      isMastheadSideSlot: true
-    };
-  }
-
-  return {
-    id,
-    type: 'SINGLE_COL',
-    x: slotX,
-    y: 12,
-    width: slotW,
-    height: slotH,
-    text: '',
-    fontSize: 8.5,
-    manualFontSize: true,
-    fontFamily: selectedFont,
-    color: textColor,
-    bgColor: '#ffffff',
-    textAlign: 'justify',
-    isMastheadSideSlot: true
-  };
-}
-
-export function pushDownOverlappingGrids(els, gap = 14) {
-  const isMovableGrid = (item) =>
-    item &&
-    !item.isAutoMasthead &&
-    !item.isAutoTopStrip &&
-    !item.isAutoBottomBar &&
-    !item.isGuideLine &&
-    !item.isMastheadSideSlot &&
-    isNewsGridType(item.type);
-
-  const next = els.map((item) => ({ ...item }));
-  const grids = next.filter(isMovableGrid).sort((a, b) => (a.y || 0) - (b.y || 0));
-  const yShifts = new Map();
-
-  for (let i = 0; i < grids.length; i++) {
-    const top = grids[i];
-    const topX1 = top.x || 0;
-    const topX2 = topX1 + (top.width || 200);
-    const topY2 = (top.y || 0) + (top.height || 140);
-
-    for (let j = i + 1; j < grids.length; j++) {
-      const bot = grids[j];
-      const botX1 = bot.x || 0;
-      const botX2 = botX1 + (bot.width || 200);
-      if (Math.min(topX2, botX2) - Math.max(topX1, botX1) <= 24) continue;
-
-      const botY1 = bot.y || 0;
-      if (botY1 < topY2 + gap) {
-        const delta = topY2 + gap - botY1;
-        bot.y = botY1 + delta;
-        yShifts.set(bot.id, (yShifts.get(bot.id) || 0) + delta);
-      }
-    }
-  }
-
-  return next.map((item) => {
-    if (isMovableGrid(item)) return item;
-    const parentShift = item.parentRectId ? yShifts.get(item.parentRectId) : 0;
-    return parentShift ? { ...item, y: (item.y || 0) + parentShift } : item;
   });
 }
