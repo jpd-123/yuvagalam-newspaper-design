@@ -18,6 +18,7 @@ export function MasterPageSetupPanel({
   onClose = () => {}, compact = false
 }) {
   const [statusNote, setStatusNote] = useState('');
+  const [slotSide, setSlotSide] = useState('LEFT');
   const activeCount = Math.max(1, Number(pageCount || totalPages) || 1);
   const savedCount = Object.values(savedPagesMap || {}).filter(Boolean).length;
 
@@ -93,14 +94,30 @@ export function MasterPageSetupPanel({
                   <div style={{ fontSize: '10.5px', color: '#ffcc80', fontWeight: 'bold', marginBottom: '4px' }}>
                     లోగో పక్కన స్లాట్ (ఎడమ / కుడి)
                   </div>
+                  <div style={{ display: 'flex', gap: '4px', marginBottom: '4px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setSlotSide('LEFT')}
+                      style={{ flex: 1, fontSize: '10px', padding: '3px', borderRadius: '3px', border: 'none', cursor: 'pointer', background: slotSide === 'LEFT' ? '#1565c0' : '#37474f', color: '#fff', fontWeight: 'bold' }}
+                    >
+                      ఎడమ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSlotSide('RIGHT')}
+                      style={{ flex: 1, fontSize: '10px', padding: '3px', borderRadius: '3px', border: 'none', cursor: 'pointer', background: slotSide === 'RIGHT' ? '#1565c0' : '#37474f', color: '#fff', fontWeight: 'bold' }}
+                    >
+                      కుడి
+                    </button>
+                  </div>
                   <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                    <button type="button" onClick={() => { onAddMastheadSideSlot('LEFT', 'IMAGE'); setStatusNote('ఎడమవైపు ఇమేజ్ స్లాట్ చేరింది'); }} style={{ fontSize: '10px', padding: '4px 6px', borderRadius: '4px', border: 'none', cursor: 'pointer' }}>
+                    <button type="button" onClick={() => { onAddMastheadSideSlot(slotSide, 'IMAGE'); setStatusNote(`${slotSide === 'LEFT' ? 'ఎడమ' : 'కుడి'}వైపు ఇమేజ్ స్లాట్ చేరింది`); }} style={{ fontSize: '10px', padding: '4px 6px', borderRadius: '4px', border: 'none', cursor: 'pointer' }}>
                       🖼 ఇమేజ్
                     </button>
-                    <button type="button" onClick={() => { onAddMastheadSideSlot('RIGHT', 'NEWS'); setStatusNote('కుడివైపు చిన్న వార్త స్లాట్ చేరింది'); }} style={{ fontSize: '10px', padding: '4px 6px', borderRadius: '4px', border: 'none', cursor: 'pointer' }}>
+                    <button type="button" onClick={() => { onAddMastheadSideSlot(slotSide, 'NEWS'); setStatusNote(`${slotSide === 'LEFT' ? 'ఎడమ' : 'కుడి'}వైపు చిన్న వార్త స్లాట్ చేరింది`); }} style={{ fontSize: '10px', padding: '4px 6px', borderRadius: '4px', border: 'none', cursor: 'pointer' }}>
                       📰 చిన్న వార్త
                     </button>
-                    <button type="button" onClick={() => { onAddMastheadSideSlot('LEFT', 'REPORTERS_AD'); setStatusNote('విలేకరులు కావలెను యాడ్ చేరింది'); }} style={{ fontSize: '10px', padding: '4px 6px', background: '#b71c1c', color: '#fff', borderRadius: '4px', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}>
+                    <button type="button" onClick={() => { onAddMastheadSideSlot(slotSide, 'REPORTERS_AD'); setStatusNote(`${slotSide === 'LEFT' ? 'ఎడమ' : 'కుడి'}వైపు విలేకరులు కావలెను యాడ్ చేరింది`); }} style={{ fontSize: '10px', padding: '4px 6px', background: '#b71c1c', color: '#fff', borderRadius: '4px', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}>
                       📢 విలేకరులు కావలెను
                     </button>
                   </div>
@@ -110,48 +127,3 @@ export function MasterPageSetupPanel({
           )}
         </div>
       )}
-
-      {/* నిలువు గీతలు */}
-      <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-        <select value={guideLineCount} onChange={(e) => { const n = Number(e.target.value) || 4; onGuideLineCountChange(n); onAddVerticalDividers(n); }} style={{ flex: 1, padding: '5px', background: '#111827', color: '#fff', border: '1px solid #7bed9f', borderRadius: '4px' }}>
-          {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n} నిలువు గీతలు</option>)}
-        </select>
-        <button type="button" onClick={onToggleGuideLines} style={{ padding: '5px 7px', border: 'none', borderRadius: '4px', background: showGuideLines ? '#2ed573' : '#576574', color: showGuideLines ? '#000' : '#fff', fontSize: '10px', fontWeight: 'bold' }}>
-          {showGuideLines ? 'ON' : 'OFF'}
-        </button>
-      </div>
-
-      {/* టాప్ & బాటమ్ బార్లు (ఆన్ చేయగానే తక్షణమే అప్లై అవుతాయి) */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <div style={{ display: 'flex', gap: '4px' }}>
-          <button type="button" onClick={() => { onToggleHeaderBarEnabled(); setStatusNote('టాప్ బార్ అప్‌డేట్ అయింది'); }} style={{ flex: 1, padding: '4px', fontSize: '10px', background: headerBarEnabled ? '#1565c0' : '#37474f', color: '#fff', border: 'none', borderRadius: '4px' }}>టాప్ బార్: {headerBarEnabled ? 'ON' : 'OFF'}</button>
-          <button type="button" onClick={() => { onToggleFooterBarEnabled(); setStatusNote('బాటమ్ బార్ అప్‌డేట్ అయింది'); }} style={{ flex: 1, padding: '4px', fontSize: '10px', background: footerBarEnabled ? '#2e7d32' : '#37474f', color: '#fff', border: 'none', borderRadius: '4px' }}>బాటమ్ బార్: {footerBarEnabled ? 'ON' : 'OFF'}</button>
-        </div>
-        <input type="text" value={paperMeta.headerText || ''} onChange={(e) => onUpdatePaperMeta({ headerText: e.target.value })} placeholder="పత్రిక పేరు   జనరల్ వార్తలు   తేదీ" style={{ padding: '5px', background: '#111827', color: '#fff', border: '1px solid #576574', borderRadius: '4px', fontSize: '10.5px' }} />
-      </div>
-
-      {/* వరుస వార్తల గ్రిడ్ ప్లేస్‌మెంట్ + ప్యానెల్ హైట్/విడ్త్ */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <button type="button" onClick={() => { onArmNewsGridPlacement(); setStatusNote('పేజీపై టచ్ చేసి గ్రిడ్ పెట్టండి'); }} style={{ padding: '6px', background: pendingGridPlacement ? '#f9ca24' : '#0288d1', color: pendingGridPlacement ? '#000' : '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', fontSize: '10.5px' }}>
-          {pendingGridPlacement ? '✋ పేజీపై టచ్ చేయండి (ఆన్)' : '+ వార్తల గ్రిడ్'}
-        </button>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
-          <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(-12, 0)} style={{ padding: '4px', fontSize: '10px' }}>W -</button>
-          <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(12, 0)} style={{ padding: '4px', fontSize: '10px' }}>W +</button>
-          <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(0, -12)} style={{ padding: '4px', fontSize: '10px' }}>H -</button>
-          <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(0, 12)} style={{ padding: '4px', fontSize: '10px' }}>H +</button>
-        </div>
-      </div>
-
-      <button type="button" onClick={() => { onSaveCurrentPageAndNext(); setStatusNote(`పేజీ ${currentPage} సేవ్ అయింది`); }} style={{ padding: '7px', background: '#00a8ff', color: '#000', border: 'none', borderRadius: '4px', fontWeight: 'bold', fontSize: '11px' }}>
-        {currentPage < activeCount ? `💾 పేజీ ${currentPage} సేవ్ & నెక్స్ట్` : `💾 పేజీ ${currentPage} సేవ్`}
-      </button>
-      <button type="button" onClick={onSaveFinalMasterDesign} style={{ padding: '8px', background: '#ff9f43', color: '#000', border: 'none', borderRadius: '4px', fontWeight: 'bold', fontSize: '11px' }}>
-        ✅ చివరగా సేవ్ డిజైన్
-      </button>
-      {statusNote && <div style={{ color: '#7bed9f', fontSize: '10px' }}>✔ {statusNote}</div>}
-    </div>
-  );
-}
-
-export default MasterPageSetupPanel;
