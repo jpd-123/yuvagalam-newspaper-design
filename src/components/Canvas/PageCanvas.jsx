@@ -162,3 +162,74 @@ export default function PageCanvas({
   };
   const stopDragOrResize = () => { clearDragSession(); setDraggingId(null); setResizingId(null); };
   
+  const boundedElements = canvasElements.map(clampElementToPaper);
+  const scaledOuterW = Math.round(pageMaxW * safeScale) + 8;
+  const scaledOuterH = Math.round(pageMaxH * safeScale) + 6;
+
+  return (
+    <div onMouseDown={(e) => recordPointer(e.clientX, e.clientY)} onTouchStart={(e) => { const t = e.touches?.[0]; if (t) recordPointer(t.clientX, t.clientY); }} onMouseMove={handleMouseMove} onMouseUp={stopDragOrResize} onTouchMove={handleTouchMove} onTouchEnd={stopDragOrResize} onTouchCancel={stopDragOrResize} style={{ flex: 1, width: '100%', background: '#444', overflow: 'auto', padding: '4px', boxSizing: 'border-box', WebkitOverflowScrolling: 'touch' }}>
+      <div style={{ width: `${scaledOuterW}px`, height: `${scaledOuterH}px`, minHeight: `${scaledOuterH}px`, position: 'relative', flexShrink: 0 }}>
+        <div ref={canvasRef} onClick={(e) => { recordPointer(e.clientX, e.clientY); if (selectedShape) { onCanvasClick?.(e); onClearShape?.(); return; } if (activeTool === 'TEXT' || editingId !== null) return; if (activeTool === 'POINTER') setEditingId(null); onCanvasClick?.(e); }} style={{ width: `${pageMaxW}px`, minHeight: `${pageMaxH}px`, background: bgColor, boxShadow: '0 0 12px rgba(0,0,0,0.5)', padding: '20px', fontFamily: selectedFont, boxSizing: 'border-box', position: 'relative', transform: `scale(${safeScale})`, transformOrigin: 'top left', cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' ? 'text' : 'default'), userSelect: 'text', overflow: 'hidden' }}>
+          {pageNumber === 2 && <div style={{ background: '#fff8e1', borderLeft: '4px solid #d32f2f', padding: '5px 10px', marginBottom: '10px', fontSize: '12px', fontWeight: 'bold', color: '#b71c1c' }}>మొదటి పేజీ తరువాయి</div>}
+          {!isMasterDesignMode && (
+            <div style={{ borderBottom: '2px solid #333', paddingBottom: '8px', marginBottom: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 'bold', color: '#333' }}>
+              <div>సంపుటి: {volume} | సంచిక: {issue}</div>
+              <div style={{ color: '#d32f2f', fontSize: '14px' }}>{pageTitle || 'యువగళం దినపత్రిక'}</div>
+              <div>తేదీ: {dateString}</div>
+            </div>
+          )}
+          {children}
+          {boundedElements.map((el) => (
+            <React.Fragment key={el.id}>
+              <CanvasElementItem
+                el={el} pageNumber={pageNumber} pageMaxW={pageMaxW} pageMaxH={pageMaxH} canvasElements={boundedElements}
+                selectedElementId={selectedElementId} selectedFont={selectedFont} fontSize={fontSize} activeTool={activeTool}
+                selectedShape={selectedShape} isMobileView={isMobileView} editableRefs={editableRefs} setEditingId={setEditingId}
+                setDraggingId={(id) => { if (id) armDragForElement(id); else { clearDragSession(); setDraggingId(null); } }}
+                setDragOffset={setDragOffset} setResizingId={(id) => { if (id) clearDragSession(); setResizingId(id); }}
+                onSelectElement={onSelectElement} onUpdateElement={onUpdateElement} onDeleteElement={onDeleteElement}
+                saveCurrentSelection={saveCurrentSelection}
+                onImageFileChange={(e, targetEl) => processUploadedImage(e.target.files[0], targetEl, boundedElements, pageMaxW, pageMaxH, onUpdateElement)}
+              />
+              {isNewsGridType(el.type) && (el.headline || el.subHeadlines || el.dateLine || el.photoUrl) && (() => {
+                const innerW = Math.max(80, (el.width || 240) - 10);
+                const hlSize = fitSingleLineFontPx(el.headline, innerW, 16, 9);
+                const subSize = fitSingleLineFontPx(el.subHeadlines, innerW, 12, 8);
+                const headerStackH = (el.headline ? hlSize + 6 : 0) + (el.subHeadlines ? subSize + 5 : 0) + (el.dateLine ? 16 : 0) + 4;
+                return (
+                  <div style={{ position: 'absolute', left: el.x, top: el.y, width: el.width, height: el.height, pointerEvents: 'none', zIndex: 4, padding: '3px 5px', boxSizing: 'border-box' }}>
+                    <div style={{ background: el.bgColor && el.bgColor !== 'transparent' ? el.bgColor : '#ffffff', paddingBottom: '2px' }}>
+                      {el.headline && (
+                        <div style={{ fontWeight: 900, fontSize: `${hlSize}px`, color: el.color || '#000', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {el.headline}
+                        </div>
+                      )}
+                      {el.subHeadlines && (
+                        <div style={{ fontWeight: 700, fontSize: `${subSize}px`, color: '#222', marginTop: '2px', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {el.subHeadlines}
+                        </div>
+                      )}
+                      {el.dateLine && (
+                        <div style={{ fontSize: '9.5px', fontWeight: 600, color: '#444', marginTop: '2px', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {el.dateLine}
+                        </div>
+                      )}
+                    </div>
+                    {el.photoUrl && (
+                      <img
+                        src={el.photoUrl} alt=""
+                        onMouseDown={(e) => { e.stopPropagation(); photoDragRef.current = { gridId: el.id, startX: e.clientX, startY: e.clientY, origX: el.photoX ?? 8, origY: el.photoY ?? (headerStackH + 6) }; }}
+                        onTouchStart={(e) => { const t = e.touches?.[0]; if (!t) return; e.stopPropagation(); photoDragRef.current = { gridId: el.id, startX: t.clientX, startY: t.clientY, origX: el.photoX ?? 8, origY: el.photoY ?? (headerStackH + 6) }; }}
+                        style={{ position: 'absolute', left: el.photoX ?? 8, top: el.photoY ?? (headerStackH + 6), width: el.photoWidth || 140, height: el.photoHeight || 100, objectFit: 'cover', borderRadius: el.photoShape === 'ROUND' ? '50%' : '0px', pointerEvents: 'auto', cursor: 'grab', border: '1px solid rgba(0,0,0,0.25)', zIndex: 5 }}
+                      />
+                    )}
+                  </div>
+                );
+              })()}
+            </React.Fragment>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
