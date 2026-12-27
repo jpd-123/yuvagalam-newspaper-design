@@ -266,3 +266,116 @@ function NewspaperStudioApp() {
     });
   };
   
+  const syncBarsAcrossPages = (showHeader, showFooter, showPage1Logo, logoSrc, meta) => {
+    const targetTotal = Math.max(1, Number(pageCount) || 1);
+    const fullW = Math.max(280, rawPaperWidth - PAGE_MARGIN_X * 2);
+    const volStr = meta?.volume || 'సంపుటి:02', issueStr = meta?.issue || 'సంచిక:307';
+    const dateStr = meta?.dateText || 'మంగళవారం 15 డిసెంబర్ 2026';
+    const priceStr = meta?.priceText || 'వెల:2', secStr = meta?.sectionLabel || 'జనరల్ వార్తలు';
+    const customHeader = String(meta?.headerText || '').trim();
+
+    setPagesElements((prev) => {
+      const nextPages = { ...prev };
+      for (let pNum = 1; pNum <= targetTotal; pNum++) {
+        const existing = Array.isArray(prev[pNum]) ? prev[pNum] : [];
+        const preserved = existing.filter((el) => !el.isAutoMasthead && !el.isAutoTopStrip && !el.isAutoBottomBar);
+        const added = [], stamp = `sync_p${pNum}`;
+
+        if (pNum === 1 && showPage1Logo) {
+          added.push(logoSrc
+            ? { id: `${stamp}_logo`, type: 'PICTURE', x: logoX, y: 12, width: logoW, height: logoH, imageUrl: logoSrc, objectFit: 'contain', isAutoMasthead: true }
+            : { id: `${stamp}_logo_space`, type: 'HEADLINE', x: logoX, y: 12, width: logoW, height: logoH, text: 'పత్రిక మెయిన్ లోగో', fontSize: 16, manualFontSize: true, fontFamily: selectedFont, color: '#b71c1c', bgColor: '#fffde7', textAlign: 'center', isAutoMasthead: true });
+        }
+        if (showHeader) {
+          const stripText = customHeader || (pNum === 1
+            ? `${volStr}   ${issueStr}   ${dateStr}   పేజీలు:${targetTotal}   ${priceStr}`
+            : `${pNum}   యువగళం   ${dateStr}   ${secStr}`);
+          added.push({ id: `${stamp}_strip`, type: 'SUB_HEADLINE', x: PAGE_MARGIN_X, y: pNum === 1 && showPage1Logo ? stripY : 14, width: fullW, height: 26, text: stripText, fontSize: 10, manualFontSize: true, fontFamily: selectedFont, boldStyle: 'EXTRA_BOLD', color: pNum === 1 ? '#000000' : '#ffffff', bgColor: pNum === 1 ? '#e3f2fd' : '#0d47a1', textAlign: 'center', singleLine: true, whiteSpace: 'pre', isAutoTopStrip: true });
+        }
+        if (showFooter) {
+          const dotGroup = '🔵🩷🟡⚫';
+          const footerText = `${dotGroup}        ${dotGroup}        ${dotGroup}        ${dotGroup}        ${dotGroup}`;
+          added.push({
+            id: `${stamp}_footer`,
+            type: 'SUB_HEADLINE',
+            x: PAGE_MARGIN_X,
+            y: Math.max(120, rawPaperHeight - 30),
+            width: fullW,
+            height: 24,
+            text: footerText,
+            fontSize: 10.5,
+            manualFontSize: true,
+            fontFamily: selectedFont,
+            boldStyle: 'EXTRA_BOLD',
+            color: '#111111',
+            bgColor: '#f5f5f5',
+            textAlign: 'justify',
+            singleLine: true,
+            whiteSpace: 'pre',
+            isAutoBottomBar: true,
+            isFullWidthFooter: true
+          });
+        }
+        nextPages[pNum] = [...added, ...preserved];
+      }
+      return nextPages;
+    });
+  };
+
+  useEffect(() => {
+    if (!draftLoaded) return;
+    syncBarsAcrossPages(headerBarEnabled, footerBarEnabled, logoEnabled && currentPage === 1, mainLogoUrl, paperMeta);
+  }, [draftLoaded, headerBarEnabled, footerBarEnabled, logoEnabled, mainLogoUrl, paperMeta, pageCount, paperSize, rawPaperWidth, rawPaperHeight]);
+
+  const handleAddVerticalDividers = (cols = guideLineCount, targetPageNum = currentPage) => {
+    const pNum = Math.max(1, Number(targetPageNum) || 1);
+    const numCols = Math.max(1, Math.min(12, Number(cols) || 7));
+    setGuideLineCount(numCols);
+    const lines = buildVerticalDividerElements({
+      pNum, cols: numCols, rawPaperWidth, rawPaperHeight, logoEnabled, footerBarEnabled, stripY
+    });
+    setPagesElements((prev) => {
+      const els = Array.isArray(prev[pNum]) ? prev[pNum] : [];
+      const clean = els.filter((el) => !el.isAutoVerticalDivider && !el.isAutoPageBorder && !el.isAutoPageFrame);
+      return { ...prev, [pNum]: [...clean, ...lines] };
+    });
+  };
+
+  useEffect(() => {
+    if (!draftLoaded || !showGuideLines) return;
+    handleAddVerticalDividers(guideLineCount, currentPage);
+  }, [draftLoaded, showGuideLines, currentPage, paperSize, rawPaperWidth, rawPaperHeight, logoEnabled, footerBarEnabled, guideLineCount]);
+
+  const handleToggleGuideLines = () => {
+    setShowGuideLines((prev) => {
+      const next = !prev;
+      if (next) {
+        setTimeout(() => handleAddVerticalDividers(guideLineCount, currentPage), 0);
+      }
+      return next;
+    });
+  };
+
+  const alignGridsInColumn = (side = 'LEFT') => {
+    const colGap = 12;
+    const colW = Math.floor((rawPaperWidth - PAGE_MARGIN_X * 2 - colGap) / 2);
+    const targetX = side === 'RIGHT' ? PAGE_MARGIN_X + colW + colGap : PAGE_MARGIN_X;
+    let cursorY = currentPage === 1 && logoEnabled ? stripY + 42 : 56;
+    const lockOpts = {
+      pageNum: currentPage, logoEnabled, stripY, footerBarEnabled,
+      rawPaperWidth, rawPaperHeight, marginX: PAGE_MARGIN_X
+    };
+    updateElementsOnCurrentPage((els) =>
+      lockElementsWithinPageBottom(
+        els.map((el) => {
+          if (!isNewsGridType(el.type) || el.isMastheadSideSlot) return el;
+          const h = Math.max(130, el.height || 180);
+          const next = clampElementToPageBounds({ ...el, x: targetX, y: cursorY, width: colW, height: h }, lockOpts);
+          cursorY += h + colGap;
+          return next;
+        }),
+        lockOpts
+      )
+    );
+  };
+  
