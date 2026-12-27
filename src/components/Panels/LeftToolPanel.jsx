@@ -5,15 +5,12 @@ import {
   BULLET_OPTIONS,
   buildGridContentPatch,
   buildPhotoUploadPatch,
-  normalizeGridPhotos,
-  getDefaultFieldStyles
+  normalizeGridPhotos
 } from '../../utils/leftToolPanelHelper';
-
-const FONTS = ['Gidugu', 'Ramabhadra', 'Mallanna', 'NTR', 'Ponnala', 'Suranna', 'TenaliRamakrishna'];
-const STYLE_KEY_MAP = { H: 'headlineStyle', Sub: 'subStyle', Date: 'dateStyle', Body: 'bodyStyle' };
 
 export function LeftToolPanel({
   isMobileView = false, activeTool = 'POINTER', selectedShape = null, selectedElement = null,
+  activeField = 'H', onSelectField = () => {},
   totalPages = 1, savedLayoutsCount = 0, onAddPage = () => {}, onOpenSavedMasters = () => {},
   onOpenPdfModal = () => {}, onSelectTool = () => {}, onSelectShape = () => {},
   onClearSelection = () => {}, onUpdateSelectedElement = () => {}
@@ -22,7 +19,6 @@ export function LeftToolPanel({
   const longPressTimerRef = useRef(null);
   const isGridSelected = Boolean(selectedElement && isNewsGridType(selectedElement.type));
 
-  const [activeField, setActiveField] = useState('H');
   const [headline, setHeadline] = useState('');
   const [subHeadlines, setSubHeadlines] = useState('');
   const [dateLine, setDateLine] = useState('');
@@ -47,10 +43,6 @@ export function LeftToolPanel({
   const photos = selectedElement ? normalizeGridPhotos(selectedElement) : [];
   const activePhoto = photos.find((p) => p.id === selectedElement?.activePhotoId) || photos[photos.length - 1] || null;
 
-  const defaults = getDefaultFieldStyles(selectedElement?.fontFamily || 'Gidugu', selectedElement?.color || '#000000');
-  const styleKey = STYLE_KEY_MAP[activeField] || 'headlineStyle';
-  const currentFieldStyle = { ...(defaults[styleKey] || {}), ...(selectedElement?.[styleKey] || {}) };
-
   const emitGridContentPatch = (patch) => {
     if (!isGridSelected || !selectedElement) return;
     const nextPatch = buildGridContentPatch(selectedElement, patch, { headline, subHeadlines, dateLine, bodyText });
@@ -67,19 +59,6 @@ export function LeftToolPanel({
         }
       }));
     }
-  };
-
-  const updateActiveFieldStyle = (stylePatch) => {
-    if (!selectedElement) return;
-    const nextStyle = { ...currentFieldStyle, ...stylePatch };
-    const rootPatch = { [styleKey]: nextStyle };
-    if (activeField === 'Body') {
-      if (stylePatch.color) rootPatch.color = stylePatch.color;
-      if (stylePatch.bgColor) rootPatch.bgColor = stylePatch.bgColor;
-      if (stylePatch.fontFamily) rootPatch.fontFamily = stylePatch.fontFamily;
-      if (stylePatch.align) rootPatch.textAlign = stylePatch.align;
-    }
-    onUpdateSelectedElement(rootPatch);
   };
 
   const applyBulletToSub = (bullet) => {
@@ -110,14 +89,8 @@ export function LeftToolPanel({
     const nextPhotos = photos.map((p) => (p.id === activePhoto.id ? { ...p, ...patch } : p));
     const cur = nextPhotos.find((p) => p.id === activePhoto.id) || activePhoto;
     onUpdateSelectedElement({
-      photos: nextPhotos,
-      activePhotoId: cur.id,
-      photoUrl: cur.url,
-      photoShape: cur.shape,
-      photoWidth: cur.width,
-      photoHeight: cur.height,
-      photoX: cur.x,
-      photoY: cur.y
+      photos: nextPhotos, activePhotoId: cur.id,
+      photoUrl: cur.url, photoShape: cur.shape, photoWidth: cur.width, photoHeight: cur.height, photoX: cur.x, photoY: cur.y
     });
   };
 
@@ -126,14 +99,9 @@ export function LeftToolPanel({
     const remaining = photos.filter((p) => p.id !== activePhoto.id);
     const nextCur = remaining[remaining.length - 1] || null;
     onUpdateSelectedElement({
-      photos: remaining,
-      activePhotoId: nextCur?.id || '',
-      photoUrl: nextCur?.url || '',
-      photoShape: nextCur?.shape || 'RECT',
-      photoWidth: nextCur?.width || 140,
-      photoHeight: nextCur?.height || 100,
-      photoX: nextCur?.x ?? 10,
-      photoY: nextCur?.y ?? 92
+      photos: remaining, activePhotoId: nextCur?.id || '',
+      photoUrl: nextCur?.url || '', photoShape: nextCur?.shape || 'RECT',
+      photoWidth: nextCur?.width || 140, photoHeight: nextCur?.height || 100, photoX: nextCur?.x ?? 10, photoY: nextCur?.y ?? 92
     });
   };
 
@@ -166,15 +134,14 @@ export function LeftToolPanel({
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid #34404a', paddingTop: '6px', opacity: isGridSelected ? 1 : 0.65 }}>
-        <label style={{ fontSize: '10px', color: '#7bed9f', fontWeight: 'bold' }}>📰 కంటెంట్ & ఫీల్డ్ స్టైల్</label>
+        <label style={{ fontSize: '10px', color: '#7bed9f', fontWeight: 'bold' }}>📰 కంటెంట్ (స్టైల్: రైట్ & బాటమ్)</label>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '2px' }}>
           {['H', 'Sub', 'Date', 'Body'].map((tab) => (
-            <button key={tab} type="button" onClick={() => setActiveField(tab)} style={{ padding: '3px 2px', fontSize: '9.5px', fontWeight: 'bold', borderRadius: '3px', border: '1px solid #607d8b', background: activeField === tab ? '#00838f' : '#263238', color: '#fff' }}>{tab}</button>
+            <button key={tab} type="button" onClick={() => onSelectField(tab)} style={{ padding: '3px 2px', fontSize: '9.5px', fontWeight: 'bold', borderRadius: '3px', border: '1px solid #607d8b', background: activeField === tab ? '#00838f' : '#263238', color: '#fff' }}>{tab}</button>
           ))}
         </div>
-
-        <input type="text" value={headline} disabled={!isGridSelected} placeholder="హెడ్ లైన్" onFocus={() => setActiveField('H')} onChange={(e) => { setHeadline(e.target.value); emitGridContentPatch({ headline: e.target.value }); }} style={inputStyle} />
-        <input type="text" value={subHeadlines} disabled={!isGridSelected} placeholder="సబ్ హెడ్ లైన్స్" onFocus={() => setActiveField('Sub')} onChange={(e) => { setSubHeadlines(e.target.value); emitGridContentPatch({ subHeadlines: e.target.value }); }} style={inputStyle} />
+        <input type="text" value={headline} disabled={!isGridSelected} placeholder="హెడ్ లైన్" onFocus={() => onSelectField('H')} onChange={(e) => { setHeadline(e.target.value); emitGridContentPatch({ headline: e.target.value }); }} style={inputStyle} />
+        <input type="text" value={subHeadlines} disabled={!isGridSelected} placeholder="సబ్ హెడ్ లైన్స్" onFocus={() => onSelectField('Sub')} onChange={(e) => { setSubHeadlines(e.target.value); emitGridContentPatch({ subHeadlines: e.target.value }); }} style={inputStyle} />
         {activeField === 'Sub' && (
           <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap' }}>
             {BULLET_OPTIONS.map((b) => (
@@ -182,25 +149,8 @@ export function LeftToolPanel({
             ))}
           </div>
         )}
-        <input type="text" value={dateLine} disabled={!isGridSelected} placeholder="డేట్ లైన్" onFocus={() => setActiveField('Date')} onChange={(e) => { setDateLine(e.target.value); emitGridContentPatch({ dateLine: e.target.value }); }} style={inputStyle} />
-        <textarea rows={3} value={bodyText} disabled={!isGridSelected} placeholder="బాడీ వార్త" onFocus={() => setActiveField('Body')} onChange={(e) => { setBodyText(e.target.value); emitGridContentPatch({ bodyText: e.target.value }); }} style={{ ...inputStyle, resize: 'vertical' }} />
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '3px', alignItems: 'center' }}>
-          <button type="button" disabled={!isGridSelected} onClick={() => updateActiveFieldStyle({ bold: !currentFieldStyle.bold })} style={{ padding: '3px', fontSize: '10px', fontWeight: 'bold', background: currentFieldStyle.bold ? '#ef6c00' : '#2f3542', color: '#fff', border: '1px solid #ffa726', borderRadius: '3px' }}>B</button>
-          <label title="అక్షర రంగు" style={{ fontSize: '9px', display: 'flex', alignItems: 'center', gap: '2px', background: '#263238', padding: '2px', borderRadius: '3px' }}>A<input type="color" disabled={!isGridSelected} value={currentFieldStyle.color || '#000000'} onChange={(e) => updateActiveFieldStyle({ color: e.target.value })} style={{ width: '100%', height: '16px', border: 'none', padding: 0 }} /></label>
-          <label title="బ్యాక్‌గ్రౌండ్ రంగు" style={{ fontSize: '9px', display: 'flex', alignItems: 'center', gap: '2px', background: '#263238', padding: '2px', borderRadius: '3px' }}>BG<input type="color" disabled={!isGridSelected} value={currentFieldStyle.bgColor && currentFieldStyle.bgColor !== 'transparent' ? currentFieldStyle.bgColor : '#ffffff'} onChange={(e) => updateActiveFieldStyle({ bgColor: e.target.value })} style={{ width: '100%', height: '16px', border: 'none', padding: 0 }} /></label>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '3px' }}>
-          <select disabled={!isGridSelected} value={currentFieldStyle.fontFamily || 'Gidugu'} onChange={(e) => updateActiveFieldStyle({ fontFamily: e.target.value })} style={inputStyle}>
-            {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
-          </select>
-          <button type="button" disabled={!isGridSelected} onClick={() => updateActiveFieldStyle({ bgColor: 'transparent' })} style={{ fontSize: '9px', background: '#37474f', color: '#fff', border: '1px solid #78909c', borderRadius: '3px' }}>Clear BG</button>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '2px' }}>
-          {[['left', 'L'], ['center', 'C'], ['justify', 'Full']].map(([al, lbl]) => (
-            <button key={al} type="button" disabled={!isGridSelected} onClick={() => updateActiveFieldStyle({ align: al })} style={{ padding: '3px', fontSize: '9.5px', background: currentFieldStyle.align === al ? '#1565c0' : '#2f3542', color: '#fff', border: '1px solid #64b5f6', borderRadius: '3px' }}>{lbl}</button>
-          ))}
-        </div>
+        <input type="text" value={dateLine} disabled={!isGridSelected} placeholder="డేట్ లైన్" onFocus={() => onSelectField('Date')} onChange={(e) => { setDateLine(e.target.value); emitGridContentPatch({ dateLine: e.target.value }); }} style={inputStyle} />
+        <textarea rows={3} value={bodyText} disabled={!isGridSelected} placeholder="బాడీ వార్త" onFocus={() => onSelectField('Body')} onChange={(e) => { setBodyText(e.target.value); emitGridContentPatch({ bodyText: e.target.value }); }} style={{ ...inputStyle, resize: 'vertical' }} />
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid #34404a', paddingTop: '6px' }}>
