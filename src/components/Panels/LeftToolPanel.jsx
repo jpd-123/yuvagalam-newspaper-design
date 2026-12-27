@@ -71,3 +71,40 @@ export function LeftToolPanel({
     e.target.value = '';
   };
   
+  const applyPhotoShape = (shape) => {
+    if (!selectedElement) return;
+    const borderRadius = shape === 'ROUND' ? '50%' : '0px';
+    onUpdateSelectedElement(isGridSelected ? { photoShape: shape, photoBorderRadius: borderRadius } : { photoShape: shape, borderRadius });
+  };
+
+  const resizePhotoBy = (dw, dh) => {
+    if (!selectedElement) return;
+    if (isGridSelected) {
+      onUpdateSelectedElement({ photoWidth: Math.max(48, (selectedElement.photoWidth || 140) + dw), photoHeight: Math.max(48, (selectedElement.photoHeight || 100) + dh) });
+    } else {
+      onUpdateSelectedElement({ width: Math.max(48, (selectedElement.width || 140) + dw), height: Math.max(48, (selectedElement.height || 100) + dh) });
+    }
+  };
+
+  const startPhotoLongPress = () => {
+    if (!selectedElement) return;
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    setPhotoMoveHint('ఒత్తి పడుతున్నారు...');
+    longPressTimerRef.current = setTimeout(() => {
+      setPhotoMoveArmed(true); onSelectTool('POINTER'); setPhotoMoveHint('ఇప్పుడు ఫోటోను మూవ్ చేయండి');
+    }, 450);
+  };
+
+  const cancelPhotoLongPress = () => {
+    if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; }
+    if (!photoMoveArmed) setPhotoMoveHint('');
+  };
+
+  const nudgePhotoPosition = (dx, dy) => {
+    if (!selectedElement) return;
+    if (isGridSelected) onUpdateSelectedElement({ photoX: (selectedElement.photoX ?? 12) + dx, photoY: (selectedElement.photoY ?? 56) + dy });
+    else onUpdateSelectedElement({ x: (selectedElement.x || 0) + dx, y: (selectedElement.y || 0) + dy });
+  };
+
+  const inputStyle = { width: '100%', padding: '4px 5px', borderRadius: '4px', border: '1px solid #57606f', background: '#11161b', color: '#fff', fontSize: '10px', boxSizing: 'border-box' };
+  
