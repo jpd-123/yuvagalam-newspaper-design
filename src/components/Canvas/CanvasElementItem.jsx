@@ -118,6 +118,27 @@ export default function CanvasElementItem({
       ? '1px solid #666'
       : (isGrid && !hasLinkedHeaders ? '1px dashed #bbb' : 'none');
 
+  const existingBoxStyle = {
+    paddingTop: isFooterBar ? 0 : (isHeader ? 2 : topOffsetForNewsText),
+    background: el.bgColor || 'transparent',
+    color: el.color || '#000',
+    fontFamily: activeElFont,
+    textAlign: el.textAlign || (isGrid ? 'justify' : 'left'),
+    borderLeft: undefined,
+    borderRight: undefined
+  };
+
+  const gridBodyStyle = {
+    ...existingBoxStyle,
+    paddingTop: `${(Number(existingBoxStyle?.paddingTop) || 4) + (Number(el.bodyOffsetY) || 0)}px`,
+    background: el.bgColor || existingBoxStyle?.background || 'transparent',
+    color: el.color || existingBoxStyle?.color || '#000000',
+    fontFamily: el.fontFamily || existingBoxStyle?.fontFamily || selectedFont,
+    textAlign: el.textAlign || existingBoxStyle?.textAlign || 'justify',
+    borderLeft: el.gridModel === 'L_SHAPE' ? '4px solid #1565c0' : existingBoxStyle?.borderLeft,
+    borderRight: el.gridModel === 'L_SHAPE_OPP' ? '4px solid #00897b' : existingBoxStyle?.borderRight
+  };
+
   const startDragAtClientPoint = (clientX, clientY, targetNode) => {
     if (typeof window !== 'undefined') window.__lastPointerClient = { x: clientX, y: clientY };
     if (onSelectElement) onSelectElement(el.id);
@@ -135,16 +156,10 @@ export default function CanvasElementItem({
     return (
       <div
         style={{
-          position: 'absolute',
-          left: clampedX + 'px',
-          top: clampedY + 'px',
-          width: Math.max(1, clampedW) + 'px',
-          height: Math.max(1, clampedH) + 'px',
+          position: 'absolute', left: clampedX + 'px', top: clampedY + 'px',
+          width: Math.max(1, clampedW) + 'px', height: Math.max(1, clampedH) + 'px',
           border: `${frameBorderW}px solid ${el.color || '#455a64'}`,
-          background: 'transparent',
-          boxSizing: 'border-box',
-          pointerEvents: 'none',
-          zIndex: 3
+          background: 'transparent', boxSizing: 'border-box', pointerEvents: 'none', zIndex: 3
         }}
       />
     );
@@ -156,30 +171,18 @@ export default function CanvasElementItem({
     return (
       <div
         onMouseDown={(e) => {
-          if (!selectedShape && activeTool === 'POINTER') {
-            e.stopPropagation();
-            startDragAtClientPoint(e.clientX, e.clientY, e.currentTarget);
-          }
+          if (!selectedShape && activeTool === 'POINTER') { e.stopPropagation(); startDragAtClientPoint(e.clientX, e.clientY, e.currentTarget); }
         }}
         onClick={(e) => {
-          if (!selectedShape) {
-            e.stopPropagation();
-            onSelectElement && onSelectElement(el.id);
-          }
+          if (!selectedShape) { e.stopPropagation(); onSelectElement && onSelectElement(el.id); }
         }}
         style={{
-          position: 'absolute',
-          left: clampedX + 'px',
-          top: clampedY + 'px',
-          width: isTwinGuide ? '7px' : Math.max(1, clampedW) + 'px',
-          height: Math.max(2, clampedH) + 'px',
-          display: 'flex',
-          justifyContent: 'space-between',
+          position: 'absolute', left: clampedX + 'px', top: clampedY + 'px',
+          width: isTwinGuide ? '7px' : Math.max(1, clampedW) + 'px', height: Math.max(2, clampedH) + 'px',
+          display: 'flex', justifyContent: 'space-between',
           background: isTwinGuide ? 'transparent' : (el.color || '#1565c0'),
-          outline: isSelected ? '1.5px solid #ff9f43' : 'none',
-          cursor: 'move',
-          pointerEvents: isTwinGuide ? 'none' : 'auto',
-          zIndex: el.isGuideLine ? 2 : 6
+          outline: isSelected ? '1.5px solid #ff9f43' : 'none', cursor: 'move',
+          pointerEvents: isTwinGuide ? 'none' : 'auto', zIndex: el.isGuideLine ? 2 : 6
         }}
       >
         {isTwinGuide && (
@@ -191,14 +194,13 @@ export default function CanvasElementItem({
       </div>
     );
   }
+
   const overlappingImages = isGrid
     ? canvasElements.filter((other) => (other.type === 'PICTURE' || other.type === 'CIRCLE_PHOTO') && !other.isAutoMasthead && other.id !== el.id && (other.x || 0) < clampedX + clampedW && (other.x || 0) + (other.width || 0) > clampedX && (other.y || 0) < clampedY + clampedH && (other.y || 0) + (other.height || 0) > clampedY)
     : [];
 
   const imgSrc = el.imageUrl || el.src || '';
-  const footerParts = isFooterBar
-    ? String(el.text || '').split(/\s{2,}/).map((s) => s.trim()).filter(Boolean)
-    : [];
+  const footerParts = isFooterBar ? String(el.text || '').split(/\s{2,}/).map((s) => s.trim()).filter(Boolean) : [];
 
   return (
     <div
@@ -225,8 +227,10 @@ export default function CanvasElementItem({
         position: 'absolute', left: clampedX + 'px', top: clampedY + 'px', width: clampedW + 'px',
         height: computedHeight + 'px', minHeight: computedHeight + 'px', maxWidth: (pageMaxW - clampedX - marginLock) + 'px',
         border: isSelected ? '1.5px solid #1976d2' : gridBorderStyle,
-        background: isPhoto ? (el.isAutoMasthead ? '#ffffff' : 'transparent') : (el.bgColor || 'transparent'),
-        color: el.color || '#000',
+        background: isPhoto ? (el.isAutoMasthead ? '#ffffff' : 'transparent') : gridBodyStyle.background,
+        color: gridBodyStyle.color,
+        borderLeft: isGrid && gridBodyStyle.borderLeft ? gridBodyStyle.borderLeft : undefined,
+        borderRight: isGrid && gridBodyStyle.borderRight ? gridBodyStyle.borderRight : undefined,
         borderRadius: (el.type === 'CIRCLE' || el.type === 'CIRCLE_PHOTO') ? '50%' : (el.type === 'OVAL' ? '50% / 30%' : '0px'),
         padding: '0px', margin: '0px', boxSizing: 'border-box',
         touchAction: activeTool === 'POINTER' && !selectedShape ? 'none' : 'pan-x pan-y',
@@ -238,19 +242,7 @@ export default function CanvasElementItem({
       {isPhoto ? (
         <div style={{ width: '100%', height: '100%', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           {imgSrc ? (
-            <img
-              src={imgSrc}
-              alt={el.alt || 'లోగో'}
-              style={{
-                width: '100%',
-                height: '100%',
-                objectFit: el.objectFit || (el.isAutoMasthead ? 'contain' : 'cover'),
-                objectPosition: 'center',
-                transform: el.isAutoMasthead ? 'none' : `scale(${currentZoom}) translateY(${currentOffsetY}px)`,
-                display: 'block',
-                pointerEvents: 'none'
-              }}
-            />
+            <img src={imgSrc} alt={el.alt || 'లోగో'} style={{ width: '100%', height: '100%', objectFit: el.objectFit || (el.isAutoMasthead ? 'contain' : 'cover'), objectPosition: 'center', transform: el.isAutoMasthead ? 'none' : `scale(${currentZoom}) translateY(${currentOffsetY}px)`, display: 'block', pointerEvents: 'none' }} />
           ) : (
             <span style={{ fontSize: '11px', color: '#888' }}>ఫోటో / లోగో</span>
           )}
@@ -263,33 +255,22 @@ export default function CanvasElementItem({
       ) : (
         <div
           style={{
-            width: '100%',
-            height: '100%',
-            maxWidth: '100%',
-            position: 'relative',
+            width: '100%', height: '100%', maxWidth: '100%', position: 'relative',
             display: isFooterBar ? 'flex' : 'block',
             justifyContent: isFooterBar ? 'space-between' : undefined,
             alignItems: isFooterBar ? 'center' : undefined,
-            padding: isFooterBar ? '0 8px' : (isHeader ? '2px 5px' : topOffsetForNewsText + 'px 6px 4px 6px'),
-            boxSizing: 'border-box',
-            textAlign: el.textAlign || (isGrid ? 'justify' : 'left'),
-            textJustify: 'inter-word',
-            lineHeight: isHeader ? '1.35' : '1.4',
-            overflow: (!isPageOne && isGrid) ? 'visible' : 'hidden'
+            padding: isFooterBar ? '0 8px' : `${gridBodyStyle.paddingTop} 6px 4px 6px`,
+            boxSizing: 'border-box', textAlign: gridBodyStyle.textAlign, textJustify: 'inter-word',
+            lineHeight: isHeader ? '1.35' : '1.4', overflow: (!isPageOne && isGrid) ? 'visible' : 'hidden'
           }}
         >
-        
           {overlappingImages.map((imgEl) => {
             const relLeft = (imgEl.x || 0) - clampedX;
             const floatSide = el.type === 'L_SHAPE' ? 'left' : (el.type === 'L_SHAPE_OPP' ? 'right' : (relLeft > clampedW / 2 ? 'right' : 'left'));
             return <div key={'wrap-' + imgEl.id} style={{ float: floatSide, width: Math.min(imgEl.width || 120, clampedW * 0.65) + 'px', height: Math.min(imgEl.height || 100, effectiveHeight * 0.8) + 'px', pointerEvents: 'none' }} />;
           })}
           {isFooterBar && footerParts.length >= 2 ? (
-            footerParts.map((part, idx) => (
-              <span key={idx} style={{ fontSize: activePtSize + 'pt', lineHeight: 1, whiteSpace: 'nowrap' }}>
-                {part}
-              </span>
-            ))
+            footerParts.map((part, idx) => <span key={idx} style={{ fontSize: activePtSize + 'pt', lineHeight: 1, whiteSpace: 'nowrap' }}>{part}</span>)
           ) : (
             <div
               ref={(node) => { if (editableRefs) editableRefs.current[el.id] = node; }}
@@ -334,9 +315,9 @@ export default function CanvasElementItem({
               }}
               style={{
                 width: '100%', maxWidth: '100%', minHeight: '100%', margin: 0, padding: '1px 0', outline: 'none',
-                caretColor: '#000000', fontFamily: activeElFont, fontSize: activePtSize + 'pt', color: el.color || '#000',
+                caretColor: '#000000', fontFamily: gridBodyStyle.fontFamily, fontSize: activePtSize + 'pt', color: gridBodyStyle.color,
                 fontWeight: elBoldCss.fontWeight, WebkitTextStroke: elBoldCss.webkitTextStroke, textShadow: effectiveTextShadow,
-                textDecoration: el.underline ? 'underline' : 'none', textAlign: el.textAlign || (isGrid ? 'justify' : 'left'),
+                textDecoration: el.underline ? 'underline' : 'none', textAlign: gridBodyStyle.textAlign,
                 textJustify: 'inter-word', columnCount: el.type === 'DOUBLE_COL' ? 2 : 1, columnGap: el.type === 'DOUBLE_COL' ? '12px' : '0px',
                 lineHeight: isHeader ? '1.35' : '1.4', wordBreak: 'normal', overflowWrap: 'break-word',
                 cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' ? 'text' : 'move'),
