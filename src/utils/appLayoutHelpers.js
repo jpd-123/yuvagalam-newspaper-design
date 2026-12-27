@@ -5,11 +5,15 @@ export const isNewsGridType = (type) => NEWS_GRID_TYPES.includes(type);
 
 export const isDarkHexColor = (hex) => {
   if (!hex || typeof hex !== 'string') return false;
-  const clean = hex.replace('#', '');
+  let clean = hex.replace('#', '').trim();
+  if (clean.length === 3) {
+    clean = clean.split('').map((ch) => ch + ch).join('');
+  }
   if (clean.length !== 6) return false;
   const r = parseInt(clean.substring(0, 2), 16);
   const g = parseInt(clean.substring(2, 4), 16);
   const b = parseInt(clean.substring(4, 6), 16);
+  if ([r, g, b].some(Number.isNaN)) return false;
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.48;
 };
 
