@@ -162,3 +162,100 @@ function NewspaperStudioApp() {
 
   useEffect(() => { saveSavedMastersToStorage(savedMasters); }, [savedMasters]);
   
+  const dimensions = getPaperDimensionsFromSize(paperSize);
+  const rawPaperWidth = parseInt(dimensions.width, 10) || 820;
+  const rawPaperHeight = parseInt(dimensions.minHeight, 10) || 1160;
+  const isSetupFocusView = Boolean(showMasterSetupPanel);
+  const isSplitSetupMobile = isMobileView && showMasterSetupPanel;
+  const canvasBoxWidth = isSplitSetupMobile ? Math.max(180, screenWidth - 165) : screenWidth - 16;
+  const fitScale = isMobileView ? Math.max(0.22, Math.min(1, canvasBoxWidth / rawPaperWidth)) : 1;
+  const effectiveScale = isMobileView ? Math.max(0.22, Math.min(2.5, +(fitScale + zoomBoost).toFixed(2))) : 1;
+  const totalPages = Math.max(1, Number(pageCount) || 1);
+
+  const logoW = Math.min(rawPaperWidth - 48, Math.max(180, mainLogoWidth || rawPaperWidth - 180));
+  const logoX = Math.round((rawPaperWidth - logoW) / 2);
+  const logoH = Math.max(54, Math.min(130, mainLogoHeight || 76));
+  const stripY = 12 + logoH + 10;
+
+  const paperLabelMap = { BROADSHEET: 'బ్రాడ్ షీట్', 'A3 సైజ్': 'A3 సైజ్', 'మీడియం సైజ్': 'మీడియం సైజ్', 'జిల్లా టాబ్లెట్': 'జిల్లా టాబ్లెట్' };
+  const paperDisplayName = paperLabelMap[paperSize] || paperSize;
+
+  const prevPaperRef = useRef({ width: rawPaperWidth, height: rawPaperHeight });
+
+  useEffect(() => {
+    if (!draftLoaded) return;
+    const { width: oldW, height: oldH } = prevPaperRef.current;
+    if (oldW === rawPaperWidth && oldH === rawPaperHeight) return;
+    prevPaperRef.current = { width: rawPaperWidth, height: rawPaperHeight };
+
+    setPagesElements((prev) => {
+      const next = { ...prev };
+      Object.keys(next).forEach((pKey) => {
+        const pNum = Number(pKey) || 1;
+        next[pKey] = reflowGridsForPaperChange(next[pKey] || [], {
+          oldWidth: oldW, oldHeight: oldH, newWidth: rawPaperWidth, newHeight: rawPaperHeight,
+          pageNum: pNum, logoEnabled: logoEnabled && pNum === 1, stripY, footerBarEnabled, guideLineCount, marginX: PAGE_MARGIN_X
+        });
+      });
+      return next;
+    });
+  }, [draftLoaded, rawPaperWidth, rawPaperHeight, logoEnabled, stripY, footerBarEnabled, guideLineCount]);
+
+  const handleToggleLockSetting = (key) => setLockSettings((prev) => ({ ...prev, [key]: !prev[key] }));
+
+  const handleToggleLogoEnabled = () => {
+    setLogoEnabled((prev) => {
+      const next = !prev;
+      if (currentPage > 1 && next) return false;
+      return currentPage === 1 ? next : false;
+    });
+  };
+
+  const handleUploadMainLogo = (url) => {
+    setMainLogoUrl(url);
+    setLogoEnabled(true);
+    setPagesElements((prev) => {
+      const p1 = Array.isArray(prev[1]) ? prev[1] : [];
+      const filtered = p1.filter((el) => !el.isAutoMasthead);
+      const masthead = url
+        ? { id: `logo_p1_${Date.now()}`, type: 'PICTURE', x: logoX, y: 12, width: logoW, height: logoH, imageUrl: url, objectFit: 'contain', isAutoMasthead: true }
+        : { id: `logo_space_p1_${Date.now()}`, type: 'HEADLINE', x: logoX, y: 12, width: logoW, height: logoH, text: 'పత్రిక మెయిన్ లోగో', fontSize: 16, manualFontSize: true, fontFamily: selectedFont, color: '#b71c1c', bgColor: '#fffde7', textAlign: 'center', isAutoMasthead: true };
+      return { ...prev, 1: [masthead, ...filtered] };
+    });
+  };
+
+  const moveMainLogoBy = (dx = 0, dy = 0) => {
+    setPagesElements((prev) => {
+      const p1 = Array.isArray(prev[1]) ? prev[1] : [];
+      return {
+        ...prev,
+        1: p1.map((el) => {
+          if (!el.isAutoMasthead) return el;
+          const maxX = Math.max(10, rawPaperWidth - (el.width || logoW) - 10);
+          const nextY = Math.max(6, Math.min(180, (el.y || 12) + dy));
+          return { ...el, x: Math.max(10, Math.min(maxX, (el.x || logoX) + dx)), y: nextY };
+        })
+      };
+    });
+  };
+
+  const resizeMainLogoBy = (dw = 0, dh = 0) => {
+    const nextW = Math.max(180, Math.min(rawPaperWidth - 48, mainLogoWidth + dw));
+    const nextH = Math.max(54, Math.min(130, mainLogoHeight + dh));
+    const nextX = Math.round((rawPaperWidth - nextW) / 2);
+    const nextStripY = 12 + nextH + 10;
+    setMainLogoWidth(nextW);
+    setMainLogoHeight(nextH);
+    setPagesElements((prev) => {
+      const p1 = Array.isArray(prev[1]) ? prev[1] : [];
+      return {
+        ...prev,
+        1: p1.map((el) => {
+          if (el.isAutoMasthead) return { ...el, x: nextX, width: nextW, height: nextH, objectFit: 'contain' };
+          if (el.isAutoTopStrip) return { ...el, y: nextStripY };
+          return el;
+        })
+      };
+    });
+  };
+  
