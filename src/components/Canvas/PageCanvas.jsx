@@ -1,12 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { getNewspaperDate } from '../../utils/dateEngine';
 import { isNewsGridType } from '../../utils/appLayoutHelpers';
-import { preserveNewsFields, fitSingleLineFontPx } from '../../utils/leftToolPanelHelper';
+import { preserveNewsFields, fitSingleLineFontPx, normalizeGridPhotos } from '../../utils/leftToolPanelHelper';
 import { applyExternalFormatAction, getSelectionRange } from './canvasFormatting';
 import { processUploadedImage } from './canvasMediaUtils';
 import CanvasElementItem from './CanvasElementItem';
 
-const HOLD_DELAY_MS = 380;
+const HOLD_DELAY_MS = 360;
 const DRAG_START_THRESHOLD_PX = 8;
 
 export default function PageCanvas({
@@ -28,6 +28,7 @@ export default function PageCanvas({
 
   const [draggingId, setDraggingId] = useState(null), [resizingId, setResizingId] = useState(null);
   const [editingId, setEditingId] = useState(null), [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+
   const recordPointer = (clientX, clientY) => {
     if (typeof window !== 'undefined' && Number.isFinite(clientX) && Number.isFinite(clientY)) {
       window.__lastPointerClient = { x: clientX, y: clientY };
@@ -86,9 +87,10 @@ export default function PageCanvas({
     const safeH = Math.min(el.height || 120, Math.max(28, pageMaxH - 12 - safeY));
     return preserveNewsFields(el, { ...el, x: safeX, y: safeY, width: safeW, height: safeH });
   };
-  
+
   const armDragForElement = (id) => {
     if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; }
+    if (photoDragRef.current) return;
     if (!id || !canvasRef.current) { setDraggingId(null); dragSessionRef.current = null; return; }
     const targetEl = canvasElements.find(el => el.id === id);
     if (!targetEl) return;
@@ -97,7 +99,6 @@ export default function PageCanvas({
     const pointerX = (pt.x - rect.left) / safeScale, pointerY = (pt.y - rect.top) / safeScale;
     dragSessionRef.current = {
       id, startedAt: Date.now(), startClientX: pt.x, startClientY: pt.y,
-      origElX: targetEl.x || 20, origElY: targetEl.y || 20,
       offsetX: Math.max(0, pointerX - (targetEl.x || 20)), offsetY: Math.max(0, pointerY - (targetEl.y || 20)),
       holdReady: false, dragActive: false
     };
@@ -113,8 +114,15 @@ export default function PageCanvas({
 
     if (photoDragRef.current && onUpdateElement) {
       const pd = photoDragRef.current;
+      const gridEl = canvasElements.find(el => el.id === pd.gridId);
+      if (!gridEl) return;
       const dx = (clientX - pd.startX) / safeScale, dy = (clientY - pd.startY) / safeScale;
-      onUpdateElement(pd.gridId, { photoX: Math.round(pd.origX + dx), photoY: Math.round(pd.origY + dy) });
+      const photos = normalizeGridPhotos(gridEl);
+      const nextPhotos = photos.map((p) => p.id === pd.photoId
+        ? { ...p, x: Math.max(2, Math.min((gridEl.width || 240) - p.width - 2, Math.round(pd.origX + dx))), y: Math.max(24, Math.min((gridEl.height || 200) - p.height - 2, Math.round(pd.origY + dy))) }
+        : p);
+      const cur = nextPhotos.find((p) => p.id === pd.photoId);
+      onUpdateElement(pd.gridId, { photos: nextPhotos, activePhotoId: pd.photoId, photoX: cur?.x, photoY: cur?.y });
       return;
     }
 
@@ -130,7 +138,7 @@ export default function PageCanvas({
         const elW = Math.min(targetEl?.width || 120, innerRightLimit - 20), elH = targetEl?.height || 60;
         const newX = Math.max(20, Math.min(innerRightLimit - elW, pointerX - sess.offsetX));
         const newY = Math.max(20, Math.min(pageMaxH - elH - 20, pointerY - sess.offsetY));
-        if (onUpdateElement) onUpdateElement(sess.id, { x: newX, y: newY, width: elW });
+        onUpdateElement?.(sess.id, { x: newX, y: newY, width: elW });
       }
       return;
     }
@@ -161,7 +169,7 @@ export default function PageCanvas({
     if (touch) updateElementPositionOrSize(touch.clientX, touch.clientY);
   };
   const stopDragOrResize = () => { clearDragSession(); setDraggingId(null); setResizingId(null); };
-  
+
   const boundedElements = canvasElements.map(clampElementToPaper);
   const scaledOuterW = Math.round(pageMaxW * safeScale) + 8;
   const scaledOuterH = Math.round(pageMaxH * safeScale) + 6;
@@ -179,55 +187,82 @@ export default function PageCanvas({
             </div>
           )}
           {children}
-          {boundedElements.map((el) => (
-            <React.Fragment key={el.id}>
-              <CanvasElementItem
-                el={el} pageNumber={pageNumber} pageMaxW={pageMaxW} pageMaxH={pageMaxH} canvasElements={boundedElements}
-                selectedElementId={selectedElementId} selectedFont={selectedFont} fontSize={fontSize} activeTool={activeTool}
-                selectedShape={selectedShape} isMobileView={isMobileView} editableRefs={editableRefs} setEditingId={setEditingId}
-                setDraggingId={(id) => { if (id) armDragForElement(id); else { clearDragSession(); setDraggingId(null); } }}
-                setDragOffset={setDragOffset} setResizingId={(id) => { if (id) clearDragSession(); setResizingId(id); }}
-                onSelectElement={onSelectElement} onUpdateElement={onUpdateElement} onDeleteElement={onDeleteElement}
-                saveCurrentSelection={saveCurrentSelection}
-                onImageFileChange={(e, targetEl) => processUploadedImage(e.target.files[0], targetEl, boundedElements, pageMaxW, pageMaxH, onUpdateElement)}
-              />
-              {isNewsGridType(el.type) && (el.headline || el.subHeadlines || el.dateLine || el.photoUrl) && (() => {
-                const innerW = Math.max(80, (el.width || 240) - 10);
-                const hlSize = fitSingleLineFontPx(el.headline, innerW, 16, 9);
-                const subSize = fitSingleLineFontPx(el.subHeadlines, innerW, 12, 8);
-                const headerStackH = (el.headline ? hlSize + 6 : 0) + (el.subHeadlines ? subSize + 5 : 0) + (el.dateLine ? 16 : 0) + 4;
-                return (
-                  <div style={{ position: 'absolute', left: el.x, top: el.y, width: el.width, height: el.height, pointerEvents: 'none', zIndex: 4, padding: '3px 5px', boxSizing: 'border-box' }}>
-                    <div style={{ background: el.bgColor && el.bgColor !== 'transparent' ? el.bgColor : '#ffffff', paddingBottom: '2px' }}>
-                      {el.headline && (
-                        <div style={{ fontWeight: 900, fontSize: `${hlSize}px`, color: el.color || '#000', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {el.headline}
-                        </div>
-                      )}
-                      {el.subHeadlines && (
-                        <div style={{ fontWeight: 700, fontSize: `${subSize}px`, color: '#222', marginTop: '2px', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {el.subHeadlines}
-                        </div>
-                      )}
-                      {el.dateLine && (
-                        <div style={{ fontSize: '9.5px', fontWeight: 600, color: '#444', marginTop: '2px', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {el.dateLine}
-                        </div>
-                      )}
-                    </div>
-                    {el.photoUrl && (
-                      <img
-                        src={el.photoUrl} alt=""
-                        onMouseDown={(e) => { e.stopPropagation(); photoDragRef.current = { gridId: el.id, startX: e.clientX, startY: e.clientY, origX: el.photoX ?? 8, origY: el.photoY ?? (headerStackH + 6) }; }}
-                        onTouchStart={(e) => { const t = e.touches?.[0]; if (!t) return; e.stopPropagation(); photoDragRef.current = { gridId: el.id, startX: t.clientX, startY: t.clientY, origX: el.photoX ?? 8, origY: el.photoY ?? (headerStackH + 6) }; }}
-                        style={{ position: 'absolute', left: el.photoX ?? 8, top: el.photoY ?? (headerStackH + 6), width: el.photoWidth || 140, height: el.photoHeight || 100, objectFit: 'cover', borderRadius: el.photoShape === 'ROUND' ? '50%' : '0px', pointerEvents: 'auto', cursor: 'grab', border: '1px solid rgba(0,0,0,0.25)', zIndex: 5 }}
-                      />
+          {boundedElements.map((el) => {
+            const photos = isNewsGridType(el.type) ? normalizeGridPhotos(el) : [];
+            const hlStyle = el.headlineStyle || {};
+            const subStyle = el.subStyle || {};
+            const dateStyle = el.dateStyle || {};
+            const bodyStyle = el.bodyStyle || {};
+            const innerW = Math.max(80, (el.width || 240) - 10);
+            const hlSize = fitSingleLineFontPx(el.headline, innerW, 17, 9);
+            const subSize = fitSingleLineFontPx(el.subHeadlines, innerW, 12.5, 8);
+            const headerH = (el.headline ? hlSize + 6 : 0) + (el.subHeadlines ? subSize + 5 : 0) + (el.dateLine ? 16 : 0);
+            const hasHeaderStack = Boolean(el.headline || el.subHeadlines || el.dateLine);
+            const enrichedEl = isNewsGridType(el.type) ? {
+              ...el,
+              bodyOffsetY: hasHeaderStack ? headerH + 6 : 0,
+              color: bodyStyle.color || el.color,
+              bgColor: bodyStyle.bgColor && bodyStyle.bgColor !== 'transparent' ? bodyStyle.bgColor : el.bgColor,
+              fontFamily: bodyStyle.fontFamily || el.fontFamily,
+              textAlign: bodyStyle.align || el.textAlign,
+              gridModel: el.type
+            } : el;
+
+            return (
+              <React.Fragment key={el.id}>
+                <CanvasElementItem
+                  el={enrichedEl} pageNumber={pageNumber} pageMaxW={pageMaxW} pageMaxH={pageMaxH} canvasElements={boundedElements}
+                  selectedElementId={selectedElementId} selectedFont={selectedFont} fontSize={fontSize} activeTool={activeTool}
+                  selectedShape={selectedShape} isMobileView={isMobileView} editableRefs={editableRefs} setEditingId={setEditingId}
+                  setDraggingId={(id) => { if (id) armDragForElement(id); else { clearDragSession(); setDraggingId(null); } }}
+                  setDragOffset={setDragOffset} setResizingId={(id) => { if (id) clearDragSession(); setResizingId(id); }}
+                  onSelectElement={onSelectElement} onUpdateElement={onUpdateElement} onDeleteElement={onDeleteElement}
+                  saveCurrentSelection={saveCurrentSelection}
+                  onImageFileChange={(e, targetEl) => processUploadedImage(e.target.files[0], targetEl, boundedElements, pageMaxW, pageMaxH, onUpdateElement)}
+                />
+                {isNewsGridType(el.type) && (hasHeaderStack || photos.length > 0) && (
+                  <div style={{ position: 'absolute', left: el.x, top: el.y, width: el.width, height: el.height, pointerEvents: 'none', zIndex: 4, boxSizing: 'border-box' }}>
+                    {hasHeaderStack && (
+                      <div style={{ width: '100%', background: bgColor || '#ffffff', padding: '2px 5px', boxSizing: 'border-box', borderBottom: '1px solid rgba(0,0,0,0.12)' }}>
+                        {el.headline && (
+                          <div style={{ width: '100%', fontWeight: hlStyle.bold === false ? 500 : 900, fontSize: `${hlSize}px`, fontFamily: hlStyle.fontFamily || el.fontFamily, color: hlStyle.color || el.color || '#000', background: hlStyle.bgColor || 'transparent', textAlign: hlStyle.align || 'justify', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {el.headline}
+                          </div>
+                        )}
+                        {el.subHeadlines && (
+                          <div style={{ width: '100%', fontWeight: subStyle.bold === false ? 500 : 700, fontSize: `${subSize}px`, fontFamily: subStyle.fontFamily || el.fontFamily, color: subStyle.color || '#222', background: subStyle.bgColor || 'transparent', textAlign: subStyle.align || 'left', marginTop: '2px', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {el.subHeadlines}
+                          </div>
+                        )}
+                        {el.dateLine && (
+                          <div style={{ width: '100%', fontWeight: dateStyle.bold ? 700 : 500, fontSize: '9.5px', fontFamily: dateStyle.fontFamily || el.fontFamily, color: dateStyle.color || '#444', background: dateStyle.bgColor || 'transparent', textAlign: dateStyle.align || 'left', marginTop: '2px', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {el.dateLine}
+                          </div>
+                        )}
+                      </div>
                     )}
+                    {photos.map((p) => {
+                      const isActivePhoto = el.activePhotoId === p.id;
+                      const startPhotoDrag = (clientX, clientY) => {
+                        clearDragSession();
+                        onSelectElement?.(el.id);
+                        onUpdateElement?.(el.id, { activePhotoId: p.id });
+                        photoDragRef.current = { gridId: el.id, photoId: p.id, startX: clientX, startY: clientY, origX: p.x, origY: p.y };
+                      };
+                      return (
+                        <img
+                          key={p.id} src={p.url} alt=""
+                          onMouseDown={(e) => { e.stopPropagation(); startPhotoDrag(e.clientX, e.clientY); }}
+                          onTouchStart={(e) => { const t = e.touches?.[0]; if (!t) return; e.stopPropagation(); startPhotoDrag(t.clientX, t.clientY); }}
+                          style={{ position: 'absolute', left: p.x, top: p.y, width: p.width, height: p.height, objectFit: 'cover', background: bgColor || '#ffffff', borderRadius: p.shape === 'ROUND' ? '50%' : '0px', pointerEvents: 'auto', cursor: 'grab', border: isActivePhoto ? '2px solid #ff9800' : '1px solid rgba(0,0,0,0.35)', zIndex: p.zIndex || 6, boxSizing: 'border-box' }}
+                        />
+                      );
+                    })}
                   </div>
-                );
-              })()}
-            </React.Fragment>
-          ))}
+                )}
+              </React.Fragment>
+            );
+          })}
         </div>
       </div>
     </div>
