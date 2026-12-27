@@ -28,3 +28,62 @@ export default function PageCanvas({
 
   const [draggingId, setDraggingId] = useState(null), [resizingId, setResizingId] = useState(null);
   const [editingId, setEditingId] = useState(null), [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const recordPointer = (clientX, clientY) => {
+    if (typeof window !== 'undefined' && Number.isFinite(clientX) && Number.isFinite(clientY)) {
+      window.__lastPointerClient = { x: clientX, y: clientY };
+    }
+  };
+  const clearDragSession = () => {
+    if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; }
+    dragSessionRef.current = null;
+    photoDragRef.current = null;
+  };
+  useEffect(() => () => clearDragSession(), []);
+  useEffect(() => { if (activeTool === 'POINTER' && !selectedShape) setEditingId(null); }, [activeTool, selectedShape]);
+  useEffect(() => {
+    const targetId = editingId || (activeTool === 'TEXT' ? selectedElementId : null);
+    if (targetId && editableRefs.current[targetId]) {
+      const timer = setTimeout(() => editableRefs.current[targetId]?.focus(), 15);
+      return () => clearTimeout(timer);
+    }
+  }, [editingId, selectedElementId, activeTool]);
+
+  const saveCurrentSelection = () => {
+    const range = getSelectionRange(null);
+    if (range) savedRangeRef.current = range.cloneRange();
+    return range;
+  };
+
+  useEffect(() => {
+    const handleInsertBullet = (e) => {
+      const bulletChar = e.detail?.bullet || '•';
+      const targetId = selectedElementId || editingId;
+      const boxNode = targetId ? editableRefs.current[targetId] : null;
+      if (!boxNode) return;
+      const cleanBullet = bulletChar.trim();
+      const cur = boxNode.innerText || '';
+      const next = cur.startsWith(cleanBullet) ? cur : `${cleanBullet} ${cur}`;
+      boxNode.innerText = next;
+      if (onUpdateElement && targetId) onUpdateElement(targetId, { text: next });
+    };
+    window.addEventListener('SATHVIKA_INSERT_BULLET', handleInsertBullet);
+    return () => window.removeEventListener('SATHVIKA_INSERT_BULLET', handleInsertBullet);
+  }, [selectedElementId, editingId, onUpdateElement]);
+
+  useEffect(() => {
+    const onFormat = (e) => applyExternalFormatAction({
+      detail: e.detail, targetId: e.detail?.targetId || selectedElementId || editingId,
+      editableRefs, savedRangeRef, lastStyledSpanRef, onUpdateElement, canvasElements
+    });
+    window.addEventListener('SATHVIKA_APPLY_FORMAT', onFormat);
+    return () => window.removeEventListener('SATHVIKA_APPLY_FORMAT', onFormat);
+  }, [selectedElementId, editingId, onUpdateElement, canvasElements]);
+
+  const clampElementToPaper = (el) => {
+    const safeX = Math.max(20, Math.min(innerRightLimit - 70, el.x || 20));
+    const safeW = Math.min(el.width || 240, Math.max(70, innerRightLimit - safeX));
+    const safeY = Math.max(6, Math.min(pageMaxH - 24, el.y || 20));
+    const safeH = Math.min(el.height || 120, Math.max(28, pageMaxH - 12 - safeY));
+    return preserveNewsFields(el, { ...el, x: safeX, y: safeY, width: safeW, height: safeH });
+  };
+  
