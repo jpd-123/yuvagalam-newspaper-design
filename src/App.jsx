@@ -581,3 +581,90 @@ function NewspaperStudioApp() {
     }, 0);
   };
   
+  const getPageElements = (pageNum) => {
+    const rawEls = pagesElements[pageNum] || [];
+    const filtered = rawEls.filter((el) => !(el.isGuideLine && !showGuideLines));
+    if (pageNum === 1 && logoEnabled) {
+      const mastheadEl = filtered.find((el) => el.isAutoMasthead);
+      const dynamicStripY = mastheadEl ? Math.max(100, (mastheadEl.y || 12) + (mastheadEl.height || logoH) + 10) : stripY;
+      return filtered.map((el) => (el.isAutoTopStrip ? { ...el, y: dynamicStripY } : el));
+    }
+    return filtered;
+  };
+
+  const currentCanvasElements = getPageElements(currentPage);
+  const selectedElementObj = currentCanvasElements.find((el) => el.id === selectedElementId) || null;
+  const activeDisplayFontSize = typeof selectedElementObj?.fontSize === 'number' ? selectedElementObj.fontSize : fontSize;
+  const activeDisplayFont = selectedElementObj?.fontFamily || selectedFont;
+
+  const lockOpts = {
+    pageNum: currentPage,
+    logoEnabled,
+    stripY,
+    footerBarEnabled,
+    rawPaperWidth,
+    rawPaperHeight,
+    marginX: PAGE_MARGIN_X
+  };
+
+  const updateElementsOnPage = (pageNum, updaterFn) => {
+    setPagesElements((prev) => ({ ...prev, [pageNum]: updaterFn(prev[pageNum] || []) }));
+  };
+  const updateElementsOnCurrentPage = (updaterFn) => updateElementsOnPage(currentPage, updaterFn);
+
+  const handleUpdateSingleElement = (elementId, patch) =>
+    updateElementsOnCurrentPage((els) => {
+      const updated = els.map((el) =>
+        el.id === elementId ? clampElementToPageBounds({ ...el, ...patch }, lockOpts) : el
+      );
+      const shouldPush = patch && ('y' in patch || 'height' in patch);
+      return shouldPush ? lockElementsWithinPageBottom(updated, lockOpts) : updated;
+    });
+
+  const handleResizeSelectedElement = (dw = 0, dh = 0) => {
+    if (!selectedElementId) return;
+    const { topLockY, bottomLockY } = getPageVerticalBounds({
+      pageNum: currentPage, logoEnabled, stripY, footerBarEnabled, rawPaperHeight
+    });
+
+    updateElementsOnCurrentPage((els) => {
+      let heightChanged = false;
+      const resized = els.map((el) => {
+        if (el.id !== selectedElementId) return el;
+
+        if (el.isAutoMasthead) {
+          const nextW = Math.max(180, Math.min(rawPaperWidth - 48, (el.width || logoW) + dw));
+          const nextH = Math.max(54, Math.min(140, (el.height || logoH) + dh));
+          const nextX = Math.round((rawPaperWidth - nextW) / 2);
+          setMainLogoWidth(nextW);
+          setMainLogoHeight(nextH);
+          heightChanged = dh !== 0;
+          return clampElementToPageBounds({ ...el, x: nextX, width: nextW, height: nextH, objectFit: 'contain' }, lockOpts);
+        }
+
+        if (dw !== 0) {
+          const nextBox = computeExpandRightSafe({
+            x: el.x || PAGE_MARGIN_X,
+            curW: el.width || 120,
+            dw,
+            elements: els,
+            elementId: el.id,
+            y: el.y || topLockY,
+            height: el.height || 140,
+            guideLineCount,
+            rawPaperWidth,
+            marginX: PAGE_MARGIN_X,
+            gap: 8
+          });
+          return clampElementToPageBounds({ ...el, x: nextBox.x, width: nextBox.width }, lockOpts);
+        }
+
+        heightChanged = true;
+        const curY = Math.max(topLockY, Math.min(bottomLockY - 40, el.y || topLockY));
+        const nextH = Math.max(40, Math.min(bottomLockY - curY, (el.height || 140) + dh));
+        return clampElementToPageBounds({ ...el, y: curY, height: nextH, manualHeightLocked: true }, lockOpts);
+      });
+      return heightChanged ? lockElementsWithinPageBottom(resized, lockOpts) : resized;
+    });
+  };
+  
