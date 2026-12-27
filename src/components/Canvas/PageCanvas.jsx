@@ -87,3 +87,78 @@ export default function PageCanvas({
     return preserveNewsFields(el, { ...el, x: safeX, y: safeY, width: safeW, height: safeH });
   };
   
+  const armDragForElement = (id) => {
+    if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; }
+    if (!id || !canvasRef.current) { setDraggingId(null); dragSessionRef.current = null; return; }
+    const targetEl = canvasElements.find(el => el.id === id);
+    if (!targetEl) return;
+    const pt = window.__lastPointerClient || { x: 0, y: 0 };
+    const rect = canvasRef.current.getBoundingClientRect();
+    const pointerX = (pt.x - rect.left) / safeScale, pointerY = (pt.y - rect.top) / safeScale;
+    dragSessionRef.current = {
+      id, startedAt: Date.now(), startClientX: pt.x, startClientY: pt.y,
+      origElX: targetEl.x || 20, origElY: targetEl.y || 20,
+      offsetX: Math.max(0, pointerX - (targetEl.x || 20)), offsetY: Math.max(0, pointerY - (targetEl.y || 20)),
+      holdReady: false, dragActive: false
+    };
+    holdTimerRef.current = setTimeout(() => {
+      if (dragSessionRef.current?.id === id) dragSessionRef.current.holdReady = true;
+      holdTimerRef.current = null;
+    }, HOLD_DELAY_MS);
+  };
+
+  const updateElementPositionOrSize = (clientX, clientY) => {
+    recordPointer(clientX, clientY);
+    if (!canvasRef.current || activeTool === 'TEXT' || selectedShape) return;
+
+    if (photoDragRef.current && onUpdateElement) {
+      const pd = photoDragRef.current;
+      const dx = (clientX - pd.startX) / safeScale, dy = (clientY - pd.startY) / safeScale;
+      onUpdateElement(pd.gridId, { photoX: Math.round(pd.origX + dx), photoY: Math.round(pd.origY + dy) });
+      return;
+    }
+
+    if (dragSessionRef.current && !resizingId) {
+      const sess = dragSessionRef.current;
+      const movedPx = Math.hypot(clientX - sess.startClientX, clientY - sess.startClientY);
+      if (!sess.holdReady && movedPx > 14 && (Date.now() - sess.startedAt) < HOLD_DELAY_MS) { clearDragSession(); setDraggingId(null); return; }
+      if (sess.holdReady && !sess.dragActive && movedPx >= DRAG_START_THRESHOLD_PX) { sess.dragActive = true; setDraggingId(sess.id); setDragOffset({ x: sess.offsetX, y: sess.offsetY }); }
+      if (sess.dragActive) {
+        const rect = canvasRef.current.getBoundingClientRect();
+        const pointerX = (clientX - rect.left) / safeScale, pointerY = (clientY - rect.top) / safeScale;
+        const targetEl = canvasElements.find(el => el.id === sess.id);
+        const elW = Math.min(targetEl?.width || 120, innerRightLimit - 20), elH = targetEl?.height || 60;
+        const newX = Math.max(20, Math.min(innerRightLimit - elW, pointerX - sess.offsetX));
+        const newY = Math.max(20, Math.min(pageMaxH - elH - 20, pointerY - sess.offsetY));
+        if (onUpdateElement) onUpdateElement(sess.id, { x: newX, y: newY, width: elW });
+      }
+      return;
+    }
+
+    if (resizingId) {
+      const rect = canvasRef.current.getBoundingClientRect();
+      const pointerX = (clientX - rect.left) / safeScale, pointerY = (clientY - rect.top) / safeScale;
+      const targetEl = canvasElements.find(el => el.id === resizingId);
+      if (!targetEl) return;
+      const parentGrid = (targetEl.type === 'HEADLINE' || targetEl.type === 'SUB_HEADLINE')
+        ? canvasElements.find(g => isNewsGridType(g.type) && (g.id === targetEl.parentRectId || Math.abs(g.x - targetEl.x) < 25)) : null;
+      const maxW = parentGrid ? Math.min(parentGrid.width, innerRightLimit - targetEl.x) : Math.max(70, innerRightLimit - targetEl.x);
+      const newWidth = Math.max(70, Math.min(maxW, pointerX - targetEl.x));
+      const newHeight = Math.max(28, Math.min(Math.max(30, pageMaxH - 24 - targetEl.y), pointerY - targetEl.y));
+      if (targetEl.type === 'CIRCLE_PHOTO' || targetEl.type === 'CIRCLE') {
+        const size = Math.max(60, Math.min(newWidth, newHeight, maxW, Math.max(30, pageMaxH - 24 - targetEl.y)));
+        onUpdateElement?.(resizingId, { width: size, height: size });
+      } else {
+        onUpdateElement?.(resizingId, { width: newWidth, height: newHeight });
+      }
+    }
+  };
+
+  const handleMouseMove = (e) => updateElementPositionOrSize(e.clientX, e.clientY);
+  const handleTouchMove = (e) => {
+    if (e.touches && e.touches.length > 1) { stopDragOrResize(); return; }
+    const touch = e.touches?.[0];
+    if (touch) updateElementPositionOrSize(touch.clientX, touch.clientY);
+  };
+  const stopDragOrResize = () => { clearDragSession(); setDraggingId(null); setResizingId(null); };
+  
