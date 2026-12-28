@@ -14,6 +14,7 @@ export function MasterPageSetupPanel({
   showGuideLines = true, onToggleGuideLines = () => {},
   pendingGridPlacement = false, onArmNewsGridPlacement = () => {},
   hasSelectedElement = false, onResizeSelectedElement = () => {},
+  headlineFitState = null, onHeadlineFitAction = () => {},
   onSaveCurrentPageAndNext = () => {}, onSaveFinalMasterDesign = () => {},
   onClose = () => {}, compact = false
 }) {
@@ -35,6 +36,9 @@ export function MasterPageSetupPanel({
     reader.readAsDataURL(file);
     e.target.value = '';
   };
+
+  const isAutoFit = headlineFitState?.autoFitHeadline !== false;
+  const isTwoLines = headlineFitState?.headlineLines === 2;
 
   return (
     <div style={{ width: '100%', height: '100%', background: '#1e272e', color: '#f5f6fa', borderRight: '1px solid #485460', padding: compact ? '8px' : '10px', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: compact ? '10.5px' : '12px', boxSizing: 'border-box', overflowY: 'auto' }}>
@@ -127,6 +131,7 @@ export function MasterPageSetupPanel({
           )}
         </div>
       )}
+
       {/* నిలువు గీతలు */}
       <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
         <select value={guideLineCount} onChange={(e) => { const n = Number(e.target.value) || 4; onGuideLineCountChange(n); onAddVerticalDividers(n); }} style={{ flex: 1, padding: '5px', background: '#111827', color: '#fff', border: '1px solid #7bed9f', borderRadius: '4px' }}>
@@ -156,6 +161,47 @@ export function MasterPageSetupPanel({
           <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(12, 0)} style={{ padding: '4px', fontSize: '10px' }}>W +</button>
           <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(0, -12)} style={{ padding: '4px', fontSize: '10px' }}>H -</button>
           <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(0, 12)} style={{ padding: '4px', fontSize: '10px' }}>H +</button>
+        </div>
+      </div>
+
+      {/* హెడ్‌లైన్ ఆటో-ఫిట్ / మాన్యువల్ ఫిట్ & లైన్ల నియంత్రణ */}
+      <div style={{ padding: '6px', background: '#263238', borderRadius: '4px', border: '1px solid #455a64', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        <div style={{ fontSize: '10px', color: '#ffcc80', fontWeight: 'bold' }}>
+          హెడ్‌లైన్ ఫిట్ {headlineFitState?.headlinePt ? `(${headlineFitState.headlinePt}pt)` : ''}
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+          <button
+            type="button"
+            disabled={!headlineFitState?.id && !hasSelectedElement}
+            onClick={() => { onHeadlineFitAction('AUTO'); setStatusNote('ఆటో-ఫిట్ ఆన్ అయింది'); }}
+            style={{ padding: '4px', fontSize: '10px', border: 'none', borderRadius: '3px', cursor: 'pointer', background: isAutoFit ? '#1976d2' : '#37474f', color: '#fff', fontWeight: 'bold' }}
+          >
+            ఆటో-ఫిట్
+          </button>
+          <button
+            type="button"
+            disabled={!headlineFitState?.id && !hasSelectedElement}
+            onClick={() => { onHeadlineFitAction('PLUS'); setStatusNote('మాన్యువల్ +pt పెరిగింది'); }}
+            style={{ padding: '4px', fontSize: '10px', border: 'none', borderRadius: '3px', cursor: 'pointer', background: !isAutoFit ? '#e65100' : '#37474f', color: '#fff', fontWeight: 'bold' }}
+          >
+            మాన్యువల్ +pt
+          </button>
+          <button
+            type="button"
+            disabled={!headlineFitState?.id && !hasSelectedElement}
+            onClick={() => { onHeadlineFitAction('MINUS'); setStatusNote('pt తగ్గింది'); }}
+            style={{ padding: '4px', fontSize: '10px', border: 'none', borderRadius: '3px', cursor: 'pointer', background: '#37474f', color: '#fff' }}
+          >
+            -pt
+          </button>
+          <button
+            type="button"
+            disabled={!headlineFitState?.id && !hasSelectedElement}
+            onClick={() => { onHeadlineFitAction('TOGGLE_LINES'); setStatusNote(isTwoLines ? '1 లైన్‌కు మారింది' : '2 లైన్లకు మారింది'); }}
+            style={{ padding: '4px', fontSize: '10px', border: 'none', borderRadius: '3px', cursor: 'pointer', background: '#455a64', color: '#fff', fontWeight: 'bold' }}
+          >
+            {isTwoLines ? '1 లైన్' : '2 లైన్లు'}
+          </button>
         </div>
       </div>
 
