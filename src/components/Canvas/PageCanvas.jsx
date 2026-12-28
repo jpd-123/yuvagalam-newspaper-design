@@ -293,3 +293,98 @@ export default function PageCanvas({
           )}
           {children}
           
+          {boundedElements.map((el) => {
+            if (!isNewsGridType(el.type)) {
+              return (
+                <CanvasElementItem
+                  key={el.id} el={el} pageNumber={pageNumber} pageMaxW={pageMaxW} pageMaxH={pageMaxH}
+                  canvasElements={boundedElements} selectedElementId={selectedElementId} selectedFont={selectedFont}
+                  fontSize={fontSize} activeTool={activeTool} selectedShape={selectedShape} isMobileView={isMobileView}
+                  editableRefs={editableRefs} setEditingId={setEditingId}
+                  setDraggingId={(id) => { if (id && !isPhotoMoveActive) armDragForElement(id); else { clearDragSession(); setDraggingId(null); } }}
+                  setDragOffset={setDragOffset} setResizingId={(id) => { if (id) clearDragSession(); setResizingId(id); }}
+                  onSelectElement={onSelectElement} onUpdateElement={onUpdateElement} onDeleteElement={onDeleteElement}
+                  saveCurrentSelection={saveCurrentSelection}
+                  onImageFileChange={(e, targetEl) => processUploadedImage(e.target.files[0], targetEl, boundedElements, pageMaxW, pageMaxH, onUpdateElement)}
+                />
+              );
+            }
+
+            const photos = normalizeGridPhotos(el);
+            const hlStyle = el.headlineStyle || {};
+            const subStyle = el.subStyle || {};
+            const dateStyle = el.dateStyle || {};
+            const bodyStyle = el.bodyStyle || {};
+            const innerW = Math.max(80, (el.width || 240) - 12);
+            const isAutoFit = el.autoFitHeadline !== false;
+            const isTwoLines = el.headlineLines === 2;
+            const [l1, l2] = isTwoLines
+              ? [el.headlineLine1 || splitHeadlineIntoTwoLines(el.headline)[0], el.headlineLine2 || splitHeadlineIntoTwoLines(el.headline)[1]]
+              : [el.headline, ''];
+
+            const hlPt1 = isAutoFit ? computeAutoFitPt(l1, innerW, 12, 44, true) : (hlStyle.fontSize || fitSingleLineFontPx(l1, innerW, 18, 9));
+            const hlPt2 = isTwoLines ? (isAutoFit ? computeAutoFitPt(l2, innerW, 12, 44, true) : (hlStyle.fontSize || 24)) : hlPt1;
+            const subPt = isAutoFit ? computeAutoFitPt(el.subHeadlines, innerW, 9, 24, false) : (subStyle.fontSize || 13);
+            const isSelectedGrid = selectedElementId === el.id;
+
+            return (
+              <div
+                key={el.id}
+                onMouseDown={(e) => { if (!selectedShape && activeTool === 'POINTER' && !isPhotoMoveActive) { e.stopPropagation(); onSelectElement?.(el.id); armDragForElement(el.id); } }}
+                onClick={(e) => { e.stopPropagation(); onSelectElement?.(el.id); }}
+                style={{
+                  position: 'absolute', left: el.x, top: el.y, width: el.width, height: el.height,
+                  background: el.bgColor || bgColor || '#ffffff', border: isSelectedGrid ? '2px solid #1976d2' : '1px solid #888',
+                  boxSizing: 'border-box', overflow: 'hidden', display: 'flex', flexDirection: 'column', zIndex: 4
+                }}
+              >
+                {isSelectedGrid && (
+                  <div onMouseDown={(e) => e.stopPropagation()} style={{ display: 'flex', gap: '4px', padding: '2px 4px', background: '#222', color: '#fff', fontSize: '10px', alignItems: 'center' }}>
+                    <button type="button" onClick={() => onUpdateElement?.(el.id, { autoFitHeadline: true })} style={{ padding: '1px 5px', cursor: 'pointer' }}>Auto</button>
+                    <button type="button" onClick={() => onUpdateElement?.(el.id, { autoFitHeadline: false, headlineLines: isTwoLines ? 1 : 2 })} style={{ padding: '1px 5px', cursor: 'pointer' }}>2L</button>
+                    <button type="button" onClick={() => onDeleteElement?.(el.id)} style={{ marginLeft: 'auto', padding: '1px 5px', background: '#c62828', color: '#fff', border: 'none', cursor: 'pointer' }}>✕</button>
+                  </div>
+                )}
+                <div style={{ padding: '6px', flex: 1, overflow: 'hidden' }}>
+                  {el.headline && (
+                    <div className="satvika-headline" style={{ fontFamily: hlStyle.fontFamily || selectedFont, fontSize: `${hlPt1}pt`, fontWeight: 800, color: hlStyle.color || '#000', lineHeight: 1.15 }}>
+                      {l1}
+                    </div>
+                  )}
+                  {isTwoLines && l2 && (
+                    <div className="satvika-headline" style={{ fontFamily: hlStyle.fontFamily || selectedFont, fontSize: `${hlPt2}pt`, fontWeight: 800, color: hlStyle.color || '#000', lineHeight: 1.15 }}>
+                      {l2}
+                    </div>
+                  )}
+                  {el.subHeadlines && (
+                    <div className="satvika-subheadline" style={{ fontFamily: subStyle.fontFamily || selectedFont, fontSize: `${subPt}pt`, fontWeight: 700, color: subStyle.color || '#222', marginTop: '2px' }}>
+                      {el.subHeadlines}
+                    </div>
+                  )}
+                  {el.dateLine && (
+                    <div style={{ fontFamily: dateStyle.fontFamily || selectedFont, fontSize: `${dateStyle.fontSize || 10}pt`, color: dateStyle.color || '#444', marginTop: '2px' }}>
+                      {el.dateLine}
+                    </div>
+                  )}
+                  {photos.map((p) => (
+                    <img key={p.id} src={p.url || p.src} alt="" style={getPhotoFloatStyle(p, bgColor)} />
+                  ))}
+                  <div
+                    ref={(node) => { if (node) editableRefs.current[el.id] = node; }}
+                    contentEditable={activeTool === 'TEXT' || editingId === el.id}
+                    suppressContentEditableWarning
+                    onBlur={(e) => onUpdateElement?.(el.id, { text: e.currentTarget.innerText })}
+                    className="satvika-body-text"
+                    style={{ fontSize: `${bodyStyle.fontSize || el.fontSize || fontSize || 9}pt`, lineHeight: 1.35, textAlign: el.textAlign || 'justify', whiteSpace: 'pre-wrap', marginTop: '4px' }}
+                  >
+                    {el.text || ''}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
