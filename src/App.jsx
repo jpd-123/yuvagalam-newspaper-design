@@ -848,3 +848,110 @@ function NewspaperStudioApp() {
         )}
       </div>
       
+      {showSavedMastersPanel && (
+        <div style={{ background: '#263238', color: '#fff', padding: '10px', fontSize: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}><strong>మాస్టర్ లేఅవుట్‌లు:</strong><button type="button" onClick={() => setShowSavedMastersPanel(false)}>✕</button></div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {savedMasters.map((m) => (
+              <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: '4px', background: '#37474f', padding: '4px 6px', borderRadius: '4px' }}>
+                <button type="button" onClick={() => handleSelectSavedMaster(m)} style={{ background: '#1565c0', color: '#fff', border: 'none', borderRadius: '3px', padding: '4px 8px', cursor: 'pointer' }}>{m.name}</button>
+                <button type="button" onClick={() => handleDeleteSavedMaster(m.id, m.name)} style={{ background: '#c62828', color: '#fff', border: 'none', borderRadius: '3px', padding: '4px 6px', cursor: 'pointer' }} title="డిలీట్">🗑</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {showMobileUploadModal && <div style={{ background: '#fff', padding: '10px' }}><MobileToolbar onUploadClick={() => { setShowMobileUploadModal(false); if (isMobileView) setMobilePanel('CANVAS'); }} /></div>}
+      <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden', flexDirection: 'row' }}>
+        {showMasterSetupPanel && canShowPageSetup && (
+          <PanelGuard label="మాస్టర్ పేజీ సెటప్">
+            <div style={{ width: isMobileView ? '156px' : '270px', height: '100%', overflowY: 'auto', flexShrink: 0 }}>
+              <MasterPageSetupPanel
+                paperSize={paperSize} onPageSizeChange={setPaperSize} pageCount={pageCount} onPageCountChange={setPageCount}
+                currentPage={currentPage} totalPages={totalPages} onSelectPage={handleSelectSinglePage} savedPagesMap={savedPagesMap}
+                logoEnabled={logoEnabled} onToggleLogoEnabled={handleToggleLogoEnabled} mainLogoUrl={mainLogoUrl} onUploadMainLogo={handleUploadMainLogo}
+                onClearMainLogo={() => handleUploadMainLogo('')} onMoveMainLogo={moveMainLogoBy} onResizeMainLogo={resizeMainLogoBy}
+                onAddMastheadSideSlot={handleAddMastheadSideSlot} paperMeta={paperMeta} onUpdatePaperMeta={(patch) => setPaperMeta((prev) => ({ ...prev, ...patch }))}
+                headerBarEnabled={headerBarEnabled} onToggleHeaderBarEnabled={() => setHeaderBarEnabled((p) => !p)}
+                footerBarEnabled={footerBarEnabled} onToggleFooterBarEnabled={() => setFooterBarEnabled((p) => !p)}
+                onAddVerticalDividers={(n) => handleAddVerticalDividers(n, currentPage)} guideLineCount={guideLineCount} onGuideLineCountChange={setGuideLineCount}
+                showGuideLines={showGuideLines} onToggleGuideLines={handleToggleGuideLines} pendingGridPlacement={pendingGridPlacement}
+                onArmNewsGridPlacement={handleArmNewsGridPlacement} hasSelectedElement={Boolean(selectedElementId)}
+                onResizeSelectedElement={handleResizeSelectedElement}
+                onToggleSelectedGridCols={() => { if (!selectedElementObj || !isNewsGridType(selectedElementObj.type)) return; handleUpdateSingleElement(selectedElementObj.id, { type: selectedElementObj.type === 'DOUBLE_COL' ? 'SINGLE_COL' : 'DOUBLE_COL' }); }}
+                onDeleteSelectedElement={() => { if (!selectedElementId) return; updateElementsOnCurrentPage((els) => els.filter((el) => el.id !== selectedElementId)); setSelectedElementId(null); }}
+                onSaveCurrentPageAndNext={handleSaveCurrentPageAndNext} onSaveFinalMasterDesign={handleSaveFinalMasterDesign}
+                selectedShape={selectedShape} onSelectShape={handleSelectShapeWithContext}
+                onClose={() => { setPendingGridPlacement(false); setShowMasterSetupPanel(false); if (isMobileView) setMobilePanel('CANVAS'); }} compact={isMobileView}
+              />
+            </div>
+          </PanelGuard>
+        )}
+        {!showMasterSetupPanel && (!isMobileView || mobilePanel === 'TOOLS') && (
+          <PanelGuard label="లెఫ్ట్ సైడ్ ప్యానెల్">
+            <div style={{ height: isMobileView ? '100%' : 'auto', overflowY: 'auto' }}>
+              <LeftToolPanel
+                isMobileView={isMobileView} activeTool={activeTool} selectedShape={selectedShape} selectedElement={selectedElementObj}
+                activeField={activeField} onSelectField={setActiveField}
+                totalPages={totalPages} savedLayoutsCount={savedMasters.length} lockSettings={lockSettings} onToggleLockSetting={handleToggleLockSetting}
+                onAddPage={handleAddExtraPage} onOpenSavedMasters={() => { setShowMasterSetupPanel(false); setShowSavedMastersPanel(true); if (isMobileView) setMobilePanel('CANVAS'); }}
+                onOpenPdfModal={() => setShowPdfModal(true)} onSelectTool={setActiveTool} onSelectShape={handleSelectShapeWithContext}
+                onClearSelection={() => setSelectedElementId(null)} onUpdateSelectedElement={(patch) => selectedElementId && handleUpdateSingleElement(selectedElementId, patch)}
+                headlineFitState={headlineFitState} onHeadlineFitAction={handleHeadlineFitAction}
+                onAutoPageSetup={() => {}} onMirrorGridSetupFromPageTwo={() => {}}
+              />
+            </div>
+          </PanelGuard>
+        )}
+        {isMobileStyleSplit && (
+          <PanelGuard label="కలర్ & స్టైల్ ప్యానెల్">
+            <div style={{ width: '168px', height: '100%', overflowY: 'auto', flexShrink: 0, background: '#fff' }}>
+              {renderRightStylePanelContent()}
+            </div>
+          </PanelGuard>
+        )}
+        {(showMasterSetupPanel || !isMobileView || mobilePanel === 'CANVAS' || mobilePanel === 'TOOLS' || mobilePanel === 'STYLE') && (
+          <div ref={pageRef} style={{ flex: 1, minWidth: isMobileView ? '190px' : 0, minHeight: '360px', overflow: 'auto', background: '#3a3a3a', padding: '6px' }}>
+            <div style={{ color: '#ffcc80', fontSize: '12px', fontWeight: 'bold', marginBottom: '4px' }}>పేజీ {currentPage} / {totalPages} ({paperDisplayName})</div>
+            <div style={{ width: `${Math.round(rawPaperWidth * effectiveScale)}px`, minHeight: `${Math.round(rawPaperHeight * effectiveScale)}px`, position: 'relative' }}>
+              <div style={{ width: `${rawPaperWidth}px` }}>
+                <PageCanvas
+                  pageNumber={currentPage} bgColor={bgColor} selectedFont={selectedFont} dimensions={dimensions} scale={effectiveScale}
+                  onCanvasClick={(e) => handleCanvasClickOnPage(e, currentPage)} canvasElements={currentCanvasElements}
+                  onUpdateElement={(elId, patch) => updateElementsOnPage(currentPage, (els) => {
+                    const updated = els.map((el) => el.id === elId ? preserveNewsFields(el, clampElementToPageBounds({ ...el, ...patch }, lockOpts)) : el);
+                    return (patch && ('y' in patch || 'height' in patch)) ? lockElementsWithinPageBottom(updated, lockOpts) : updated;
+                  })}
+                  onDeleteElement={(id) => { updateElementsOnPage(currentPage, (els) => els.filter((el) => el.id !== id)); if (selectedElementId === id) setSelectedElementId(null); }}
+                  selectedElementId={selectedElementId} onSelectElement={handleSelectElement} fontSize={activeDisplayFontSize}
+                  isMasterDesignMode={activeMode === 'MASTER'} activeTool={activeTool || 'POINTER'} selectedShape={selectedShape}
+                  onClearShape={() => setSelectedShape(null)} isMobileView={isMobileView}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+        {!isMobileView && <PanelGuard label="రైట్ స్టైల్ ప్యానెల్"><div style={{ overflowY: 'auto' }}>{renderRightStylePanelContent()}</div></PanelGuard>}
+      </div>
+      {!isSetupFocusView && (
+        <BottomStyleBar
+          fontSize={activeDisplayFontSize}
+          setFontSize={(nextSize) => {
+            setFontSize(nextSize);
+            applyStyleToActiveField({ fontSize: nextSize, manualFontSize: true });
+          }}
+          activeTool={activeTool || 'POINTER'}
+          selectedElementId={selectedElementId}
+          onBoldStyle={(v) => applyStyleToActiveField({ boldStyle: v, bold: v !== 'NORMAL' })}
+          onUnderline={() => applyStyleToActiveField({ underline: !selectedElementObj?.[activeStyleKey]?.underline })}
+          onAlign={(a) => applyStyleToActiveField({ textAlign: a === 'justifyCenter' ? 'center' : a === 'justifyRight' ? 'right' : 'left' })}
+        />
+      )}
+      {showPdfModal && <ExportPdfModal onClose={() => setShowPdfModal(false)} pagesElements={pagesElements} paperSize={paperSize} bgColor={bgColor} selectedFont={selectedFont} />}
+    </div>
+  );
+}
+
+export default function App() {
+  return <PanelGuard label="మెయిన్ యాప్"><NewspaperStudioApp /></PanelGuard>;
+}
