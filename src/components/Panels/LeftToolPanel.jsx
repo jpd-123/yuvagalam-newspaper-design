@@ -106,13 +106,14 @@ export function LeftToolPanel({
   };
 
   const startPhotoLongPress = () => {
-    if (!selectedElement || !activePhoto) return;
+    if (!selectedElement) return;
     if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
     setPhotoMoveHint('ఒత్తి పడుతున్నారు...');
     longPressTimerRef.current = setTimeout(() => {
       setPhotoMoveArmed(true);
-      onSelectTool('POINTER');
-      onUpdateSelectedElement({ activePhotoId: activePhoto.id });
+      onSelectTool?.('PHOTO_MOVE');
+      onClearSelection?.();
+      if (activePhoto) onUpdateSelectedElement({ activePhotoId: activePhoto.id });
       setPhotoMoveHint('ఫోటో మీద టచ్ చేసి మూవ్ చేయండి');
     }, 420);
   };
@@ -169,7 +170,7 @@ export function LeftToolPanel({
           <button type="button" disabled={!activePhoto} onClick={() => updateActivePhoto({ width: Math.max(48, activePhoto.width - 14), height: Math.max(48, activePhoto.height - 10) })} style={{ padding: '4px', fontSize: '9.5px' }}>ఫోటో -</button>
           <button type="button" disabled={!activePhoto} onClick={() => updateActivePhoto({ width: activePhoto.width + 14, height: activePhoto.height + 10 })} style={{ padding: '4px', fontSize: '9.5px' }}>ఫోటో +</button>
         </div>
-        <button type="button" disabled={!activePhoto} onMouseDown={startPhotoLongPress} onMouseUp={cancelPhotoLongPress} onMouseLeave={cancelPhotoLongPress} onTouchStart={startPhotoLongPress} onTouchEnd={cancelPhotoLongPress} onTouchCancel={cancelPhotoLongPress} style={{ padding: '5px', borderRadius: '4px', border: '1px solid #ffb74d', background: photoMoveArmed ? '#ef6c00' : '#2f3542', color: '#fff', fontSize: '9.5px', fontWeight: 'bold' }}>
+        <button type="button" disabled={!selectedElement} onMouseDown={startPhotoLongPress} onMouseUp={cancelPhotoLongPress} onMouseLeave={cancelPhotoLongPress} onTouchStart={startPhotoLongPress} onTouchEnd={cancelPhotoLongPress} onTouchCancel={cancelPhotoLongPress} style={{ padding: '5px', borderRadius: '4px', border: '1px solid #ffb74d', background: photoMoveArmed ? '#ef6c00' : '#2f3542', color: '#fff', fontSize: '9.5px', fontWeight: 'bold' }}>
           {photoMoveArmed ? '✅ ఫోటో మూవ్ యాక్టివ్' : '✋ ఒత్తి పట్టి ఫోటో మూవ్'}
         </button>
         {photoMoveHint && <div style={{ fontSize: '9px', color: '#ffcc80' }}>{photoMoveHint}</div>}
