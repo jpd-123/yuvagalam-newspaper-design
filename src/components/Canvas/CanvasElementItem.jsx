@@ -48,10 +48,15 @@ export default function CanvasElementItem({
   const clampedY = Math.max(6, Math.min(pageMaxH - 20, el.y || 20));
   const clampedW = Math.max(40, Math.min(pageMaxW - clampedX - marginLock, el.width || 240));
   const rawClampedH = Math.max(20, Math.min(pageMaxH - clampedY - 12, el.height || 120));
+  const clampedH = rawClampedH;
 
   const activeElFont = el.fontFamily || selectedFont;
   const activePtSize = typeof el.fontSize === 'number' ? el.fontSize : fontSize;
-  const computedHeight = isHeadline ? Math.max(36, rawClampedH || 40) : isSubHeadline ? Math.max(30, estimateSubHeadlineLines(el.text || '', clampedW, activePtSize) * Math.max(18, Math.round(activePtSize * 1.35)) + 10) : rawClampedH;
+  const computedHeight = isHeadline
+    ? Math.max(36, rawClampedH || 40)
+    : isSubHeadline
+      ? Math.max(30, estimateSubHeadlineLines(el.text || '', clampedW, activePtSize) * Math.max(18, Math.round(activePtSize * 1.35)) + 10)
+      : rawClampedH;
 
   const elBoldCss = getBoldCssValues(el.boldStyle || (isHeadline ? 'EXTRA_BOLD' : isSubHeadline ? 'MEDIUM_BOLD' : 'NORMAL'));
   const autoHeaderShadow = isHeadline ? '1px 1px 2px rgba(0, 0, 0, 0.38)' : isSubHeadline ? '0 1px 1.5px rgba(0, 0, 0, 0.32)' : 'none';
@@ -70,7 +75,22 @@ export default function CanvasElementItem({
 
   if (isPageFrame) {
     if (el.hideOnPdfExport && el.isPrintingPdf) return null;
-    return <div style={{ position: 'absolute', left: `${clampedX}px`, top: `${clampedY}px`, width: `${clampedW}px`, height: `${clampedH}px`, border: `${Math.max(1, Number(el.borderWidth) || 1)}px solid ${el.color || '#455a64'}`, background: 'transparent', boxSizing: 'border-box', pointerEvents: 'none', zIndex: 3 }} />;
+    return (
+      <div
+        style={{
+          position: 'absolute',
+          left: `${clampedX}px`,
+          top: `${clampedY}px`,
+          width: `${clampedW}px`,
+          height: `${clampedH}px`,
+          border: `${Math.max(1, Number(el.borderWidth) || 1)}px solid ${el.color || '#455a64'}`,
+          background: 'transparent',
+          boxSizing: 'border-box',
+          pointerEvents: 'none',
+          zIndex: 3
+        }}
+      />
+    );
   }
 
   if (isDivider) {
@@ -80,9 +100,27 @@ export default function CanvasElementItem({
       <div
         onMouseDown={(e) => { if (!selectedShape && activeTool === 'POINTER') { e.stopPropagation(); startDragAtClientPoint(e.clientX, e.clientY, e.currentTarget); } }}
         onClick={(e) => { if (!selectedShape) { e.stopPropagation(); onSelectElement?.(el.id); } }}
-        style={{ position: 'absolute', left: `${clampedX}px`, top: `${clampedY}px`, width: isTwinGuide ? '7px' : `${clampedW}px`, height: `${Math.max(2, clampedH)}px`, display: 'flex', justifyContent: 'space-between', background: isTwinGuide ? 'transparent' : (el.color || '#1565c0'), outline: isSelected ? '1.5px solid #ff9f43' : 'none', cursor: 'move', pointerEvents: isTwinGuide ? 'none' : 'auto', zIndex: el.isGuideLine ? 2 : 6 }}
+        style={{
+          position: 'absolute',
+          left: `${clampedX}px`,
+          top: `${clampedY}px`,
+          width: isTwinGuide ? '7px' : `${clampedW}px`,
+          height: `${Math.max(2, clampedH)}px`,
+          display: 'flex',
+          justifyContent: 'space-between',
+          background: isTwinGuide ? 'transparent' : (el.color || '#1565c0'),
+          outline: isSelected ? '1.5px solid #ff9f43' : 'none',
+          cursor: 'move',
+          pointerEvents: isTwinGuide ? 'none' : 'auto',
+          zIndex: el.isGuideLine ? 2 : 6
+        }}
       >
-        {isTwinGuide && <><span style={{ width: '1px', height: '100%', background: '#90a4ae', display: 'block' }} /><span style={{ width: '1px', height: '100%', background: '#90a4ae', display: 'block' }} /></>}
+        {isTwinGuide && (
+          <>
+            <span style={{ width: '1px', height: '100%', background: '#90a4ae', display: 'block' }} />
+            <span style={{ width: '1px', height: '100%', background: '#90a4ae', display: 'block' }} />
+          </>
+        )}
       </div>
     );
   }
@@ -112,23 +150,41 @@ export default function CanvasElementItem({
         else if (activeTool === 'TEXT' && isTextEditableBox) { setEditingId?.(el.id); setTimeout(() => editableRefs?.current?.[el.id]?.focus(), 10); }
       }}
       style={{
-        position: 'absolute', left: `${clampedX}px`, top: `${clampedY}px`, width: `${clampedW}px`,
-        height: `${computedHeight}px`, minHeight: `${computedHeight}px`,
+        position: 'absolute',
+        left: `${clampedX}px`,
+        top: `${clampedY}px`,
+        width: `${clampedW}px`,
+        height: `${computedHeight}px`,
+        minHeight: `${computedHeight}px`,
         border: isSelected ? '1.5px solid #1976d2' : 'none',
         background: isPhoto ? (el.isAutoMasthead ? '#ffffff' : 'transparent') : (el.bgColor || 'transparent'),
         color: el.color || '#000000',
         borderRadius: (el.type === 'CIRCLE' || el.type === 'CIRCLE_PHOTO') ? '50%' : (el.type === 'OVAL' ? '50% / 30%' : '0px'),
-        padding: 0, margin: 0, boxSizing: 'border-box',
+        padding: 0,
+        margin: 0,
+        boxSizing: 'border-box',
         touchAction: activeTool === 'POINTER' && !selectedShape ? 'none' : 'pan-x pan-y',
         cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' && isTextEditableBox ? 'text' : (activeTool === 'POINTER' ? 'move' : 'default')),
         zIndex: el.isAutoMasthead ? 25 : (isPhoto ? 18 : (isHeader ? 8 : 4)),
-        overflow: !isPageOne ? 'visible' : 'hidden', userSelect: 'text'
+        overflow: !isPageOne ? 'visible' : 'hidden',
+        userSelect: 'text'
       }}
     >
       {isPhoto ? (
         <div style={{ width: '100%', height: '100%', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
           {imgSrc ? (
-            <img src={imgSrc} alt={el.alt || 'లోగో'} style={{ width: '100%', height: '100%', objectFit: el.objectFit || (el.isAutoMasthead ? 'contain' : 'cover'), transform: el.isAutoMasthead ? 'none' : `scale(${el.photoZoom || 1}) translateY(${el.photoOffsetY || 0}px)`, display: 'block', pointerEvents: 'none' }} />
+            <img
+              src={imgSrc}
+              alt={el.alt || 'లోగో'}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: el.objectFit || (el.isAutoMasthead ? 'contain' : 'cover'),
+                transform: el.isAutoMasthead ? 'none' : `scale(${el.photoZoom || 1}) translateY(${el.photoOffsetY || 0}px)`,
+                display: 'block',
+                pointerEvents: 'none'
+              }}
+            />
           ) : (
             <span style={{ fontSize: '11px', color: '#888' }}>ఫోటో / లోగో</span>
           )}
@@ -139,7 +195,19 @@ export default function CanvasElementItem({
           )}
         </div>
       ) : (
-        <div style={{ width: '100%', height: '100%', display: isFooterBar ? 'flex' : 'block', justifyContent: isFooterBar ? 'space-between' : undefined, alignItems: isFooterBar ? 'center' : undefined, padding: isFooterBar ? '0 8px' : '4px 6px', boxSizing: 'border-box', textAlign: el.textAlign || 'left', lineHeight: isHeader ? '1.35' : '1.4' }}>
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            display: isFooterBar ? 'flex' : 'block',
+            justifyContent: isFooterBar ? 'space-between' : undefined,
+            alignItems: isFooterBar ? 'center' : undefined,
+            padding: isFooterBar ? '0 8px' : '4px 6px',
+            boxSizing: 'border-box',
+            textAlign: el.textAlign || 'left',
+            lineHeight: isHeader ? '1.35' : '1.4'
+          }}
+        >
           {isFooterBar && footerParts.length >= 2 ? (
             footerParts.map((part, idx) => <span key={idx} style={{ fontSize: `${activePtSize}pt`, lineHeight: 1, whiteSpace: 'nowrap' }}>{part}</span>)
           ) : (
@@ -161,7 +229,22 @@ export default function CanvasElementItem({
                 const nextVal = e.currentTarget.innerText;
                 if (typeof nextVal === 'string') onUpdateElement?.(el.id, { text: nextVal });
               }}
-              style={{ width: '100%', minHeight: '100%', outline: 'none', caretColor: '#000000', fontFamily: activeElFont, fontSize: `${activePtSize}pt`, color: el.color || '#000000', fontWeight: elBoldCss.fontWeight, WebkitTextStroke: elBoldCss.webkitTextStroke, textShadow: effectiveTextShadow, textDecoration: el.underline ? 'underline' : 'none', textAlign: el.textAlign || 'left', lineHeight: isHeader ? '1.35' : '1.4', whiteSpace: el.whiteSpace || (isSubHeadline ? 'pre-line' : (isHeader ? 'nowrap' : 'normal')) }}
+              style={{
+                width: '100%',
+                minHeight: '100%',
+                outline: 'none',
+                caretColor: '#000000',
+                fontFamily: activeElFont,
+                fontSize: `${activePtSize}pt`,
+                color: el.color || '#000000',
+                fontWeight: elBoldCss.fontWeight,
+                WebkitTextStroke: elBoldCss.webkitTextStroke,
+                textShadow: effectiveTextShadow,
+                textDecoration: el.underline ? 'underline' : 'none',
+                textAlign: el.textAlign || 'left',
+                lineHeight: isHeader ? '1.35' : '1.4',
+                whiteSpace: el.whiteSpace || (isSubHeadline ? 'pre-line' : (isHeader ? 'nowrap' : 'normal'))
+              }}
             >
               {el.text || (isHeadline ? 'హెడ్‌లైన్ ఇక్కడ టైప్ చేయండి...' : isSubHeadline ? 'సబ్-హెడ్‌లైన్ టైప్ చేయండి...' : 'ఇక్కడ మీ వార్త టైప్ చేయండి...')}
             </div>
