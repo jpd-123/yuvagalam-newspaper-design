@@ -16,7 +16,8 @@ export function LeftToolPanel({
   activeField = 'H', onSelectField = () => {},
   totalPages = 1, savedLayoutsCount = 0, onAddPage = () => {}, onOpenSavedMasters = () => {},
   onOpenPdfModal = () => {}, onSelectTool = () => {}, onSelectShape = () => {},
-  onClearSelection = () => {}, onUpdateSelectedElement = () => {}
+  onClearSelection = () => {}, onUpdateSelectedElement = () => {},
+  headlineFitState = null, onHeadlineFitAction = () => {}
 }) {
   const fileInputRef = useRef(null);
   const longPressTimerRef = useRef(null);
@@ -45,6 +46,10 @@ export function LeftToolPanel({
 
   const photos = selectedElement ? normalizeGridPhotos(selectedElement) : [];
   const activePhoto = photos.find((p) => p.id === selectedElement?.activePhotoId) || photos[photos.length - 1] || null;
+
+  const isAutoFit = headlineFitState ? headlineFitState.autoFitHeadline !== false : selectedElement?.autoFitHeadline !== false;
+  const isTwoLines = headlineFitState ? headlineFitState.headlineLines === 2 : selectedElement?.headlineLines === 2;
+  const currentHeadlinePt = headlineFitState?.headlinePt || selectedElement?.headlineStyle?.fontSize || '';
 
   const emitGridContentPatch = (patch) => {
     if (!isGridSelected || !selectedElement) return;
@@ -90,7 +95,6 @@ export function LeftToolPanel({
       const colW = Math.max(120, selectedElement.width || 220);
       const photoW = Math.min(colW - 8, basePatch.photoWidth || 160);
       const photoH = Math.max(76, Math.min(135, basePatch.photoHeight || 105));
-      // నిలువు గీతల మధ్య మొదటి బాక్స్‌లో ఫోటో, కింద/పక్కన L-ఆపోజిట్ టెక్స్ట్ ఫ్లో
       onUpdateSelectedElement({
         ...basePatch,
         type: 'L_SHAPE_OPPOSITE',
@@ -117,6 +121,7 @@ export function LeftToolPanel({
       photoX: cur.x, photoY: cur.y, textWrapTopOffset: (cur.height || 100) + 8
     });
   };
+
   const deleteActivePhoto = () => {
     if (!selectedElement || !activePhoto) return;
     const remaining = photos.filter((p) => p.id !== activePhoto.id);
@@ -146,6 +151,20 @@ export function LeftToolPanel({
     if (!photoMoveArmed) setPhotoMoveHint('');
   };
 
+  const triggerFitAction = (action) => {
+    if (!isGridSelected || !selectedElement) return;
+    if (typeof onHeadlineFitAction === 'function' && (headlineFitState?.id || selectedElement.id)) {
+      onHeadlineFitAction(action);
+      return;
+    }
+    const hlStyle = selectedElement.headlineStyle || {};
+    const curPt = Number(hlStyle.fontSize) || 24;
+    if (action === 'AUTO') onUpdateSelectedElement({ autoFitHeadline: true });
+    else if (action === 'PLUS') onUpdateSelectedElement({ autoFitHeadline: false, headlineStyle: { ...hlStyle, fontSize: curPt + 2 } });
+    else if (action === 'MINUS') onUpdateSelectedElement({ autoFitHeadline: false, headlineStyle: { ...hlStyle, fontSize: Math.max(10, curPt - 2) } });
+    else if (action === 'TOGGLE_LINES') onUpdateSelectedElement({ headlineLines: selectedElement.headlineLines === 2 ? 1 : 2 });
+  };
+
   const inputStyle = { width: '100%', padding: '4px 5px', borderRadius: '4px', border: '1px solid #57606f', background: '#11161b', color: '#fff', fontSize: '10px', boxSizing: 'border-box' };
 
   return (
@@ -173,7 +192,21 @@ export function LeftToolPanel({
         )}
         <input type="text" value={dateLine} disabled={!isGridSelected} placeholder="డేట్ లైన్ (బాడీతో కలిసి)" onFocus={() => onSelectField('Date')} onChange={(e) => { setDateLine(e.target.value); emitGridContentPatch({ dateLine: e.target.value }); }} style={inputStyle} />
         <textarea rows={3} value={bodyText} disabled={!isGridSelected} placeholder="బాడీ వార్త" onFocus={() => onSelectField('Body')} onChange={(e) => { setBodyText(e.target.value); emitGridContentPatch({ bodyText: e.target.value }); }} style={{ ...inputStyle, resize: 'vertical' }} />
+
+        {/* హెడ్‌లైన్ ఆటో-ఫిట్ / మాన్యువల్ ఫిట్ & లైన్ల నియంత్రణ */}
+        <div style={{ padding: '5px', background: '#263238', borderRadius: '4px', border: '1px solid #455a64', display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '2px' }}>
+          <div style={{ fontSize: '9.5px', color: '#ffcc80', fontWeight: 'bold' }}>
+            హెడ్‌లైన్ ఫిట్ {currentHeadlinePt ? `(${currentHeadlinePt}pt)` : ''}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px' }}>
+            <button type="button" disabled={!isGridSelected} onClick={() => triggerFitAction('AUTO')} style={{ padding: '3px 4px', fontSize: '9.5px', border: 'none', borderRadius: '3px', background: isAutoFit ? '#1976d2' : '#37474f', color: '#fff', fontWeight: 'bold' }}>ఆటో-ఫిట్</button>
+            <button type="button" disabled={!isGridSelected} onClick={() => triggerFitAction('PLUS')} style={{ padding: '3px 4px', fontSize: '9.5px', border: 'none', borderRadius: '3px', background: !isAutoFit ? '#e65100' : '#37474f', color: '#fff', fontWeight: 'bold' }}>మాన్యువల్ +pt</button>
+            <button type="button" disabled={!isGridSelected} onClick={() => triggerFitAction('MINUS')} style={{ padding: '3px 4px', fontSize: '9.5px', border: 'none', borderRadius: '3px', background: '#37474f', color: '#fff' }}>-pt</button>
+            <button type="button" disabled={!isGridSelected} onClick={() => triggerFitAction('TOGGLE_LINES')} style={{ padding: '3px 4px', fontSize: '9.5px', border: 'none', borderRadius: '3px', background: '#455a64', color: '#fff', fontWeight: 'bold' }}>{isTwoLines ? '1 లైన్' : '2 లైన్లు'}</button>
+          </div>
+        </div>
       </div>
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid #34404a', paddingTop: '6px' }}>
         <label style={{ fontSize: '10px', color: '#80cbc4', fontWeight: 'bold' }}>🖼️ ఫోటోలు ({photos.length})</label>
         <button type="button" disabled={!isGridSelected} onClick={() => fileInputRef.current?.click()} style={{ padding: '5px', borderRadius: '4px', border: '1px solid #4fc3f7', background: isGridSelected ? '#0277bd' : '#2f3542', color: '#fff', fontSize: '10px', fontWeight: 'bold' }}>+ ఫోటో అప్‌లోడ్</button>
