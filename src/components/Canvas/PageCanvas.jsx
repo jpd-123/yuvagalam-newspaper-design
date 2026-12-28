@@ -223,3 +223,73 @@ export default function PageCanvas({
   const scaledOuterW = Math.round(pageMaxW * safeScale) + 8;
   const scaledOuterH = Math.round(pageMaxH * safeScale) + 6;
   
+  const applyTwoLineAutoFit = () => {
+    if (!splitPrompt || !onUpdateElement) return;
+    const [line1, line2] = splitHeadlineIntoTwoLines(splitPrompt.headline);
+    onUpdateElement(splitPrompt.elId, {
+      headlineLines: 2,
+      headlineLine1: line1,
+      headlineLine2: line2,
+      autoFitHeadline: true
+    });
+    setSplitPrompt(null);
+  };
+
+  return (
+    <div
+      onMouseDown={(e) => recordPointer(e.clientX, e.clientY)}
+      onTouchStart={(e) => { const t = e.touches?.[0]; if (t) recordPointer(t.clientX, t.clientY); }}
+      onMouseMove={handleMouseMove} onMouseUp={stopDragOrResize}
+      onTouchMove={handleTouchMove} onTouchEnd={stopDragOrResize} onTouchCancel={stopDragOrResize}
+      style={{ flex: 1, width: '100%', background: '#444', overflow: 'auto', padding: '4px', boxSizing: 'border-box', WebkitOverflowScrolling: 'touch', position: 'relative' }}
+    >
+      {splitPrompt && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+          <div style={{ background: '#fff', color: '#111', borderRadius: '8px', padding: '16px 18px', maxWidth: '340px', width: '100%', boxShadow: '0 8px 24px rgba(0,0,0,0.35)' }}>
+            <div style={{ fontWeight: 700, fontSize: '15px', marginBottom: '6px' }}>హెడ్‌లైన్ pt 40 కంటే తక్కువగా ఉంది ({splitPrompt.pt}pt)</div>
+            <div style={{ fontSize: '13px', marginBottom: '14px' }}>హెడ్‌లైన్‌ను రెండు లైన్లుగా చేయమంటారా? (OK కొడితే ఆటో-ఫిట్ అవుతుంది)</div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button type="button" onClick={() => { onUpdateElement?.(splitPrompt.elId, { autoFitHeadline: false }); setSplitPrompt(null); }} style={{ padding: '6px 12px', border: '1px solid #999', background: '#f5f5f5', borderRadius: '4px', cursor: 'pointer' }}>మాన్యువల్</button>
+              <button type="button" onClick={applyTwoLineAutoFit} style={{ padding: '6px 14px', border: 'none', background: '#1976d2', color: '#fff', fontWeight: 700, borderRadius: '4px', cursor: 'pointer' }}>OK</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <style>{`
+        .satvika-headline, .satvika-subheadline { text-shadow: ${HAIRLINE_WHITE_SHADOW}; }
+        .satvika-body-text { color: #000000 !important; font-family: "Noto Sans Telugu", "Gidugu", sans-serif; }
+      `}</style>
+      <div style={{ width: `${scaledOuterW}px`, height: `${scaledOuterH}px`, minHeight: `${scaledOuterH}px`, position: 'relative', flexShrink: 0 }}>
+        <div
+          ref={canvasRef}
+          onClick={(e) => {
+            recordPointer(e.clientX, e.clientY);
+            if (selectedShape) { onCanvasClick?.(e); onClearShape?.(); return; }
+            if (activeTool === 'TEXT' || editingId !== null) return;
+            if (activeTool === 'POINTER') setEditingId(null);
+            onCanvasClick?.(e);
+          }}
+          style={{
+            width: `${pageMaxW}px`, minHeight: `${pageMaxH}px`, background: bgColor,
+            boxShadow: '0 0 12px rgba(0,0,0,0.5)', padding: '20px', fontFamily: selectedFont,
+            boxSizing: 'border-box', position: 'relative', transform: `scale(${safeScale})`,
+            transformOrigin: 'top left',
+            cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' ? 'text' : isPhotoMoveActive ? 'grab' : 'default'),
+            userSelect: 'text', overflow: 'hidden'
+          }}
+        >
+          {pageNumber === 2 && (
+            <div style={{ background: '#fff8e1', borderLeft: '4px solid #d32f2f', padding: '5px 10px', marginBottom: '10px', fontSize: '12px', fontWeight: 'bold', color: '#b71c1c' }}>
+              మొదటి పేజీ తరువాయి
+            </div>
+          )}
+          {!isMasterDesignMode && (
+            <div style={{ borderBottom: '2px solid #333', paddingBottom: '8px', marginBottom: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 'bold', color: '#333' }}>
+              <div>సంపుటి: {volume} | సంచిక: {issue}</div>
+              <div style={{ color: '#d32f2f', fontSize: '14px' }}>{pageTitle || 'యువగళం దినపత్రిక'}</div>
+              <div>తేదీ: {dateString}</div>
+            </div>
+          )}
+          {children}
+          
