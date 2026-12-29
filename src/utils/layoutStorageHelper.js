@@ -46,3 +46,44 @@ export function clearAutoDraftFromStorage() {
     localStorage.removeItem(AUTO_DRAFT_STORAGE_KEY);
   } catch {}
 }
+export function exportLayoutAsJsonFile({
+  paperSize,
+  pageCount,
+  currentPage,
+  bgColor,
+  textColor,
+  selectedFont,
+  fontSize,
+  pagesElements,
+  savedMasters
+}) {
+  try {
+    const payload = {
+      app: 'SATHVIKA_PUBLISHER_OFFLINE',
+      exportedAt: new Date().toISOString(),
+      paperSize,
+      pageCount: Number(pageCount) || 1,
+      currentPage,
+      bgColor,
+      textColor,
+      selectedFont,
+      fontSize,
+      pagesElements,
+      savedMasters
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json'
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'satvika-layout-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'JSON ఎగుమతిలో సమస్య వచ్చింది.' };
+  }
+}
