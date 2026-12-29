@@ -11,6 +11,82 @@ import {
 const HAIRLINE_WHITE_SHADOW =
   '0 0 1px #ffffff, 0 0 1.5px #ffffff, -0.6px -0.6px 0 #ffffff, 0.6px -0.6px 0 #ffffff, -0.6px 0.6px 0 #ffffff, 0.6px 0.6px 0 #ffffff';
 
+const PHOTO_GRID_MODELS = [
+  { id: 'RECT_TOP_RIGHT', label: 'దీర్ఘ చతురస్రం (కుడి)' },
+  { id: 'RECT_TOP_LEFT', label: 'దీర్ఘ చతురస్రం (ఎడమ)' },
+  { id: 'RECT_TOP_CENTER', label: 'టాప్ సెంటర్ బాక్స్' },
+  { id: 'ROUND_FLOAT', label: 'రౌండ్ ఫోటో గ్రిడ్' },
+  { id: 'OVAL_FLOAT', label: 'ఓవల్ ఫోటో గ్రిడ్' },
+  { id: 'CARD_FRAME', label: 'బార్డర్ కార్డ్ గ్రిడ్' }
+];
+
+function PhotoGridModelSection({
+  selectedElement,
+  activePhotoModel,
+  armPhotoGridMode,
+  onSelectOrSwapModel
+}) {
+  const isNewsGrid = Boolean(selectedElement && (selectedElement.isNewsGrid || isNewsGridType(selectedElement.type)));
+
+  return (
+    <div style={{ marginTop: '4px', padding: '7px', background: '#1f2933', borderRadius: '6px', border: '1px solid #3e4c59' }}>
+      <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#ffcc80', marginBottom: '5px' }}>
+        ఫోటో గ్రిడ్ మోడల్స్ (వార్తకు ముందు/మధ్యలో)
+      </div>
+
+      <button
+        type="button"
+        onClick={armPhotoGridMode}
+        style={{
+          width: '100%',
+          padding: '5px 6px',
+          marginBottom: '5px',
+          borderRadius: '4px',
+          border: 'none',
+          cursor: 'pointer',
+          fontWeight: 700,
+          fontSize: '10px',
+          background: '#0288d1',
+          color: '#fff'
+        }}
+      >
+        + వార్త గ్రిడ్‌పై టచ్ చేసి ఫోటో గ్రిడ్ పెట్టు
+      </button>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+        {PHOTO_GRID_MODELS.map((m) => {
+          const active = activePhotoModel === m.id;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => onSelectOrSwapModel(m.id)}
+              style={{
+                padding: '4px',
+                fontSize: '9.5px',
+                borderRadius: '4px',
+                cursor: 'pointer',
+                fontWeight: active ? 700 : 500,
+                background: active ? '#ef6c00' : '#323f4b',
+                color: '#fff',
+                border: active ? '1px solid #ffe082' : '1px solid #52606d'
+              }}
+            >
+              {m.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div style={{ marginTop: '5px', fontSize: '9.5px', color: '#cbd2d9', lineHeight: 1.35 }}>
+        {isNewsGrid
+          ? 'చిట్కా: మోడల్ ఎంచుకుని వార్త గ్రిడ్‌పై టచ్ చేయండి. ఉన్న ఫోటోపై క్లిక్ చేస్తే మోడల్ మారుతుంది.'
+          : 'ముందుగా పేజీలోని వార్త గ్రిడ్‌ను సెలెక్ట్ చేయండి.'}
+      </div>
+    </div>
+  );
+}
+
 export function LeftToolPanel({
   isMobileView = false, activeTool = 'POINTER', selectedShape = null, selectedElement = null,
   activeField = 'H', onSelectField = () => {},
@@ -29,11 +105,13 @@ export function LeftToolPanel({
   const [bodyText, setBodyText] = useState('');
   const [photoMoveArmed, setPhotoMoveArmed] = useState(false);
   const [photoMoveHint, setPhotoMoveHint] = useState('');
+  const [activePhotoModel, setActivePhotoModel] = useState('RECT_TOP_RIGHT');
+  const [photoGridArmed, setPhotoGridArmed] = useState(false);
 
   useEffect(() => {
     if (!selectedElement) {
       setHeadline(''); setSubHeadlines(''); setDateLine(''); setBodyText('');
-      setPhotoMoveArmed(false); setPhotoMoveHint('');
+      setPhotoMoveArmed(false); setPhotoMoveHint(''); setPhotoGridArmed(false);
       return;
     }
     setHeadline(selectedElement.headline || '');
@@ -50,6 +128,46 @@ export function LeftToolPanel({
   const isAutoFit = headlineFitState ? headlineFitState.autoFitHeadline !== false : selectedElement?.autoFitHeadline !== false;
   const isTwoLines = headlineFitState ? headlineFitState.headlineLines === 2 : selectedElement?.headlineLines === 2;
   const currentHeadlinePt = headlineFitState?.headlinePt || selectedElement?.headlineStyle?.fontSize || '';
+
+  const dispatchPhotoGridAction = (action, modelId = activePhotoModel) => {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new CustomEvent('SATHVIKA_PHOTO_GRID_ACTION', {
+      detail: {
+        action,
+        model: modelId,
+        targetGridId: selectedElement?.id || null,
+        targetPhotoId: activePhoto?.id || null
+      }
+    }));
+  };
+
+  const armPhotoGridMode = () => {
+    setPhotoMoveArmed(false);
+    setPhotoGridArmed(true);
+    setPhotoMoveHint('వార్త గ్రిడ్‌పై టచ్ చేయండి — ఎంచుకున్న మోడల్ ఫోటో గ్రిడ్ పడుతుంది');
+    dispatchPhotoGridAction('ARM_PLACE', activePhotoModel);
+  };
+
+  const handleSelectOrSwapPhotoModel = (modelId) => {
+    setActivePhotoModel(modelId);
+    if (activePhoto && selectedElement) {
+      const nextShape = modelId === 'ROUND_FLOAT' ? 'ROUND' : modelId === 'OVAL_FLOAT' ? 'OVAL' : 'RECT';
+      const nextAlign = modelId === 'RECT_TOP_LEFT' ? 'left' : modelId === 'RECT_TOP_CENTER' ? 'center' : 'right';
+      const nextPhotos = photos.map((p) => (p.id === activePhoto.id ? { ...p, model: modelId, shape: nextShape, align: nextAlign } : p));
+      onUpdateSelectedElement({
+        photos: nextPhotos,
+        activePhotoModel: modelId,
+        photoShape: nextShape,
+        photoAlign: nextAlign
+      });
+      dispatchPhotoGridAction('SWAP_MODEL', modelId);
+      setPhotoMoveHint('ఎంచుకున్న ఫోటో మోడల్ మారింది');
+    } else {
+      setPhotoGridArmed(true);
+      dispatchPhotoGridAction('SELECT_MODEL', modelId);
+      setPhotoMoveHint('ఇప్పుడు వార్త గ్రిడ్‌పై టచ్ చేసి ఫోటో గ్రిడ్ పెట్టండి');
+    }
+  };
 
   const emitGridContentPatch = (patch) => {
     if (!isGridSelected || !selectedElement) return;
@@ -171,8 +289,8 @@ export function LeftToolPanel({
     <div style={{ width: isMobileView ? '164px' : '220px', height: '100%', background: '#1c242b', color: '#f5f6fa', borderRight: '1px solid #3c4852', padding: isMobileView ? '7px' : '10px', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '11px', boxSizing: 'border-box', overflowY: 'auto' }}>
       <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handlePhotoFileChange} />
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
-        <button type="button" onClick={() => { setPhotoMoveArmed(false); onSelectShape(null); onSelectTool('POINTER'); }} style={{ padding: '5px', borderRadius: '4px', border: '1px solid #70a1ff', background: activeTool === 'POINTER' ? '#1565c0' : '#2f3542', color: '#fff', fontSize: '10px', fontWeight: 'bold' }}>↖ మూవ్</button>
-        <button type="button" onClick={() => { setPhotoMoveArmed(false); onSelectShape(null); onSelectTool('TEXT'); }} style={{ padding: '5px', borderRadius: '4px', border: '1px solid #7bed9f', background: activeTool === 'TEXT' ? '#2e7d32' : '#2f3542', color: '#fff', fontSize: '10px', fontWeight: 'bold' }}>T టెక్స్ట్</button>
+        <button type="button" onClick={() => { setPhotoMoveArmed(false); setPhotoGridArmed(false); onSelectShape(null); onSelectTool('POINTER'); }} style={{ padding: '5px', borderRadius: '4px', border: '1px solid #70a1ff', background: activeTool === 'POINTER' ? '#1565c0' : '#2f3542', color: '#fff', fontSize: '10px', fontWeight: 'bold' }}>↖ మూవ్</button>
+        <button type="button" onClick={() => { setPhotoMoveArmed(false); setPhotoGridArmed(false); onSelectShape(null); onSelectTool('TEXT'); }} style={{ padding: '5px', borderRadius: '4px', border: '1px solid #7bed9f', background: activeTool === 'TEXT' ? '#2e7d32' : '#2f3542', color: '#fff', fontSize: '10px', fontWeight: 'bold' }}>T టెక్స్ట్</button>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid #34404a', paddingTop: '6px', opacity: isGridSelected ? 1 : 0.65 }}>
         <label style={{ fontSize: '10px', color: '#7bed9f', fontWeight: 'bold' }}>📰 కంటెంట్ (డేట్ + బాడీ కలిపి)</label>
@@ -193,7 +311,6 @@ export function LeftToolPanel({
         <input type="text" value={dateLine} disabled={!isGridSelected} placeholder="డేట్ లైన్ (బాడీతో కలిసి)" onFocus={() => onSelectField('Date')} onChange={(e) => { setDateLine(e.target.value); emitGridContentPatch({ dateLine: e.target.value }); }} style={inputStyle} />
         <textarea rows={3} value={bodyText} disabled={!isGridSelected} placeholder="బాడీ వార్త" onFocus={() => onSelectField('Body')} onChange={(e) => { setBodyText(e.target.value); emitGridContentPatch({ bodyText: e.target.value }); }} style={{ ...inputStyle, resize: 'vertical' }} />
 
-        {/* హెడ్‌లైన్ ఆటో-ఫిట్ / మాన్యువల్ ఫిట్ & లైన్ల నియంత్రణ */}
         <div style={{ padding: '5px', background: '#263238', borderRadius: '4px', border: '1px solid #455a64', display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '2px' }}>
           <div style={{ fontSize: '9.5px', color: '#ffcc80', fontWeight: 'bold' }}>
             హెడ్‌లైన్ ఫిట్ {currentHeadlinePt ? `(${currentHeadlinePt}pt)` : ''}
@@ -223,29 +340,15 @@ export function LeftToolPanel({
           <button type="button" disabled={!activePhoto} onClick={() => updateActivePhoto({ width: Math.max(48, activePhoto.width - 14), height: Math.max(48, activePhoto.height - 10) })} style={{ padding: '4px', fontSize: '9.5px' }}>ఫోటో -</button>
           <button type="button" disabled={!activePhoto} onClick={() => updateActivePhoto({ width: activePhoto.width + 14, height: activePhoto.height + 10 })} style={{ padding: '4px', fontSize: '9.5px' }}>ఫోటో +</button>
         </div>
-        <button type="button" disabled={!selectedElement} onClick={() => { setPhotoMoveArmed(true); onSelectTool?.('PHOTO_MOVE'); setPhotoMoveHint('ఫోటో మూవ్ సెలెక్ట్ అయింది'); }} onMouseDown={startPhotoLongPress} onMouseUp={cancelPhotoLongPress} onMouseLeave={cancelPhotoLongPress} onTouchStart={startPhotoLongPress} onTouchEnd={cancelPhotoLongPress} onTouchCancel={cancelPhotoLongPress} style={{ padding: '5px', borderRadius: '4px', border: '1px solid #ffb74d', background: photoMoveArmed || activeTool === 'PHOTO_MOVE' ? '#ef6c00' : '#2f3542', color: '#fff', fontSize: '9.5px', fontWeight: 'bold' }}>
+
+        <PhotoGridModelSection
+          selectedElement={selectedElement}
+          activePhotoModel={activePhotoModel}
+          armPhotoGridMode={armPhotoGridMode}
+          onSelectOrSwapModel={handleSelectOrSwapPhotoModel}
+        />
+
+        <button type="button" disabled={!selectedElement} onClick={() => { setPhotoGridArmed(false); setPhotoMoveArmed(true); onSelectTool?.('PHOTO_MOVE'); setPhotoMoveHint('ఫోటో మూవ్ సెలెక్ట్ అయింది'); }} onMouseDown={startPhotoLongPress} onMouseUp={cancelPhotoLongPress} onMouseLeave={cancelPhotoLongPress} onTouchStart={startPhotoLongPress} onTouchEnd={cancelPhotoLongPress} onTouchCancel={cancelPhotoLongPress} style={{ padding: '5px', borderRadius: '4px', border: '1px solid #ffb74d', background: photoMoveArmed || activeTool === 'PHOTO_MOVE' ? '#ef6c00' : '#2f3542', color: '#fff', fontSize: '9.5px', fontWeight: 'bold' }}>
           {photoMoveArmed || activeTool === 'PHOTO_MOVE' ? '✅ ఫోటో మూవ్ సెలెక్ట్ అయింది' : '✋ ఒత్తి పట్టి ఫోటో మూవ్'}
         </button>
-        {photoMoveHint && <div style={{ fontSize: '9px', color: '#ffcc80' }}>{photoMoveHint}</div>}
-        {activePhoto && <button type="button" onClick={deleteActivePhoto} style={{ padding: '3px', fontSize: '9.5px', background: '#b71c1c', color: '#fff', border: 'none', borderRadius: '3px' }}>ఫోటో తొలగించు</button>}
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid #34404a', paddingTop: '6px' }}>
-        <label style={{ fontSize: '10px', color: '#eccc68', fontWeight: 'bold' }}>📐 వార్త మోడల్ మార్చు</label>
-        {NEWS_MODEL_OPTIONS.map(([type, label]) => (
-          <button key={type} type="button" onClick={() => {
-            if (isGridSelected && type !== 'DIVIDER') { onUpdateSelectedElement({ type }); onSelectShape(null); }
-            else onSelectShape(selectedShape === type ? null : type);
-          }} style={{ padding: '5px 6px', borderRadius: '4px', border: '1px solid #90caf9', background: (isGridSelected && selectedElement.type === type) || selectedShape === type ? '#1565c0' : '#2f3542', color: '#fff', fontSize: '10px', fontWeight: 'bold', textAlign: 'left' }}>{label}</button>
-        ))}
-      </div>
-      {selectedElement && <button type="button" onClick={() => { setPhotoMoveArmed(false); setPhotoMoveHint(''); onClearSelection(); }} style={{ padding: '4px', fontSize: '10px', background: '#485460', color: '#fff', border: 'none', borderRadius: '4px' }}>సెలక్షన్ తీసివేయి</button>}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: 'auto', borderTop: '1px solid #34404a', paddingTop: '6px' }}>
-        <button type="button" onClick={onAddPage} style={{ padding: '6px', background: '#2e7d32', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '10.5px', fontWeight: 'bold' }}>+ పేజీ ({totalPages})</button>
-        <button type="button" onClick={onOpenSavedMasters} style={{ padding: '6px', background: '#37474f', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '10.5px', fontWeight: 'bold' }}>సేవ్డ్ మాస్టర్స్ ({savedLayoutsCount})</button>
-        <button type="button" onClick={onOpenPdfModal} style={{ padding: '6px', background: '#e65100', color: '#fff', border: 'none', borderRadius: '4px', fontSize: '10.5px', fontWeight: 'bold' }}>PDF ఎగుమతి</button>
-      </div>
-    </div>
-  );
-}
-export { HAIRLINE_WHITE_SHADOW };
-export default LeftToolPanel;
+ 
