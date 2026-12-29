@@ -251,3 +251,184 @@ function NewspaperStudioApp() {
     return next;
   };
   
+  const handleSelectSinglePage = (pNum) => {
+    const target = Math.max(1, Number(pNum) || 1);
+    setCurrentPage(target);
+    setSelectedElementId(null);
+    setPagesElements((prev) => {
+      if (prev[target]) return prev;
+      const base = rebuildPageBarsAndMasthead([], target);
+      return { ...prev, [target]: base };
+    });
+  };
+
+  const handleAddExtraPage = () => {
+    const nextNum = totalPages + 1;
+    setPageCount(nextNum);
+    setCurrentPage(nextNum);
+    setPagesElements((prev) => ({ ...prev, [nextNum]: rebuildPageBarsAndMasthead([], nextNum) }));
+  };
+
+  const handleToggleLogoEnabled = () => {
+    const nextVal = !logoEnabled;
+    setLogoEnabled(nextVal);
+    updateElementsOnPage(1, (els) => rebuildPageBarsAndMasthead(els, 1, { logoEnabled: nextVal }));
+  };
+
+  const handleUploadMainLogo = (url) => {
+    setMainLogoUrl(url || '');
+    setLogoEnabled(Boolean(url) || logoEnabled);
+    updateElementsOnPage(1, (els) => rebuildPageBarsAndMasthead(els, 1, { logoEnabled: true, mainLogoUrl: url || '' }));
+  };
+
+  const moveMainLogoBy = (dx, dy) => {
+    const nextX = Math.max(20, Math.min(rawPaperWidth - logoW - 20, logoX + dx));
+    const nextY = Math.max(6, Math.min(260, logoY + dy));
+    setLogoX(nextX); setLogoY(nextY);
+    updateElementsOnPage(1, (els) => els.map((el) => (el.isAutoMasthead ? { ...el, x: nextX, y: nextY } : el)));
+  };
+
+  const resizeMainLogoBy = (dw, dh) => {
+    const nextW = Math.max(120, Math.min(rawPaperWidth - 40, logoW + dw));
+    const nextH = Math.max(40, Math.min(180, logoH + dh));
+    setLogoW(nextW); setLogoH(nextH);
+    updateElementsOnPage(1, (els) => els.map((el) => (el.isAutoMasthead ? { ...el, width: nextW, height: nextH } : el)));
+  };
+
+  const handleAddMastheadSideSlot = (side, slotType) => {
+    const isRight = side === 'RIGHT';
+    const slotEl = {
+      id: 'masthead_slot_' + side.toLowerCase() + '_' + Date.now(),
+      type: slotType === 'NEWS' ? 'SINGLE_COL' : 'IMAGE',
+      isMastheadSideSlot: true,
+      x: isRight ? rawPaperWidth - 156 : 24,
+      y: 16, width: 132, height: 72,
+      text: slotType === 'NEWS' ? 'చిన్న వార్త' : '',
+      bgColor: '#ffffff', border: '1px solid #90a4ae'
+    };
+    updateElementsOnPage(1, (els) => [...els.filter((e) => !(e.isMastheadSideSlot && e.x === slotEl.x)), slotEl]);
+  };
+
+  const handleToggleGuideLines = () => {
+    const nextShow = !showGuideLines;
+    setShowGuideLines(nextShow);
+    updateElementsOnCurrentPage((els) => {
+      const withoutGuides = els.filter((e) => !e.isGuideLine);
+      if (!nextShow) return withoutGuides;
+      return [...withoutGuides, ...buildVerticalDividerElements(guideLineCount, rawPaperWidth, rawPaperHeight, stripY + 26)];
+    });
+  };
+
+  const handleAddVerticalDividers = (count, targetPage = currentPage) => {
+    const n = Math.max(1, Math.min(8, Number(count) || guideLineCount));
+    setGuideLineCount(n); setShowGuideLines(true);
+    updateElementsOnPage(targetPage, (els) => [
+      ...els.filter((e) => !e.isGuideLine),
+      ...buildVerticalDividerElements(n, rawPaperWidth, rawPaperHeight, stripY + 26)
+    ]);
+  };
+
+  const handleArmNewsGridPlacement = () => {
+    setSelectedShape(null); setActiveTool('POINTER'); setPendingGridPlacement(true);
+    if (isMobileView) setMobilePanel('CANVAS');
+  };
+
+  const handleResizeSelectedElement = (dw, dh) => {
+    if (!selectedElementObj) return;
+    handleUpdateSingleElement(selectedElementObj.id, {
+      width: Math.max(70, (selectedElementObj.width || 180) + dw),
+      height: Math.max(36, (selectedElementObj.height || 120) + dh)
+    });
+  };
+
+  const handleSaveCurrentPageAndNext = () => {
+    const snap = currentCanvasElements.map((el) => ({ ...el }));
+    const nextMap = { ...savedPagesMap, [currentPage]: snap };
+    setSavedPagesMap(nextMap);
+    const nextPage = currentPage < totalPages ? currentPage + 1 : 1;
+    setCurrentPage(nextPage);
+    setSelectedElementId(null);
+  };
+
+  const handleSaveFinalMasterDesign = () => {
+    const mergedPages = { ...pagesElements, [currentPage]: currentCanvasElements };
+    const p1Els = mergedPages[1] || [];
+    const p1Logo = p1Els.find((e) => e.isAutoMasthead);
+    const resolvedLogoUrl = p1Logo?.src || p1Logo?.url || mainLogoUrl || '';
+
+    const snapshot = buildMasterSnapshotFromState({
+      activeMasterId, savedMasters, paperSize, pageCount: totalPages,
+      logoEnabled: true, mainLogoUrl: resolvedLogoUrl, logoX, logoY, logoW, logoH,
+      stripY, headerBarEnabled, footerBarEnabled, guideLineCount, showGuideLines,
+      paperMeta, pagesElements: mergedPages, savedPagesMap
+    });
+    const nextMasters = [snapshot, ...savedMasters.filter((m) => m.id !== snapshot.id)];
+    setSavedMasters(nextMasters);
+    setActiveMasterId(snapshot.id);
+    setSavedPagesMap(snapshot.savedPagesMap || mergedPages);
+    setShowMasterSetupPanel(false);
+    setShowSavedMastersPanel(true);
+    if (typeof window !== 'undefined') window.alert('మాస్టర్ లేఅవుట్ సేవ్ అయింది: ' + snapshot.name);
+  };
+
+  const handleSelectSavedMaster = (masterObj) => {
+    if (!masterObj) return;
+    restoringMasterRef.current = true;
+    lastAppliedMasterIdRef.current = masterObj.id;
+    setActiveMasterId(masterObj.id);
+    if (masterObj.paperSize) setPaperSize(masterObj.paperSize);
+    if (masterObj.pageCount) setPageCount(masterObj.pageCount);
+    if (masterObj.paperMeta) setPaperMeta(masterObj.paperMeta);
+    if (typeof masterObj.stripY === 'number') setStripY(masterObj.stripY);
+    if (typeof masterObj.headerBarEnabled === 'boolean') setHeaderBarEnabled(masterObj.headerBarEnabled);
+    if (typeof masterObj.footerBarEnabled === boolean) setFooterBarEnabled(masterObj.footerBarEnabled);
+    if (typeof masterObj.guideLineCount === 'number') setGuideLineCount(masterObj.guideLineCount);
+    if (typeof masterObj.showGuideLines === 'boolean') setShowGuideLines(masterObj.showGuideLines);
+
+    const restoredMap = { ...(masterObj.savedPagesMap || {}), ...(masterObj.pagesElements || {}) };
+    const p1Raw = Array.isArray(restoredMap[1]) ? restoredMap[1] : [];
+    const p1Masthead = p1Raw.find((e) => e.isAutoMasthead);
+    const restoredLogoUrl = masterObj.mainLogoUrl || p1Masthead?.src || p1Masthead?.url || mainLogoUrl || '';
+
+    setMainLogoUrl(restoredLogoUrl);
+    setLogoEnabled(true);
+    if (p1Masthead) {
+      setLogoX(p1Masthead.x ?? logoX);
+      setLogoY(p1Masthead.y ?? logoY);
+      setLogoW(p1Masthead.width ?? logoW);
+      setLogoH(p1Masthead.height ?? logoH);
+    }
+
+    const normalizedPages = {};
+    Object.keys(restoredMap).forEach((k) => {
+      const pNum = Number(k) || 1;
+      const els = Array.isArray(restoredMap[k]) ? restoredMap[k] : [];
+      const cleanEls = pNum === 1 ? els : els.filter((e) => !e.isAutoMasthead);
+      normalizedPages[pNum] = rebuildPageBarsAndMasthead(cleanEls, pNum, {
+        logoEnabled: pNum === 1,
+        mainLogoUrl: restoredLogoUrl,
+        paperMeta: masterObj.paperMeta || paperMeta
+      });
+    });
+    if (!normalizedPages[1]) {
+      normalizedPages[1] = rebuildPageBarsAndMasthead([], 1, { logoEnabled: true, mainLogoUrl: restoredLogoUrl });
+    }
+
+    setPagesElements(normalizedPages);
+    setSavedPagesMap(normalizedPages);
+    setCurrentPage(1);
+    setSelectedElementId(null);
+    setShowMasterSetupPanel(false);
+    setShowSavedMastersPanel(false);
+    setActiveMode('DAILY');
+    if (isMobileView) setMobilePanel('CANVAS');
+    setTimeout(() => { restoringMasterRef.current = false; }, 120);
+  };
+
+  const handleDeleteSavedMaster = (masterId) => {
+    const next = savedMasters.filter((m) => m.id !== masterId);
+    setSavedMasters(next);
+    if (activeMasterId === masterId) setActiveMasterId(null);
+    try { localStorage.setItem(STORAGE_KEY_MASTERS, JSON.stringify(next)); } catch (_) {}
+  };
+  
