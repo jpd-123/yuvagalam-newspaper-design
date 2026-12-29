@@ -121,3 +121,16 @@ export function createNamedMasterRecord({
     pagesElements
   };
 }
+export function loadInitialStudioState() {
+  const savedMasters = loadSavedMastersFromStorage();
+  const draft = loadAutoDraftFromStorage() || {};
+  let activeMasterId = null;
+  try {
+    activeMasterId = localStorage.getItem(STORAGE_KEY_ACTIVE_MASTER) || null;
+  } catch {}
+  return {
+    ...draft,
+    savedMasters,
+    activeMasterId
+  };
+}
