@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import TopPanel from './components/Panels/TopPanel';
 import { LeftToolPanel } from './components/Panels/LeftToolPanel';
 import { RightStylePanel } from './components/Panels/RightStylePanel';
-import BottomStyleBar from './components/Panels/BottomStyleBar';
+import { BottomStyleBar } from './components/Panels/BottomStyleBar';
 import MasterPageSetupPanel from './components/Panels/MasterPageSetupPanel';
 import PageCanvas from './components/Canvas/PageCanvas';
 import { ExportPdfModal } from './components/Modals/ExportPdfModal';
