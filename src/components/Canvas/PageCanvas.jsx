@@ -28,23 +28,46 @@ function splitHeadlineIntoTwoLines(text = '') {
   return [words.slice(0, mid).join(' '), words.slice(mid).join(' ')];
 }
 
-const getPhotoFloatStyle = (photo, bgColor) => {
-  const isRound = photo?.shape === 'ROUND' || photo?.shape === 'CIRCLE';
-  const align = photo?.align === 'right' ? 'right' : 'left';
-  return {
-    float: align,
-    width: `${photo?.width || 115}px`,
-    height: `${photo?.height || 115}px`,
-    margin: align === 'right' ? '2px 0 6px 10px' : '2px 10px 6px 0',
-    shapeOutside: isRound ? 'circle(50%)' : 'margin-box',
-    shapeMargin: '6px',
-    borderRadius: isRound ? '50%' : '2px',
+function getPhotoModelStyle(photo, bgColor) {
+  const model = photo?.model || 'RECT_TOP_RIGHT';
+  const isCircle = model === 'ROUND_FLOAT' || photo?.shape === 'ROUND' || photo?.shape === 'CIRCLE';
+  const isOval = model === 'OVAL_FLOAT' || photo?.shape === 'OVAL';
+  const isCard = model === 'CARD_FRAME';
+  const isCenter = model === 'RECT_TOP_CENTER' || photo?.align === 'center';
+  const align = isCenter ? 'center' : (model === 'RECT_TOP_LEFT' ? 'left' : (photo?.align === 'left' ? 'left' : 'right'));
+
+  const w = Math.max(60, photo?.width || 115);
+  const h = isCircle ? w : Math.max(56, photo?.height || 105);
+
+  const base = {
+    width: `${w}px`,
+    height: `${h}px`,
     objectFit: 'cover',
     background: bgColor || '#ffffff',
-    border: photo?.isActive ? '2px solid #ff9800' : '1px solid rgba(0,0,0,0.35)',
-    boxSizing: 'border-box'
+    border: photo?.isActive ? '2px solid #ff9800' : (isCard ? '2px solid #37474f' : '1px solid rgba(0,0,0,0.35)'),
+    borderRadius: isCircle ? '50%' : (isOval ? '999px' : (isCard ? '6px' : '2px')),
+    boxSizing: 'border-box',
+    padding: isCard ? '3px' : '0px'
   };
-};
+
+  if (isCenter) {
+    return {
+      ...base,
+      display: 'block',
+      float: 'none',
+      margin: '4px auto 6px auto'
+    };
+  }
+
+  return {
+    ...base,
+    display: 'block',
+    float: align,
+    margin: align === 'right' ? '3px 0 6px 10px' : '3px 10px 6px 0',
+    shapeOutside: isCircle ? 'circle(50%)' : 'margin-box',
+    shapeMargin: '6px'
+  };
+}
 
 export default function PageCanvas({
   pageTitle, pageNumber = 1, children, bgColor = '#ffffff', selectedFont = 'Gidugu',
@@ -65,6 +88,7 @@ export default function PageCanvas({
 
   const [draggingId, setDraggingId] = useState(null), [resizingId, setResizingId] = useState(null);
   const [editingId, setEditingId] = useState(null), [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [armedPhotoModel, setArmedPhotoModel] = useState(null);
   const isPhotoMoveActive = activeTool === 'PHOTO_MOVE';
 
   const mastheadEl = pageNumber === 1 ? canvasElements.find((el) => el.isAutoMasthead) : null;
@@ -74,6 +98,7 @@ export default function PageCanvas({
     mastheadEl ? (mastheadEl.y || 12) + (mastheadEl.height || 76) + 36 : 44,
     topStripEl ? (topStripEl.y || 110) + (topStripEl.height || 26) + 8 : 44
   );
+
   const recordPointer = (clientX, clientY) => {
     if (typeof window !== 'undefined' && Number.isFinite(clientX) && Number.isFinite(clientY)) {
       window.__lastPointerClient = { x: clientX, y: clientY };
@@ -125,6 +150,73 @@ export default function PageCanvas({
     return () => window.removeEventListener('SATHVIKA_APPLY_FORMAT', onFormat);
   }, [selectedElementId, editingId, onUpdateElement, canvasElements]);
 
+  const applyPhotoModelToGrid = (gridEl, modelId, targetPhotoId = null) => {
+    if (!gridEl || !onUpdateElement) return;
+    const photos = normalizeGridPhotos(gridEl);
+    const colW = Math.max(120, (gridEl.width || 240) - 16);
+    const isCircle = modelId === 'ROUND_FLOAT';
+    const isOval = modelId === 'OVAL_FLOAT';
+    const modelW = isCircle ? Math.min(115, Math.floor(colW * 0.65)) : (modelId === 'RECT_TOP_CENTER' ? Math.min(180, Math.floor(colW * 0.85)) : Math.min(130, Math.floor(colW * 0.72)));
+    const modelH = isCircle ? modelW : (isOval ? Math.max(76, Math.round(modelW * 0.75)) : 105);
+    const modelAlign = modelId === 'RECT_TOP_LEFT' ? 'left' : (modelId === 'RECT_TOP_CENTER' ? 'center' : 'right');
+    const modelShape = isCircle ? 'ROUND' : (isOval ? 'OVAL' : 'RECT');
+
+    if (targetPhotoId && photos.some((p) => p.id === targetPhotoId)) {
+      const nextPhotos = photos.map((p) => (p.id === targetPhotoId ? { ...p, model: modelId, shape: modelShape, align: modelAlign, width: modelW, height: modelH } : p));
+      onUpdateElement(gridEl.id, { photos: nextPhotos, activePhotoId: targetPhotoId, activePhotoModel: modelId, photoShape: modelShape, photoAlign: modelAlign, photoWidth: modelW, photoHeight: modelH });
+      return;
+    }
+
+    const newPhotoId = 'pg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+    const newPhoto = {
+      id: newPhotoId,
+      url: '',
+      src: '',
+      model: modelId,
+      shape: modelShape,
+      align: modelAlign,
+      width: modelW,
+      height: modelH,
+      x: modelAlign === 'right' ? Math.max(4, colW - modelW) : 4,
+      y: 4,
+      isActive: true
+    };
+    const nextPhotos = [...photos.map((p) => ({ ...p, isActive: false })), newPhoto];
+    onUpdateElement(gridEl.id, {
+      photos: nextPhotos,
+      activePhotoId: newPhotoId,
+      activePhotoModel: modelId,
+      photoShape: modelShape,
+      photoAlign: modelAlign,
+      photoWidth: modelW,
+      photoHeight: modelH
+    });
+  };
+
+  useEffect(() => {
+    const onPhotoGridAction = (e) => {
+      const detail = e?.detail || {};
+      const { action, model, targetGridId, targetPhotoId } = detail;
+      if (!action) return;
+
+      if (action === 'ARM_PLACE' || action === 'SELECT_MODEL') {
+        setArmedPhotoModel(model || 'RECT_TOP_RIGHT');
+        return;
+      }
+
+      if (action === 'SWAP_MODEL') {
+        const gridId = targetGridId || selectedElementId;
+        const gridEl = canvasElements.find((el) => el.id === gridId);
+        if (gridEl) {
+          applyPhotoModelToGrid(gridEl, model || 'RECT_TOP_RIGHT', targetPhotoId || gridEl.activePhotoId || null);
+        }
+        setArmedPhotoModel(model || 'RECT_TOP_RIGHT');
+      }
+    };
+    window.addEventListener('SATHVIKA_PHOTO_GRID_ACTION', onPhotoGridAction);
+    return () => window.removeEventListener('SATHVIKA_PHOTO_GRID_ACTION', onPhotoGridAction);
+  }, [canvasElements, selectedElementId, onUpdateElement]);
+
   const clampElementToPaper = (el) => {
     if (!el) return el;
     if (el.isGuideLine || el.isAutoTopStrip || el.isAutoBottomBar || el.isAutoMasthead) {
@@ -132,7 +224,8 @@ export default function PageCanvas({
     }
     const minY = el.isMastheadSideSlot ? 10 : minGridTopY;
     const safeX = Math.max(20, Math.min(innerRightLimit - 70, el.x || 20));
-    const safeW = Math.min(el.width || 240, Math.max(70, innerRightLimit - safeX));
+    const maxW = isNewsGridType(el.type) ? Math.min(innerRightLimit - safeX, Math.max(90, el.width || 160)) : Math.max(70, innerRightLimit - safeX);
+    const safeW = Math.min(el.width || 240, maxW);
     const safeY = Math.max(minY, Math.min(pageMaxH - 24, el.y || minY));
     const safeH = Math.min(el.height || 120, Math.max(28, pageMaxH - 12 - safeY));
     return preserveNewsFields(el, { ...el, x: safeX, y: safeY, width: safeW, height: safeH });
@@ -227,7 +320,6 @@ export default function PageCanvas({
     if (touch) updateElementPositionOrSize(touch.clientX, touch.clientY);
   };
   const stopDragOrResize = () => { clearDragSession(); setDraggingId(null); setResizingId(null); };
-  
   const boundedElements = canvasElements.map(clampElementToPaper);
   const scaledOuterW = Math.round(pageMaxW * safeScale) + 8;
   const scaledOuterH = Math.round(pageMaxH * safeScale) + 6;
@@ -296,71 +388,4 @@ export default function PageCanvas({
             const photos = normalizeGridPhotos(el);
             const hlStyle = el.headlineStyle || {};
             const subStyle = el.subStyle || {};
-            const dateStyle = el.dateStyle || {};
-            const bodyStyle = el.bodyStyle || {};
-            const innerW = Math.max(80, (el.width || 240) - 12);
-            const isAutoFit = el.autoFitHeadline !== false;
-            const isTwoLines = el.headlineLines === 2;
-            const [l1, l2] = isTwoLines
-              ? [el.headlineLine1 || splitHeadlineIntoTwoLines(el.headline)[0], el.headlineLine2 || splitHeadlineIntoTwoLines(el.headline)[1]]
-              : [el.headline, ''];
-
-            const hlPt1 = isAutoFit ? computeAutoFitPt(l1, innerW, 12, 44, true) : (hlStyle.fontSize || fitSingleLineFontPx(l1, innerW, 18, 9));
-            const hlPt2 = isTwoLines ? (isAutoFit ? computeAutoFitPt(l2, innerW, 12, 44, true) : (hlStyle.fontSize || 24)) : hlPt1;
-            const subPt = isAutoFit ? computeAutoFitPt(el.subHeadlines, innerW, 9, 24, false) : (subStyle.fontSize || 13);
-            const isSelectedGrid = selectedElementId === el.id;
-
-            return (
-              <div
-                key={el.id}
-                onMouseDown={(e) => { if (!selectedShape && activeTool === 'POINTER' && !isPhotoMoveActive) { e.stopPropagation(); onSelectElement?.(el.id); armDragForElement(el.id); } }}
-                onClick={(e) => { e.stopPropagation(); onSelectElement?.(el.id); }}
-                style={{
-                  position: 'absolute', left: el.x, top: el.y, width: el.width, height: el.height,
-                  background: el.bgColor || bgColor || '#ffffff', border: isSelectedGrid ? '2px solid #1976d2' : '1px solid #888',
-                  boxSizing: 'border-box', overflow: 'hidden', display: 'flex', flexDirection: 'column', zIndex: 4
-                }}
-              >
-                <div style={{ padding: '6px', flex: 1, overflow: 'hidden' }}>
-                  {el.headline && (
-                    <div className="satvika-headline" style={{ fontFamily: hlStyle.fontFamily || selectedFont, fontSize: `${hlPt1}pt`, fontWeight: 800, color: hlStyle.color || '#000', lineHeight: 1.15 }}>
-                      {l1}
-                    </div>
-                  )}
-                  {isTwoLines && l2 && (
-                    <div className="satvika-headline" style={{ fontFamily: hlStyle.fontFamily || selectedFont, fontSize: `${hlPt2}pt`, fontWeight: 800, color: hlStyle.color || '#000', lineHeight: 1.15 }}>
-                      {l2}
-                    </div>
-                  )}
-                  {el.subHeadlines && (
-                    <div className="satvika-subheadline" style={{ fontFamily: subStyle.fontFamily || selectedFont, fontSize: `${subPt}pt`, fontWeight: 700, color: subStyle.color || '#222', marginTop: '2px' }}>
-                      {el.subHeadlines}
-                    </div>
-                  )}
-                  {el.dateLine && (
-                    <div style={{ fontFamily: dateStyle.fontFamily || selectedFont, fontSize: `${dateStyle.fontSize || 10}pt`, color: dateStyle.color || '#444', marginTop: '2px' }}>
-                      {el.dateLine}
-                    </div>
-                  )}
-                  {photos.map((p) => (
-                    <img key={p.id} src={p.url || p.src} alt="" style={getPhotoFloatStyle(p, bgColor)} />
-                  ))}
-                  <div
-                    ref={(node) => { if (node) editableRefs.current[el.id] = node; }}
-                    contentEditable={activeTool === 'TEXT' || editingId === el.id}
-                    suppressContentEditableWarning
-                    onBlur={(e) => onUpdateElement?.(el.id, { text: e.currentTarget.innerText })}
-                    className="satvika-body-text"
-                    style={{ fontSize: `${bodyStyle.fontSize || el.fontSize || fontSize || 9}pt`, lineHeight: 1.35, textAlign: el.textAlign || 'justify', whiteSpace: 'pre-wrap', marginTop: '4px' }}
-                  >
-                    {el.text || ''}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
+       
