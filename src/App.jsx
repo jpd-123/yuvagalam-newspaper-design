@@ -31,7 +31,7 @@ import {
   persistStudioState,
   STORAGE_KEY_MASTERS,
   STORAGE_KEY_ACTIVE_MASTER
-} from './utils/appStorageHelpers';
+} from './utils/layoutStorageHelper';
 import { preserveNewsFields } from './utils/leftToolPanelHelper';
 
 const DEFAULT_LOCK_SETTINGS = {
