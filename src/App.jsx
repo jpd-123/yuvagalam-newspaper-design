@@ -151,3 +151,103 @@ function NewspaperStudioApp() {
     activeMasterId, pagesElements
   ]);
   
+  const lockOpts = useMemo(() => ({
+    pageNum: currentPage, logoEnabled, stripY, footerBarEnabled, rawPaperWidth, rawPaperHeight, marginX: PAGE_MARGIN_X
+  }), [currentPage, logoEnabled, stripY, footerBarEnabled, rawPaperWidth, rawPaperHeight]);
+
+  const currentCanvasElements = useMemo(() => {
+    const raw = pagesElements[currentPage] || [];
+    return raw.map((el) => {
+      if (el.isGuideLine || el.isAutoTopStrip || el.isAutoBottomBar || el.isAutoMasthead) return el;
+      return preserveNewsFields(el, clampElementToPageBounds(el, lockOpts));
+    });
+  }, [pagesElements, currentPage, lockOpts]);
+
+  const selectedElementObj = useMemo(
+    () => currentCanvasElements.find((el) => el.id === selectedElementId) || null,
+    [currentCanvasElements, selectedElementId]
+  );
+
+  const activeStyleKey = activeField === 'H' ? 'headlineStyle' : activeField === 'Sub' ? 'subStyle' : activeField === 'Date' ? 'dateStyle' : 'bodyStyle';
+  const activeDisplayFontSize = selectedElementObj?.[activeStyleKey]?.fontSize || selectedElementObj?.fontSize || fontSize || 9.5;
+
+  const headlineFitState = useMemo(() => {
+    if (!selectedElementObj || !isNewsGridType(selectedElementObj.type)) return null;
+    const hlStyle = selectedElementObj.headlineStyle || {};
+    return {
+      id: selectedElementObj.id,
+      autoFitHeadline: selectedElementObj.autoFitHeadline !== false,
+      headlineLines: selectedElementObj.headlineLines === 2 ? 2 : 1,
+      headlinePt: hlStyle.fontSize || ''
+    };
+  }, [selectedElementObj]);
+
+  const effectiveScale = useMemo(() => {
+    const availW = isMobileView ? Math.max(210, viewportWidth - (showMasterSetupPanel ? 175 : (mobilePanel === 'STYLE' ? 190 : 178))) : Math.max(360, viewportWidth - 520);
+    const baseScale = Math.min(1.0, Math.max(0.22, availW / rawPaperWidth));
+    return Math.max(0.18, Math.min(2.2, +(baseScale + zoomBoost).toFixed(2)));
+  }, [isMobileView, viewportWidth, showMasterSetupPanel, mobilePanel, rawPaperWidth, zoomBoost]);
+
+  const rightPanelProps = {
+    selectedFont, fontSize, bgColor, textColor, activeField, selectedElement: selectedElementObj,
+    lockSettings, paperMeta, logoEnabled, mainLogoUrl, guideLineCount, showGuideLines
+  };
+
+  const updateElementsOnPage = (pageNum, updater) => {
+    const key = Number(pageNum) || 1;
+    setPagesElements((prev) => {
+      const existing = Array.isArray(prev[key]) ? prev[key] : [];
+      const next = typeof updater === 'function' ? updater(existing) : updater;
+      return { ...prev, [key]: Array.isArray(next) ? next : existing };
+    });
+  };
+
+  const updateElementsOnCurrentPage = (updater) => updateElementsOnPage(currentPage, updater);
+
+  const handleUpdateSingleElement = (elId, patch) => {
+    if (!elId || !patch) return;
+    updateElementsOnCurrentPage((els) =>
+      els.map((el) => {
+        if (el.id !== elId) return el;
+        const merged = { ...el, ...patch };
+        if (Array.isArray(patch.photos)) {
+          merged.photos = patch.photos;
+          merged.activePhotoId = patch.activePhotoId ?? el.activePhotoId;
+          merged.activePhotoModel = patch.activePhotoModel ?? el.activePhotoModel;
+        }
+        return preserveNewsFields(el, clampElementToPageBounds(merged, lockOpts));
+      })
+    );
+  };
+
+  const rebuildPageBarsAndMasthead = (pageEls, pNum, opts = {}) => {
+    const useLogo = opts.logoEnabled ?? logoEnabled;
+    const useLogoUrl = opts.mainLogoUrl ?? mainLogoUrl;
+    const useHeader = opts.headerBarEnabled ?? headerBarEnabled;
+    const useFooter = opts.footerBarEnabled ?? footerBarEnabled;
+    const useStripY = opts.stripY ?? stripY;
+
+    const existingMasthead = pageEls.find((el) => el.isAutoMasthead);
+    const filtered = pageEls.filter((el) => !el.isAutoMasthead && !el.isAutoTopStrip && !el.isAutoBottomBar);
+    const next = [...filtered];
+
+    if (Number(pNum) === 1 && useLogo) {
+      const mastheadEls = buildAutoMastheadElements({
+        logoUrl: useLogoUrl || existingMasthead?.src || existingMasthead?.url || '',
+        logoX: existingMasthead?.x ?? logoX,
+        logoY: existingMasthead?.y ?? logoY,
+        logoW: existingMasthead?.width ?? logoW,
+        logoH: existingMasthead?.height ?? logoH,
+        paperMeta: opts.paperMeta || paperMeta
+      });
+      next.unshift(...mastheadEls);
+    }
+    if (useHeader) {
+      next.push(buildAutoTopStripElement({ pageNum: pNum, stripY: useStripY, rawPaperWidth, paperMeta: opts.paperMeta || paperMeta }));
+    }
+    if (useFooter) {
+      next.push(buildAutoBottomBarElement({ pageNum: pNum, rawPaperWidth, rawPaperHeight, paperMeta: opts.paperMeta || paperMeta }));
+    }
+    return next;
+  };
+  
