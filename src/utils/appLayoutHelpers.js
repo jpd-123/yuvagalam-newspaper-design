@@ -7,6 +7,16 @@ export const DEFAULT_PAPER_META = {
   dateText: ''
 };
 
+export const PAPER_DIMENSIONS = {
+  'బ్రాడ్ షీట్': { width: '820px', minHeight: '1160px' },
+  'A3 సైజ్': { width: '700px', minHeight: '990px' },
+  'మీడియం సైజ్': { width: '750px', minHeight: '1050px' },
+  'జిల్లా టాబ్లెట్': { width: '650px', minHeight: '900px' }
+};
+
+export const PAGE_MARGIN_X = 24;
+export const HAIRLINE_WHITE_SHADOW = '0 0 0 1px #ffffff';
+
 export const isNewsGridType = (type) => NEWS_GRID_TYPES.includes(type);
 
 export const isDarkHexColor = (hex) => {
@@ -118,23 +128,214 @@ export const splitPageOneNewsAndContinuation = (
 };
 
 export const getPaperDimensionsFromSize = (paperSize) => {
-  switch (paperSize) {
-    case 'A3 సైజ్': return { width: '700px', minHeight: '990px' };
-    case 'మీడియం సైజ్': return { width: '750px', minHeight: '1050px' };
-    case 'జిల్లా టాబ్లెట్': return { width: '650px', minHeight: '900px' };
-    default: return { width: '820px', minHeight: '1160px' };
-  }
+  return PAPER_DIMENSIONS[paperSize] || PAPER_DIMENSIONS['బ్రాడ్ షీట్'];
 };
 
 export const findTargetNewsGrid = (elements, clickX, clickY) => {
-  const rectGrids = (elements || []).filter(el => isNewsGridType(el.type));
+  const rectGrids = (elements || []).filter((el) => isNewsGridType(el.type));
   if (rectGrids.length === 0) return null;
   const containing = rectGrids.find(
-    g =>
+    (g) =>
       clickX >= g.x - 20 &&
       clickX <= g.x + g.width + 20 &&
       clickY >= g.y - 120 &&
       clickY <= g.y + g.height + 20
   );
   return containing || rectGrids[rectGrids.length - 1];
+};
+
+export const getColumnBoxes = ({ rawPaperWidth = 820, guideLineCount = 5, marginX = PAGE_MARGIN_X }) => {
+  const cols = Math.max(1, Math.min(8, Number(guideLineCount) || 5));
+  const gap = 8;
+  const usableW = Math.max(200, (Number(rawPaperWidth) || 820) - marginX * 2);
+  const colW = Math.max(60, Math.floor((usableW - gap * (cols - 1)) / cols));
+  const boxes = [];
+  for (let i = 0; i < cols; i += 1) {
+    const left = marginX + i * (colW + gap);
+    boxes.push({
+      index: i,
+      left,
+      right: left + colW,
+      width: colW
+    });
+  }
+  return { cols, boxes };
+};
+
+export const getPageVerticalBounds = ({
+  pageNum = 1,
+  logoEnabled = true,
+  stripY = 110,
+  footerBarEnabled = true,
+  rawPaperHeight = 1160
+}) => {
+  const topBound = Number(pageNum) === 1 && logoEnabled ? Math.max(118, Number(stripY) + 34) : 44;
+  const bottomLockY = Math.max(topBound + 120, (Number(rawPaperHeight) || 1160) - (footerBarEnabled ? 54 : 20));
+  return { topBound, bottomLockY };
+};
+
+export const clampElementToPageBounds = (el, opts = {}) => {
+  if (!el) return el;
+  const rawPaperWidth = Number(opts.rawPaperWidth) || 820;
+  const rawPaperHeight = Number(opts.rawPaperHeight) || 1160;
+  const marginX = Number(opts.marginX) || PAGE_MARGIN_X;
+  const { topBound, bottomLockY } = getPageVerticalBounds({
+    pageNum: opts.pageNum,
+    logoEnabled: opts.logoEnabled,
+    stripY: opts.stripY,
+    footerBarEnabled: opts.footerBarEnabled,
+    rawPaperHeight
+  });
+
+  const width = Math.max(20, Math.min(rawPaperWidth - marginX * 2, Number(el.width) || 160));
+  const height = Math.max(8, Math.min(bottomLockY - topBound, Number(el.height) || 40));
+  const x = Math.max(marginX, Math.min(rawPaperWidth - marginX - width, Number(el.x) || marginX));
+  const y = Math.max(topBound, Math.min(Math.max(topBound, bottomLockY - height), Number(el.y) || topBound));
+
+  return { ...el, x, y, width, height };
+};
+
+export const lockElementsWithinPageBottom = (elements = [], opts = {}) => {
+  return (elements || []).map((el) => {
+    if (!el || el.isGuideLine || el.isAutoTopStrip || el.isAutoBottomBar || el.isAutoMasthead) {
+      return el;
+    }
+    return clampElementToPageBounds(el, opts);
+  });
+};
+
+export const buildAutoMastheadElements = ({
+  logoUrl = '',
+  logoX = 190,
+  logoY = 12,
+  logoW = 420,
+  logoH = 76,
+  paperMeta = DEFAULT_PAPER_META
+}) => {
+  return [
+    {
+      id: 'auto_masthead_logo',
+      type: 'IMAGE',
+      isAutoMasthead: true,
+      src: logoUrl,
+      url: logoUrl,
+      x: logoX,
+      y: logoY,
+      width: logoW,
+      height: logoH,
+      title: paperMeta?.editionName || 'యువగళం'
+    }
+  ];
+};
+
+export const buildAutoTopStripElement = ({
+  pageNum = 1,
+  stripY = 110,
+  rawPaperWidth = 820,
+  paperMeta = DEFAULT_PAPER_META
+}) => {
+  return {
+    id: 'auto_top_strip_' + pageNum,
+    type: 'BAR',
+    isAutoTopStrip: true,
+    x: PAGE_MARGIN_X,
+    y: Number(pageNum) === 1 ? stripY : 16,
+    width: Math.max(200, (Number(rawPaperWidth) || 820) - PAGE_MARGIN_X * 2),
+    height: 26,
+    bgColor: '#0d47a1',
+    textColor: '#ffffff',
+    text: (paperMeta?.editionName || 'యువగళం') + ' • పేజీ ' + pageNum
+  };
+};
+
+export const buildAutoBottomBarElement = ({
+  pageNum = 1,
+  rawPaperWidth = 820,
+  rawPaperHeight = 1160,
+  paperMeta = DEFAULT_PAPER_META
+}) => {
+  return {
+    id: 'auto_bottom_bar_' + pageNum,
+    type: 'BAR',
+    isAutoBottomBar: true,
+    x: PAGE_MARGIN_X,
+    y: Math.max(100, (Number(rawPaperHeight) || 1160) - 36),
+    width: Math.max(200, (Number(rawPaperWidth) || 820) - PAGE_MARGIN_X * 2),
+    height: 22,
+    bgColor: '#263238',
+    textColor: '#eceff1',
+    text: (paperMeta?.place || 'ఆంధ్రప్రదేశ్') + ' | పేజీ ' + pageNum
+  };
+};
+
+export const buildVerticalDividerElements = (count = 5, rawPaperWidth = 820, rawPaperHeight = 1160, topY = 136) => {
+  const { boxes } = getColumnBoxes({ rawPaperWidth, guideLineCount: count, marginX: PAGE_MARGIN_X });
+  const lines = [];
+  for (let i = 0; i < boxes.length - 1; i += 1) {
+    const lineX = Math.round((boxes[i].right + boxes[i + 1].left) / 2);
+    lines.push({
+      id: 'guide_v_' + i,
+      type: 'DIVIDER',
+      isGuideLine: true,
+      x: lineX,
+      y: topY,
+      width: 1,
+      height: Math.max(200, (Number(rawPaperHeight) || 1160) - topY - 46),
+      color: '#cfd8dc'
+    });
+  }
+  return lines;
+};
+
+export const createDefaultPagesElements = (pageCount = 4) => {
+  const count = Math.max(1, Number(pageCount) || 4);
+  const pages = {};
+  for (let p = 1; p <= count; p += 1) {
+    const els = [
+      buildAutoTopStripElement({ pageNum: p }),
+      buildAutoBottomBarElement({ pageNum: p })
+    ];
+    if (p === 1) {
+      els.unshift(...buildAutoMastheadElements({}));
+    }
+    pages[p] = els;
+  }
+  return pages;
+};
+
+export const buildMasterSnapshotFromState = (state = {}) => {
+  const id = state.activeMasterId || 'master_' + Date.now();
+  const count = (state.savedMasters || []).length + 1;
+  return {
+    id,
+    name: state.name || 'మాస్టర్ లేఅవుట్ ' + count,
+    savedAt: new Date().toISOString(),
+    paperSize: state.paperSize || 'బ్రాడ్ షీట్',
+    pageCount: state.pageCount || 4,
+    logoEnabled: state.logoEnabled !== false,
+    mainLogoUrl: state.mainLogoUrl || '',
+    logoX: state.logoX ?? 190,
+    logoY: state.logoY ?? 12,
+    logoW: state.logoW ?? 420,
+    logoH: state.logoH ?? 76,
+    stripY: state.stripY ?? 110,
+    headerBarEnabled: state.headerBarEnabled !== false,
+    footerBarEnabled: state.footerBarEnabled !== false,
+    guideLineCount: state.guideLineCount ?? 5,
+    showGuideLines: state.showGuideLines !== false,
+    paperMeta: state.paperMeta || DEFAULT_PAPER_META,
+    pagesElements: state.pagesElements || {},
+    savedPagesMap: state.savedPagesMap || state.pagesElements || {}
+  };
+};
+
+export const parseImportedMasterPayload = (rawText) => {
+  try {
+    const parsed = JSON.parse(String(rawText || ''));
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (parsed.data && typeof parsed.data === 'object') return parsed.data;
+    return parsed;
+  } catch {
+    return null;
+  }
 };
