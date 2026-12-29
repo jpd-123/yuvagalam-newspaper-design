@@ -134,3 +134,40 @@ export function loadInitialStudioState() {
     activeMasterId
   };
 }
+export function persistStudioState(state = {}) {
+  if (Array.isArray(state.savedMasters)) {
+    saveSavedMastersToStorage(state.savedMasters);
+  }
+  try {
+    if (state.activeMasterId) {
+      localStorage.setItem(STORAGE_KEY_ACTIVE_MASTER, String(state.activeMasterId));
+    }
+  } catch {}
+  saveAutoDraftToStorage({
+    activeMode: state.activeMode,
+    topTabMode: state.topTabMode,
+    paperSize: state.paperSize,
+    pageCount: state.pageCount,
+    currentPage: state.currentPage,
+    selectedFont: state.selectedFont,
+    fontSize: state.fontSize,
+    bgColor: state.bgColor,
+    textColor: state.textColor,
+    showMasterSetupPanel: state.showMasterSetupPanel,
+    logoEnabled: state.logoEnabled,
+    mainLogoUrl: state.mainLogoUrl,
+    logoX: state.logoX,
+    logoY: state.logoY,
+    logoW: state.logoW,
+    logoH: state.logoH,
+    stripY: state.stripY,
+    headerBarEnabled: state.headerBarEnabled,
+    footerBarEnabled: state.footerBarEnabled,
+    guideLineCount: state.guideLineCount,
+    showGuideLines: state.showGuideLines,
+    paperMeta: state.paperMeta,
+    lockSettings: state.lockSettings,
+    savedPagesMap: state.savedPagesMap,
+    pagesElements: state.pagesElements
+  });
+}
