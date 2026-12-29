@@ -6,7 +6,8 @@ import BottomStyleBar from './components/Panels/BottomStyleBar';
 import MasterPageSetupPanel from './components/Panels/MasterPageSetupPanel';
 import PageCanvas from './components/Canvas/PageCanvas';
 import { ExportPdfModal } from './components/Modals/ExportPdfModal';
-import MobileToolbar from './components/Toolbars/MobileToolbar';
+import { MobileToolbar } from './components/Toolbars/MobileToolbar';
+
 import {
   DEFAULT_PAPER_META,
   PAPER_DIMENSIONS,
