@@ -1,6 +1,12 @@
 export const NEWS_GRID_TYPES = ['RECTANGLE', 'SINGLE_COL', 'DOUBLE_COL', 'L_SHAPE', 'L_SHAPE_OPP'];
 export const SAVED_MASTERS_STORAGE_KEY = 'SATHVIKA_SAVED_MASTER_LAYOUTS_V1';
 
+export const DEFAULT_PAPER_META = {
+  editionName: 'యువగళం',
+  place: 'ఆంధ్రప్రదేశ్',
+  dateText: ''
+};
+
 export const isNewsGridType = (type) => NEWS_GRID_TYPES.includes(type);
 
 export const isDarkHexColor = (hex) => {
