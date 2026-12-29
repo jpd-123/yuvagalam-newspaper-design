@@ -1,4 +1,4 @@
-import { isNewsGridType } from '../../App';
+import { isNewsGridType } from '../../utils/appLayoutHelpers';
 
 export const processUploadedImage = (file, el, canvasElements, pageMaxW, pageMaxH, onUpdateElement) => {
   if (!file) return;
