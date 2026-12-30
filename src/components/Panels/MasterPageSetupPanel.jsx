@@ -25,6 +25,7 @@ export function MasterPageSetupPanel({
 
   const handleLogoFile = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -33,9 +34,16 @@ export function MasterPageSetupPanel({
         setStatusNote('లోగో సెట్ అయింది');
       }
     };
+    reader.onerror = () => setStatusNote('లోగో లోడ్ కాలేదు');
     reader.readAsDataURL(file);
-    e.target.value = '';
   };
+
+  const controlBtnStyle = (enabled) => ({
+    padding: '4px',
+    fontSize: '10px',
+    cursor: enabled ? 'pointer' : 'not-allowed',
+    opacity: enabled ? 1 : 0.55
+  });
 
   return (
     <div style={{ width: '100%', height: '100%', background: '#1e272e', color: '#f5f6fa', borderRight: '1px solid #485460', padding: compact ? '8px' : '10px', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: compact ? '10.5px' : '12px', boxSizing: 'border-box', overflowY: 'auto' }}>
@@ -76,17 +84,17 @@ export function MasterPageSetupPanel({
             <label style={{ padding: '4px 6px', background: '#1e90ff', color: '#fff', borderRadius: '4px', cursor: 'pointer', fontSize: '10px' }}>
               అప్లోడ్ <input type="file" accept="image/*" onChange={handleLogoFile} style={{ display: 'none' }} />
             </label>
-            <button type="button" onClick={() => onMoveMainLogo(-15, 0)} style={{ padding: '4px 6px' }}>←</button>
-            <button type="button" onClick={() => onMoveMainLogo(15, 0)} style={{ padding: '4px 6px' }}>→</button>
-            <button type="button" onClick={() => onMoveMainLogo(0, -8)} style={{ padding: '4px 6px' }}>↑</button>
-            <button type="button" onClick={() => onMoveMainLogo(0, 8)} style={{ padding: '4px 6px' }}>↓</button>
-            {mainLogoUrl && <button type="button" onClick={onClearMainLogo} style={{ padding: '4px 6px', background: '#c0392b', color: '#fff', border: 'none', borderRadius: '4px' }}>✕</button>}
+            <button type="button" onClick={() => onMoveMainLogo(-15, 0)} style={{ padding: '4px 6px', cursor: 'pointer' }}>←</button>
+            <button type="button" onClick={() => onMoveMainLogo(15, 0)} style={{ padding: '4px 6px', cursor: 'pointer' }}>→</button>
+            <button type="button" onClick={() => onMoveMainLogo(0, -8)} style={{ padding: '4px 6px', cursor: 'pointer' }}>↑</button>
+            <button type="button" onClick={() => onMoveMainLogo(0, 8)} style={{ padding: '4px 6px', cursor: 'pointer' }}>↓</button>
+            {mainLogoUrl && <button type="button" onClick={onClearMainLogo} style={{ padding: '4px 6px', background: '#c0392b', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>✕</button>}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px' }}>
-            <button type="button" onClick={() => { onResizeMainLogo(-24, 0); setStatusNote('లోగో వెడల్పు తగ్గింది'); }} style={{ padding: '3px', fontSize: '10px' }}>W-</button>
-            <button type="button" onClick={() => { onResizeMainLogo(24, 0); setStatusNote('లోగో వెడల్పు పెరిగింది'); }} style={{ padding: '3px', fontSize: '10px' }}>W+</button>
-            <button type="button" onClick={() => { onResizeMainLogo(0, -10); setStatusNote('లోగో ఎత్తు తగ్గింది'); }} style={{ padding: '3px', fontSize: '10px' }}>H-</button>
-            <button type="button" onClick={() => { onResizeMainLogo(0, 10); setStatusNote('లోగో ఎత్తు పెరిగింది'); }} style={{ padding: '3px', fontSize: '10px' }}>H+</button>
+            <button type="button" onClick={() => { onResizeMainLogo(-24, 0); setStatusNote('లోగో వెడల్పు తగ్గింది'); }} style={{ padding: '3px', fontSize: '10px', cursor: 'pointer' }}>W-</button>
+            <button type="button" onClick={() => { onResizeMainLogo(24, 0); setStatusNote('లోగో వెడల్పు పెరిగింది'); }} style={{ padding: '3px', fontSize: '10px', cursor: 'pointer' }}>W+</button>
+            <button type="button" onClick={() => { onResizeMainLogo(0, -10); setStatusNote('లోగో ఎత్తు తగ్గింది'); }} style={{ padding: '3px', fontSize: '10px', cursor: 'pointer' }}>H-</button>
+            <button type="button" onClick={() => { onResizeMainLogo(0, 10); setStatusNote('లోగో ఎత్తు పెరిగింది'); }} style={{ padding: '3px', fontSize: '10px', cursor: 'pointer' }}>H+</button>
           </div>
 
           {typeof onAddMastheadSideSlot === 'function' && (
@@ -113,7 +121,7 @@ export function MasterPageSetupPanel({
         <select value={guideLineCount} onChange={(e) => { const n = Number(e.target.value) || 4; onGuideLineCountChange(n); onAddVerticalDividers(n); }} style={{ flex: 1, padding: '5px', background: '#111827', color: '#fff', border: '1px solid #7bed9f', borderRadius: '4px' }}>
           {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n} నిలువు గీతలు</option>)}
         </select>
-        <button type="button" onClick={onToggleGuideLines} style={{ padding: '5px 7px', border: 'none', borderRadius: '4px', background: showGuideLines ? '#2ed573' : '#576574', color: showGuideLines ? '#000' : '#fff', fontSize: '10px', fontWeight: 'bold' }}>
+        <button type="button" onClick={onToggleGuideLines} style={{ padding: '5px 7px', border: 'none', borderRadius: '4px', background: showGuideLines ? '#2ed573' : '#576574', color: showGuideLines ? '#000' : '#fff', fontSize: '10px', fontWeight: 'bold', cursor: 'pointer' }}>
           {showGuideLines ? 'ON' : 'OFF'}
         </button>
       </div>
@@ -121,35 +129,35 @@ export function MasterPageSetupPanel({
       {/* టాప్ & బాటమ్ బార్లు */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
         <div style={{ display: 'flex', gap: '4px' }}>
-          <button type="button" onClick={() => { onToggleHeaderBarEnabled(); setStatusNote('టాప్ బార్ అప్‌డేట్ అయింది'); }} style={{ flex: 1, padding: '4px', fontSize: '10px', background: headerBarEnabled ? '#1565c0' : '#37474f', color: '#fff', border: 'none', borderRadius: '4px' }}>టాప్ బార్: {headerBarEnabled ? 'ON' : 'OFF'}</button>
-          <button type="button" onClick={() => { onToggleFooterBarEnabled(); setStatusNote('బాటమ్ బార్ అప్‌డేట్ అయింది'); }} style={{ flex: 1, padding: '4px', fontSize: '10px', background: footerBarEnabled ? '#2e7d32' : '#37474f', color: '#fff', border: 'none', borderRadius: '4px' }}>బాటమ్ బార్: {footerBarEnabled ? 'ON' : 'OFF'}</button>
+          <button type="button" onClick={() => { onToggleHeaderBarEnabled(); setStatusNote('టాప్ బార్ అప్‌డేట్ అయింది'); }} style={{ flex: 1, padding: '4px', fontSize: '10px', background: headerBarEnabled ? '#1565c0' : '#37474f', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>టాప్ బార్: {headerBarEnabled ? 'ON' : 'OFF'}</button>
+          <button type="button" onClick={() => { onToggleFooterBarEnabled(); setStatusNote('బాటమ్ బార్ అప్‌డేట్ అయింది'); }} style={{ flex: 1, padding: '4px', fontSize: '10px', background: footerBarEnabled ? '#2e7d32' : '#37474f', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>బాటమ్ బార్: {footerBarEnabled ? 'ON' : 'OFF'}</button>
         </div>
-        <input type="text" value={paperMeta.headerText || ''} onChange={(e) => onUpdatePaperMeta({ headerText: e.target.value })} placeholder="పత్రిక పేరు   జనరల్ వార్తలు   తేదీ" style={{ padding: '5px', background: '#111827', color: '#fff', border: '1px solid #576574', borderRadius: '4px', fontSize: '10.5px' }} />
+        <input type="text" value={paperMeta?.headerText || ''} onChange={(e) => onUpdatePaperMeta({ headerText: e.target.value })} placeholder="పత్రిక పేరు   జనరల్ వార్తలు   తేదీ" style={{ padding: '5px', background: '#111827', color: '#fff', border: '1px solid #576574', borderRadius: '4px', fontSize: '10.5px' }} />
       </div>
 
       {/* వార్తల గ్రిడ్ ప్లేస్‌మెంట్ + మూవ్ + సైజ్ */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <button type="button" onClick={() => { onArmNewsGridPlacement(); setStatusNote('పేజీపై టచ్ చేసి గ్రిడ్ పెట్టండి'); }} style={{ padding: '6px', background: pendingGridPlacement ? '#f9ca24' : '#0288d1', color: pendingGridPlacement ? '#000' : '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', fontSize: '10.5px' }}>
+        <button type="button" onClick={() => { onArmNewsGridPlacement(); setStatusNote('పేజీపై టచ్ చేసి గ్రిడ్ పెట్టండి'); }} style={{ padding: '6px', background: pendingGridPlacement ? '#f9ca24' : '#0288d1', color: pendingGridPlacement ? '#000' : '#fff', border: 'none', borderRadius: '4px', fontWeight: 'bold', fontSize: '10.5px', cursor: 'pointer' }}>
           {pendingGridPlacement ? '✋ పేజీపై టచ్ చేయండి (ఆన్)' : '+ వార్తల గ్రిడ్'}
         </button>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px' }}>
-          <button type="button" disabled={!hasSelectedElement} onClick={() => onMoveSelectedElement(-16, 0)} style={{ padding: '4px', fontSize: '10px' }}>←</button>
-          <button type="button" disabled={!hasSelectedElement} onClick={() => onMoveSelectedElement(16, 0)} style={{ padding: '4px', fontSize: '10px' }}>→</button>
-          <button type="button" disabled={!hasSelectedElement} onClick={() => onMoveSelectedElement(0, -16)} style={{ padding: '4px', fontSize: '10px' }}>↑</button>
-          <button type="button" disabled={!hasSelectedElement} onClick={() => onMoveSelectedElement(0, 16)} style={{ padding: '4px', fontSize: '10px' }}>↓</button>
+          <button type="button" disabled={!hasSelectedElement} onClick={() => onMoveSelectedElement(-16, 0)} style={controlBtnStyle(hasSelectedElement)}>←</button>
+          <button type="button" disabled={!hasSelectedElement} onClick={() => onMoveSelectedElement(16, 0)} style={controlBtnStyle(hasSelectedElement)}>→</button>
+          <button type="button" disabled={!hasSelectedElement} onClick={() => onMoveSelectedElement(0, -16)} style={controlBtnStyle(hasSelectedElement)}>↑</button>
+          <button type="button" disabled={!hasSelectedElement} onClick={() => onMoveSelectedElement(0, 16)} style={controlBtnStyle(hasSelectedElement)}>↓</button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
-          <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(-12, 0)} style={{ padding: '4px', fontSize: '10px' }}>W -</button>
-          <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(12, 0)} style={{ padding: '4px', fontSize: '10px' }}>W +</button>
-          <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(0, -12)} style={{ padding: '4px', fontSize: '10px' }}>H -</button>
-          <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(0, 12)} style={{ padding: '4px', fontSize: '10px' }}>H +</button>
+          <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(-12, 0)} style={controlBtnStyle(hasSelectedElement)}>W -</button>
+          <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(12, 0)} style={controlBtnStyle(hasSelectedElement)}>W +</button>
+          <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(0, -12)} style={controlBtnStyle(hasSelectedElement)}>H -</button>
+          <button type="button" disabled={!hasSelectedElement} onClick={() => onResizeSelectedElement(0, 12)} style={controlBtnStyle(hasSelectedElement)}>H +</button>
         </div>
       </div>
 
-      <button type="button" onClick={() => { onSaveCurrentPageAndNext(); setStatusNote(`పేజీ ${currentPage} సేవ్ అయింది`); }} style={{ padding: '7px', background: '#00a8ff', color: '#000', border: 'none', borderRadius: '4px', fontWeight: 'bold', fontSize: '11px' }}>
+      <button type="button" onClick={() => { onSaveCurrentPageAndNext(); setStatusNote(`పేజీ ${currentPage} సేవ్ అయింది`); }} style={{ padding: '7px', background: '#00a8ff', color: '#000', border: 'none', borderRadius: '4px', fontWeight: 'bold', fontSize: '11px', cursor: 'pointer' }}>
         {currentPage < activeCount ? `💾 పేజీ ${currentPage} సేవ్ & నెక్స్ట్` : `💾 పేజీ ${currentPage} సేవ్`}
       </button>
-      <button type="button" onClick={onSaveFinalMasterDesign} style={{ padding: '8px', background: '#ff9f43', color: '#000', border: 'none', borderRadius: '4px', fontWeight: 'bold', fontSize: '11px' }}>
+      <button type="button" onClick={onSaveFinalMasterDesign} style={{ padding: '8px', background: '#ff9f43', color: '#000', border: 'none', borderRadius: '4px', fontWeight: 'bold', fontSize: '11px', cursor: 'pointer' }}>
         ✅ చివరగా సేవ్ డిజైన్
       </button>
       {statusNote && <div style={{ color: '#7bed9f', fontSize: '10px' }}>✔ {statusNote}</div>}
