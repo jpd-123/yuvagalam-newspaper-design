@@ -234,12 +234,13 @@ export const buildAutoTopStripElement = ({
   rawPaperWidth = 820,
   paperMeta = DEFAULT_PAPER_META
 }) => {
+  const safeStripY = Math.max(110, Number(stripY) || 110);
   return {
     id: 'auto_top_strip_' + pageNum,
     type: 'BAR',
     isAutoTopStrip: true,
     x: PAGE_MARGIN_X,
-    y: Number(pageNum) === 1 ? stripY : 16,
+    y: Number(pageNum) === 1 ? safeStripY : 16,
     width: Math.max(200, (Number(rawPaperWidth) || 820) - PAGE_MARGIN_X * 2),
     height: 26,
     bgColor: '#0d47a1',
