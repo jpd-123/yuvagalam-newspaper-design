@@ -190,3 +190,253 @@ export default function PageCanvas({
     window.addEventListener('SATHVIKA_APPLY_FORMAT', onFormat);
     return () => window.removeEventListener('SATHVIKA_APPLY_FORMAT', onFormat);
   }, [selectedElementId, editingId, onUpdateElement, canvasElements]);
+  const applyPhotoModelToGrid = (gridEl, modelId, targetPhotoId = null) => {
+    if (!gridEl || !onUpdateElement) return;
+    const photos = normalizeGridPhotos(gridEl);
+    const colW = Math.max(120, (gridEl.width || 240) - 16);
+    const isCircle = modelId === 'ROUND_FLOAT';
+    const isOval = modelId === 'OVAL_FLOAT';
+    const modelW = isCircle
+      ? Math.min(115, Math.floor(colW * 0.65))
+      : (modelId === 'RECT_TOP_CENTER' ? Math.min(180, Math.floor(colW * 0.85)) : Math.min(130, Math.floor(colW * 0.72)));
+    const modelH = isCircle ? modelW : (isOval ? Math.max(76, Math.round(modelW * 0.75)) : 105);
+    const modelAlign = modelId === 'RECT_TOP_LEFT' ? 'left' : (modelId === 'RECT_TOP_CENTER' ? 'center' : 'right');
+    const modelShape = isCircle ? 'ROUND' : (isOval ? 'OVAL' : 'RECT');
+
+    if (targetPhotoId && photos.some((p) => p.id === targetPhotoId)) {
+      const nextPhotos = photos.map((p) => (
+        p.id === targetPhotoId
+          ? { ...p, model: modelId, shape: modelShape, align: modelAlign, width: modelW, height: modelH }
+          : p
+      ));
+      onUpdateElement(gridEl.id, {
+        photos: nextPhotos,
+        activePhotoId: targetPhotoId,
+        activePhotoModel: modelId,
+        photoShape: modelShape,
+        photoAlign: modelAlign,
+        photoWidth: modelW,
+        photoHeight: modelH
+      });
+      return;
+    }
+
+    const newPhotoId = 'pg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+    const newPhoto = {
+      id: newPhotoId,
+      url: '',
+      src: '',
+      model: modelId,
+      shape: modelShape,
+      align: modelAlign,
+      width: modelW,
+      height: modelH,
+      x: modelAlign === 'right' ? Math.max(4, colW - modelW) : 4,
+      y: 4,
+      isActive: true
+    };
+    const nextPhotos = [...photos.map((p) => ({ ...p, isActive: false })), newPhoto];
+    onUpdateElement(gridEl.id, {
+      photos: nextPhotos,
+      activePhotoId: newPhotoId,
+      activePhotoModel: modelId,
+      photoShape: modelShape,
+      photoAlign: modelAlign,
+      photoWidth: modelW,
+      photoHeight: modelH
+    });
+  };
+
+  const handlePhotoSlotClick = (e, gridEl, photoId = null) => {
+    e.stopPropagation();
+    if (photoId) onUpdateElement?.(gridEl.id, { activePhotoId: photoId });
+    else onSelectElement?.(gridEl.id);
+    if (armedPhotoModel) {
+      applyPhotoModelToGrid(gridEl, armedPhotoModel, photoId);
+      setArmedPhotoModel(null);
+    }
+  };
+
+  useEffect(() => {
+    const onPhotoGridAction = (e) => {
+      const detail = e?.detail || {};
+      const { action, model, targetGridId, targetPhotoId } = detail;
+      if (!action) return;
+
+      if (action === 'ARM_PLACE' || action === 'SELECT_MODEL') {
+        setArmedPhotoModel(model || 'RECT_TOP_RIGHT');
+        return;
+      }
+
+      if (action === 'SWAP_MODEL') {
+        const gridId = targetGridId || selectedElementId;
+        const gridEl = canvasElements.find((el) => el.id === gridId);
+        if (gridEl) {
+          applyPhotoModelToGrid(gridEl, model || 'RECT_TOP_RIGHT', targetPhotoId || gridEl.activePhotoId || null);
+        }
+        setArmedPhotoModel(model || 'RECT_TOP_RIGHT');
+      }
+    };
+    window.addEventListener('SATHVIKA_PHOTO_GRID_ACTION', onPhotoGridAction);
+    return () => window.removeEventListener('SATHVIKA_PHOTO_GRID_ACTION', onPhotoGridAction);
+  }, [canvasElements, selectedElementId, onUpdateElement]);
+
+  const clampElementToPaper = (el) => {
+    if (!el) return el;
+    if (el.isGuideLine || el.isAutoTopStrip || el.isAutoBottomBar || el.isAutoMasthead) return el;
+    const minY = el.isMastheadSideSlot ? 10 : minGridTopY;
+    const safeX = Math.max(20, Math.min(innerRightLimit - 70, el.x || 20));
+    const maxW = isNewsGridType(el.type)
+      ? Math.min(innerRightLimit - safeX, Math.max(90, el.width || 160))
+      : Math.max(70, innerRightLimit - safeX);
+    const safeW = Math.min(el.width || 240, maxW);
+    const safeY = Math.max(minY, Math.min(pageMaxH - 24, el.y || minY));
+    const safeH = Math.min(el.height || 120, Math.max(28, pageMaxH - 12 - safeY));
+    return preserveNewsFields(el, { ...el, x: safeX, y: safeY, width: safeW, height: safeH });
+  };
+
+  const applyUpdateWithNeighborPush = (targetId, patch) => {
+    if (!onUpdateElement || !targetId) return;
+    onUpdateElement(targetId, patch);
+    if (patch && ('width' in patch || 'height' in patch)) {
+      const updatedList = canvasElements.map((el) => (el.id === targetId ? { ...el, ...patch } : el));
+      const pushedList = pushNeighborsOnResize(updatedList, targetId, { gutter: 10, rawPaperWidth: pageMaxW });
+      pushedList.forEach((nextEl) => {
+        const prevEl = canvasElements.find((e) => e.id === nextEl.id);
+        if (prevEl && nextEl.id !== targetId && (nextEl.x !== prevEl.x || nextEl.y !== prevEl.y)) {
+          onUpdateElement(nextEl.id, { x: nextEl.x, y: nextEl.y });
+        }
+      });
+    }
+  };
+
+  const armDragForElement = (id) => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    if (photoDragRef.current || isPhotoMoveActive) return;
+    if (!id || !canvasRef.current) {
+      setDraggingId(null);
+      dragSessionRef.current = null;
+      return;
+    }
+    const targetEl = canvasElements.find((el) => el.id === id);
+    if (!targetEl) return;
+    const pt = window.__lastPointerClient || { x: 0, y: 0 };
+    const rect = canvasRef.current.getBoundingClientRect();
+    const pointerX = (pt.x - rect.left) / safeScale;
+    const pointerY = (pt.y - rect.top) / safeScale;
+    dragSessionRef.current = {
+      id,
+      startedAt: Date.now(),
+      startClientX: pt.x,
+      startClientY: pt.y,
+      offsetX: Math.max(0, pointerX - (targetEl.x || 20)),
+      offsetY: Math.max(0, pointerY - (targetEl.y || 20)),
+      holdReady: false,
+      dragActive: false
+    };
+    holdTimerRef.current = setTimeout(() => {
+      if (dragSessionRef.current?.id === id) dragSessionRef.current.holdReady = true;
+      holdTimerRef.current = null;
+    }, HOLD_DELAY_MS);
+  };
+
+  const updateElementPositionOrSize = (clientX, clientY) => {
+    recordPointer(clientX, clientY);
+    if (!canvasRef.current || activeTool === 'TEXT' || selectedShape) return;
+
+    if (photoDragRef.current && onUpdateElement) {
+      const pd = photoDragRef.current;
+      const gridEl = canvasElements.find((el) => el.id === pd.gridId);
+      if (!gridEl) return;
+      const dx = (clientX - pd.startX) / safeScale;
+      const dy = (clientY - pd.startY) / safeScale;
+      const photos = normalizeGridPhotos(gridEl);
+      const nextPhotos = photos.map((p) => {
+        if (p.id !== pd.photoId) return p;
+        const nextX = Math.max(2, Math.min((gridEl.width || 240) - (p.width || 115) - 2, Math.round(pd.origX + dx)));
+        const nextAlign = nextX > ((gridEl.width || 240) / 2) ? 'right' : 'left';
+        return {
+          ...p,
+          x: nextX,
+          y: Math.max(24, Math.min((gridEl.height || 200) - (p.height || 115) - 2, Math.round(pd.origY + dy))),
+          align: nextAlign
+        };
+      });
+      const cur = nextPhotos.find((p) => p.id === pd.photoId);
+      onUpdateElement(pd.gridId, {
+        photos: nextPhotos,
+        activePhotoId: pd.photoId,
+        photoX: cur?.x,
+        photoY: cur?.y,
+        textWrapTopOffset: (cur?.height || 115) + 8
+      });
+      return;
+    }
+
+    if (dragSessionRef.current && !resizingId) {
+      const sess = dragSessionRef.current;
+      const movedPx = Math.hypot(clientX - sess.startClientX, clientY - sess.startClientY);
+      if (!sess.holdReady && movedPx > 14 && (Date.now() - sess.startedAt) < HOLD_DELAY_MS) {
+        clearDragSession();
+        setDraggingId(null);
+        return;
+      }
+      if (sess.holdReady && !sess.dragActive && movedPx >= DRAG_START_THRESHOLD_PX) {
+        sess.dragActive = true;
+        setDraggingId(sess.id);
+        setDragOffset({ x: sess.offsetX, y: sess.offsetY });
+      }
+      if (sess.dragActive) {
+        const rect = canvasRef.current.getBoundingClientRect();
+        const pointerX = (clientX - rect.left) / safeScale;
+        const pointerY = (clientY - rect.top) / safeScale;
+        const targetEl = canvasElements.find((el) => el.id === sess.id);
+        const minY = targetEl?.isMastheadSideSlot ? 10 : minGridTopY;
+        const elW = Math.min(targetEl?.width || 120, innerRightLimit - 20);
+        const elH = targetEl?.height || 60;
+        const newX = Math.max(20, Math.min(innerRightLimit - elW, pointerX - sess.offsetX));
+        const newY = Math.max(minY, Math.min(pageMaxH - elH - 20, pointerY - sess.offsetY));
+        onUpdateElement?.(sess.id, { x: newX, y: newY, width: elW });
+      }
+      return;
+    }
+
+    if (resizingId) {
+      const rect = canvasRef.current.getBoundingClientRect();
+      const pointerX = (clientX - rect.left) / safeScale;
+      const pointerY = (clientY - rect.top) / safeScale;
+      const targetEl = canvasElements.find((el) => el.id === resizingId);
+      if (!targetEl) return;
+      const parentGrid = (targetEl.type === 'HEADLINE' || targetEl.type === 'SUB_HEADLINE')
+        ? canvasElements.find((g) => isNewsGridType(g.type) && (g.id === targetEl.parentRectId || Math.abs(g.x - targetEl.x) < 25))
+        : null;
+      const maxW = parentGrid ? Math.min(parentGrid.width, innerRightLimit - targetEl.x) : Math.max(70, innerRightLimit - targetEl.x);
+      const newWidth = Math.max(70, Math.min(maxW, pointerX - targetEl.x));
+      const newHeight = Math.max(28, Math.min(Math.max(30, pageMaxH - 24 - targetEl.y), pointerY - targetEl.y));
+      if (targetEl.type === 'CIRCLE_PHOTO' || targetEl.type === 'CIRCLE') {
+        const size = Math.max(60, Math.min(newWidth, newHeight, maxW, Math.max(30, pageMaxH - 24 - targetEl.y)));
+        applyUpdateWithNeighborPush(resizingId, { width: size, height: size });
+      } else {
+        applyUpdateWithNeighborPush(resizingId, { width: newWidth, height: newHeight });
+      }
+    }
+  };
+
+  const handleMouseMove = (e) => updateElementPositionOrSize(e.clientX, e.clientY);
+  const handleTouchMove = (e) => {
+    if (e.touches && e.touches.length > 1) {
+      stopDragOrResize();
+      return;
+    }
+    const touch = e.touches?.[0];
+    if (touch) updateElementPositionOrSize(touch.clientX, touch.clientY);
+  };
+  const stopDragOrResize = () => {
+    clearDragSession();
+    setDraggingId(null);
+    setResizingId(null);
+  };
+  
