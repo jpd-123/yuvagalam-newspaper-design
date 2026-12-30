@@ -149,3 +149,205 @@ export function LeftToolPanel({
   useEffect(() => () => {
     if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
   }, []);
+  const rawPhotos = selectedElement ? normalizeGridPhotos(selectedElement) : [];
+  const photos = Array.isArray(rawPhotos) ? rawPhotos : [];
+  const activePhoto =
+    photos.find((p) => p.id === selectedElement?.activePhotoId) ||
+    photos[photos.length - 1] ||
+    null;
+
+  const isAutoFit = headlineFitState
+    ? headlineFitState.autoFitHeadline !== false
+    : selectedElement?.autoFitHeadline !== false;
+  const isTwoLines = headlineFitState
+    ? headlineFitState.headlineLines === 2
+    : selectedElement?.headlineLines === 2;
+  const currentHeadlinePt =
+    headlineFitState?.headlinePt || selectedElement?.headlineStyle?.fontSize || '';
+
+  const dispatchPhotoGridAction = (action, modelId = activePhotoModel) => {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new CustomEvent('SATHVIKA_PHOTO_GRID_ACTION', {
+      detail: {
+        action,
+        model: modelId,
+        targetGridId: selectedElement?.id || null,
+        targetPhotoId: activePhoto?.id || null
+      }
+    }));
+  };
+
+  const armPhotoGridMode = () => {
+    setPhotoMoveArmed(false);
+    setPhotoGridArmed(true);
+    setPhotoMoveHint('వార్త గ్రిడ్‌పై టచ్ చేయండి — ఎంచుకున్న మోడల్ ఫోటో గ్రిడ్ పడుతుంది');
+    dispatchPhotoGridAction('ARM_PLACE', activePhotoModel);
+  };
+
+  const handleSelectOrSwapPhotoModel = (modelId) => {
+    setActivePhotoModel(modelId);
+    const meta = getPhotoModelMeta(modelId);
+    if (activePhoto && selectedElement) {
+      const nextPhotos = photos.map((p) =>
+        p.id === activePhoto.id
+          ? { ...p, model: modelId, shape: meta.shape, align: meta.align }
+          : p
+      );
+      onUpdateSelectedElement({
+        photos: nextPhotos,
+        activePhotoModel: modelId,
+        photoShape: meta.shape,
+        photoAlign: meta.align
+      });
+      dispatchPhotoGridAction('SWAP_MODEL', modelId);
+      setPhotoMoveHint('ఎంచుకున్న ఫోటో మోడల్ మారింది');
+    } else {
+      setPhotoGridArmed(true);
+      dispatchPhotoGridAction('SELECT_MODEL', modelId);
+      setPhotoMoveHint('ఇప్పుడు వార్త గ్రిడ్‌పై టచ్ చేసి ఫోటో గ్రిడ్ పెట్టండి');
+    }
+  };
+
+  const emitGridContentPatch = (patch) => {
+    if (!isGridSelected || !selectedElement) return;
+    const nextPatch = buildGridContentPatch(selectedElement, patch, {
+      headline,
+      subHeadlines,
+      dateLine,
+      bodyText
+    });
+    const mergedDateAndBody = [nextPatch.dateLine, nextPatch.text].filter(Boolean).join(' — ');
+    onUpdateSelectedElement({
+      ...nextPatch,
+      dateLineInline: true,
+      bodyWithDate: mergedDateAndBody,
+      color: '#000000'
+    });
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('SATHVIKA_QUICK_NEWS_PLACE', {
+        detail: {
+          targetGridId: selectedElement.id,
+          headline: nextPatch.headline,
+          subHeadlines: nextPatch.subHeadlines,
+          dateLine: nextPatch.dateLine,
+          bodyText: nextPatch.text,
+          gridType: nextPatch.type || selectedElement.type,
+          fontColor: '#000000'
+        }
+      }));
+    }
+  };
+
+  const applyBulletToSub = (bullet) => {
+    const lines = String(subHeadlines || '').split('\n').filter((l) => l.trim().length > 0);
+    const baseLines = lines.length ? lines : ['సబ్ హెడ్ లైన్'];
+    const nextSub = baseLines
+      .map((line) => `${bullet} ${line.replace(/^[•▸▪❖—★]\s*/, '').trim()}`)
+      .join('\n');
+    setSubHeadlines(nextSub);
+    emitGridContentPatch({ subHeadlines: nextSub });
+  };
+
+  const handlePhotoFileChange = (e) => {
+    const file = e.target?.files?.[0];
+    if (e.target) e.target.value = '';
+    if (!file || !selectedElement) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const url = String(ev.target?.result || '');
+      if (!url) return;
+      const basePatch = buildPhotoUploadPatch(selectedElement, url);
+      const colW = Math.max(120, selectedElement.width || 220);
+      const photoW = Math.min(colW - 8, basePatch.photoWidth || 160);
+      const photoH = Math.max(76, Math.min(135, basePatch.photoHeight || 105));
+      onUpdateSelectedElement({
+        ...basePatch,
+        type: 'L_SHAPE_OPPOSITE',
+        textFlowMode: 'L_OPPOSITE_WRAP',
+        photoX: 4,
+        photoY: 4,
+        photoWidth: photoW,
+        photoHeight: photoH,
+        textWrapTopOffset: photoH + 8,
+        color: '#000000'
+      });
+    };
+    reader.onerror = () => setPhotoMoveHint('ఫోటో లోడ్ కాలేదు');
+    reader.readAsDataURL(file);
+  };
+
+  const updateActivePhoto = (patch) => {
+    if (!selectedElement || !activePhoto) return;
+    const nextPhotos = photos.map((p) => (p.id === activePhoto.id ? { ...p, ...patch } : p));
+    const cur = nextPhotos.find((p) => p.id === activePhoto.id) || activePhoto;
+    onUpdateSelectedElement({
+      photos: nextPhotos,
+      activePhotoId: cur.id,
+      photoUrl: cur.url,
+      photoShape: cur.shape,
+      photoWidth: cur.width,
+      photoHeight: cur.height,
+      photoX: cur.x,
+      photoY: cur.y,
+      textWrapTopOffset: (cur.height || 100) + 8
+    });
+  };
+
+  const deleteActivePhoto = () => {
+    if (!selectedElement || !activePhoto) return;
+    const remaining = photos.filter((p) => p.id !== activePhoto.id);
+    const nextCur = remaining[remaining.length - 1] || null;
+    onUpdateSelectedElement({
+      photos: remaining,
+      activePhotoId: nextCur?.id || '',
+      photoUrl: nextCur?.url || '',
+      photoShape: nextCur?.shape || 'RECT',
+      photoWidth: nextCur?.width || 140,
+      photoHeight: nextCur?.height || 100,
+      photoX: nextCur?.x ?? 4,
+      photoY: nextCur?.y ?? 4,
+      textWrapTopOffset: 0
+    });
+  };
+
+  const startPhotoLongPress = () => {
+    if (!selectedElement) return;
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    setPhotoMoveHint('ఒత్తి పడుతున్నారు...');
+    longPressTimerRef.current = setTimeout(() => {
+      setPhotoMoveArmed(true);
+      onSelectTool?.('PHOTO_MOVE');
+      if (activePhoto) onUpdateSelectedElement({ activePhotoId: activePhoto.id, photoMoveMode: true });
+      setPhotoMoveHint('ఫోటో మూవ్ సెలెక్ట్ అయింది — పేజీలో ఫోటో లాగండి');
+    }, 320);
+  };
+
+  const cancelPhotoLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    if (!photoMoveArmed) setPhotoMoveHint('');
+  };
+
+  const triggerFitAction = (action) => {
+    if (!isGridSelected || !selectedElement) return;
+    if (typeof onHeadlineFitAction === 'function' && (headlineFitState?.id || selectedElement.id)) {
+      onHeadlineFitAction(action);
+      return;
+    }
+    const hlStyle = selectedElement.headlineStyle || {};
+    const curPt = Number(hlStyle.fontSize) || 24;
+    if (action === 'AUTO') onUpdateSelectedElement({ autoFitHeadline: true });
+    else if (action === 'PLUS') {
+      onUpdateSelectedElement({ autoFitHeadline: false, headlineStyle: { ...hlStyle, fontSize: curPt + 2 } });
+    } else if (action === 'MINUS') {
+      onUpdateSelectedElement({
+        autoFitHeadline: false,
+        headlineStyle: { ...hlStyle, fontSize: Math.max(10, curPt - 2) }
+      });
+    } else if (action === 'TOGGLE_LINES') {
+      onUpdateSelectedElement({ headlineLines: selectedElement.headlineLines === 2 ? 1 : 2 });
+    }
+  };
+  
