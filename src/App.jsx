@@ -72,3 +72,82 @@ class PanelErrorBoundary extends React.Component {
 function PanelGuard({ label, children }) {
   return <PanelErrorBoundary label={label}>{children}</PanelErrorBoundary>;
 }
+function NewspaperStudioApp() {
+  const initialState = useMemo(() => loadInitialStudioState(), []);
+  const pageRef = useRef(null);
+  const importFileInputRef = useRef(null);
+  const isInitialMountRef = useRef(true);
+  const lastAppliedMasterIdRef = useRef(null);
+  const restoringMasterRef = useRef(false);
+
+  const [activeMode, setActiveMode] = useState(initialState.activeMode || 'MASTER');
+  const [topTabMode, setTopTabMode] = useState(initialState.topTabMode || 'white-paper');
+  const [paperSize, setPaperSize] = useState(initialState.paperSize || 'బ్రాడ్ షీట్');
+  const [pageCount, setPageCount] = useState(initialState.pageCount || 4);
+  const [currentPage, setCurrentPage] = useState(initialState.currentPage || 1);
+  const [selectedFont, setSelectedFont] = useState(initialState.selectedFont || 'Gidugu');
+  const [fontSize, setFontSize] = useState(initialState.fontSize || 9.5);
+  const [bgColor, setBgColor] = useState(initialState.bgColor || '#ffffff');
+  const [textColor, setTextColor] = useState(initialState.textColor || '#000000');
+  const [activeTool, setActiveTool] = useState('POINTER');
+  const [selectedShape, setSelectedShape] = useState(null);
+  const [activeField, setActiveField] = useState('H');
+  const [selectedElementId, setSelectedElementId] = useState(null);
+  const [showPdfModal, setShowPdfModal] = useState(false);
+  const [showMasterSetupPanel, setShowMasterSetupPanel] = useState(initialState.showMasterSetupPanel ?? true);
+  const [showSavedMastersPanel, setShowSavedMastersPanel] = useState(false);
+  const [showMobileUploadModal, setShowMobileUploadModal] = useState(false);
+  const [mobilePanel, setMobilePanel] = useState('CANVAS');
+  const [scrollFocusMode, setScrollFocusMode] = useState(false);
+  const [zoomBoost, setZoomBoost] = useState(0);
+  const [viewportWidth, setViewportWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1024));
+
+  const logoEnabled = true;
+  const [mainLogoUrl, setMainLogoUrl] = useState('');
+  const [logoX, setLogoX] = useState(initialState.logoX ?? 190);
+  const [logoY, setLogoY] = useState(initialState.logoY ?? 12);
+  const [logoW, setLogoW] = useState(initialState.logoW ?? 420);
+  const [logoH, setLogoH] = useState(initialState.logoH ?? 76);
+  const [stripY, setStripY] = useState(initialState.stripY ?? 110);
+  const [headerBarEnabled, setHeaderBarEnabled] = useState(initialState.headerBarEnabled ?? true);
+  const [footerBarEnabled, setFooterBarEnabled] = useState(initialState.footerBarEnabled ?? true);
+  const [guideLineCount, setGuideLineCount] = useState(initialState.guideLineCount ?? 5);
+  const [showGuideLines, setShowGuideLines] = useState(initialState.showGuideLines ?? true);
+  const [pendingGridPlacement, setPendingGridPlacement] = useState(false);
+  const [paperMeta, setPaperMeta] = useState(initialState.paperMeta || DEFAULT_PAPER_META);
+  const [lockSettings, setLockSettings] = useState(initialState.lockSettings || DEFAULT_LOCK_SETTINGS);
+  const [savedPagesMap, setSavedPagesMap] = useState({});
+  const [savedMasters, setSavedMasters] = useState(initialState.savedMasters || []);
+  const [activeMasterId, setActiveMasterId] = useState(null);
+  const [clippingDraft, setClippingDraft] = useState(null);
+  const [pagesElements, setPagesElements] = useState(() => createDefaultPagesElements(initialState.pageCount || 4));
+
+  const isMobileView = viewportWidth < 768;
+  const isSetupFocusView = isMobileView && showMasterSetupPanel && activeMode === 'MASTER';
+  const dimensions = PAPER_DIMENSIONS[paperSize] || PAPER_DIMENSIONS['బ్రాడ్ షీట్'];
+  const rawPaperWidth = parseInt(dimensions.width, 10) || 820;
+  const rawPaperHeight = parseInt(dimensions.minHeight, 10) || 1160;
+  const paperDisplayName = paperSize === 'బ్రాడ్ షీట్' ? 'బ్రాడ్ షీట్' : paperSize;
+  const totalPages = Math.max(pageCount, Object.keys(pagesElements).length || 1, currentPage);
+
+  useEffect(() => {
+    const onResize = () => setViewportWidth(typeof window !== 'undefined' ? window.innerWidth : 1024);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    if (isInitialMountRef.current) { isInitialMountRef.current = false; return; }
+    persistStudioState({
+      activeMode, topTabMode, paperSize, pageCount, currentPage, selectedFont, fontSize, bgColor, textColor,
+      showMasterSetupPanel, logoEnabled, mainLogoUrl, logoX, logoY, logoW, logoH, stripY, headerBarEnabled,
+      footerBarEnabled, guideLineCount, showGuideLines, paperMeta, lockSettings, savedPagesMap, savedMasters,
+      activeMasterId, pagesElements
+    });
+  }, [
+    activeMode, topTabMode, paperSize, pageCount, currentPage, selectedFont, fontSize, bgColor, textColor,
+    showMasterSetupPanel, logoEnabled, mainLogoUrl, logoX, logoY, logoW, logoH, stripY, headerBarEnabled,
+    footerBarEnabled, guideLineCount, showGuideLines, paperMeta, lockSettings, savedPagesMap, savedMasters,
+    activeMasterId, pagesElements
+  ]);
+  
