@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 
 export function MasterPageSetupPanel({
-  paperSize = 'BROADSHEET', onPageSizeChange = () => {},
+  paperSize = 'బ్రాడ్ షీట్', onPageSizeChange = () => {},
   pageCount = 1, onPageCountChange = () => {},
   currentPage = 1, totalPages = 1, onSelectPage = () => {},
-  savedPagesMap = {}, logoEnabled = true, onToggleLogoEnabled = () => {},
+  savedPagesMap = {},
   mainLogoUrl = '', onUploadMainLogo = () => {}, onClearMainLogo = () => {},
   onMoveMainLogo = () => {}, onAddMastheadSideSlot = () => {},
   paperMeta = {}, onUpdatePaperMeta = () => {},
@@ -21,6 +21,7 @@ export function MasterPageSetupPanel({
   const [slotSide, setSlotSide] = useState('LEFT');
   const activeCount = Math.max(1, Number(pageCount || totalPages) || 1);
   const savedCount = Object.values(savedPagesMap || {}).filter(Boolean).length;
+  const normalizedPaperSize = paperSize === 'BROADSHEET' ? 'బ్రాడ్ షీట్' : paperSize;
 
   const handleLogoFile = (e) => {
     const file = e.target.files?.[0];
@@ -57,8 +58,8 @@ export function MasterPageSetupPanel({
       </div>
       <div style={{ fontSize: '10px', color: '#80cbc4' }}>సేవ్ అయినవి: {savedCount}/{activeCount}</div>
 
-      <select value={paperSize} onChange={(e) => onPageSizeChange(e.target.value)} style={{ padding: '5px', background: '#111827', color: '#fff', border: '1px solid #576574', borderRadius: '4px' }}>
-        <option value="BROADSHEET">బ్రాడ్ షీట్</option>
+      <select value={normalizedPaperSize} onChange={(e) => onPageSizeChange(e.target.value)} style={{ padding: '5px', background: '#111827', color: '#fff', border: '1px solid #576574', borderRadius: '4px' }}>
+        <option value="బ్రాడ్ షీట్">బ్రాడ్ షీట్</option>
         <option value="A3 సైజ్">A3 సైజ్</option>
         <option value="జిల్లా టాబ్లెట్">జిల్లా టాబ్లెట్</option>
         <option value="మీడియం సైజ్">మీడియం సైజ్</option>
@@ -67,63 +68,54 @@ export function MasterPageSetupPanel({
         {[...Array(16)].map((_, i) => <option key={i + 1} value={i + 1}>{i + 1} పేజీలు</option>)}
       </select>
 
-      {/* లోగో: పేజీ 1లో మాత్రమే ON; సైజ్ +/- లేదు, స్థానం మాత్రమే */}
+      {/* లోగో: పేజీ 1లో ఎప్పుడూ యాక్టివ్; ON/OFF లేదు, స్థానం మాత్రమే */}
       {currentPage === 1 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <strong style={{ color: '#ffa502', fontSize: '10.5px' }}>లోగో (పేజీ 1)</strong>
-            <button type="button" onClick={onToggleLogoEnabled} style={{ padding: '2px 8px', borderRadius: '4px', border: 'none', background: logoEnabled ? '#2ed573' : '#576574', color: logoEnabled ? '#000' : '#fff', fontSize: '10px', fontWeight: 'bold', cursor: 'pointer' }}>
-              {logoEnabled ? 'ON' : 'OFF'}
-            </button>
+          <strong style={{ color: '#ffa502', fontSize: '10.5px' }}>లోగో (పేజీ 1)</strong>
+          <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+            <label style={{ padding: '4px 6px', background: '#1e90ff', color: '#fff', borderRadius: '4px', cursor: 'pointer', fontSize: '10px' }}>
+              అప్లోడ్ <input type="file" accept="image/*" onChange={handleLogoFile} style={{ display: 'none' }} />
+            </label>
+            <button type="button" onClick={() => onMoveMainLogo(-15, 0)} style={{ padding: '4px 6px' }}>←</button>
+            <button type="button" onClick={() => onMoveMainLogo(15, 0)} style={{ padding: '4px 6px' }}>→</button>
+            <button type="button" onClick={() => onMoveMainLogo(0, -8)} style={{ padding: '4px 6px' }}>↑</button>
+            <button type="button" onClick={() => onMoveMainLogo(0, 8)} style={{ padding: '4px 6px' }}>↓</button>
+            {mainLogoUrl && <button type="button" onClick={onClearMainLogo} style={{ padding: '4px 6px', background: '#c0392b', color: '#fff', border: 'none', borderRadius: '4px' }}>✕</button>}
           </div>
-          {logoEnabled && (
-            <>
-              <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                <label style={{ padding: '4px 6px', background: '#1e90ff', color: '#fff', borderRadius: '4px', cursor: 'pointer', fontSize: '10px' }}>
-                  అప్లోడ్ <input type="file" accept="image/*" onChange={handleLogoFile} style={{ display: 'none' }} />
-                </label>
-                <button type="button" onClick={() => onMoveMainLogo(-15, 0)} style={{ padding: '4px 6px' }}>←</button>
-                <button type="button" onClick={() => onMoveMainLogo(15, 0)} style={{ padding: '4px 6px' }}>→</button>
-                <button type="button" onClick={() => onMoveMainLogo(0, -8)} style={{ padding: '4px 6px' }}>↑</button>
-                <button type="button" onClick={() => onMoveMainLogo(0, 8)} style={{ padding: '4px 6px' }}>↓</button>
-                {mainLogoUrl && <button type="button" onClick={onClearMainLogo} style={{ padding: '4px 6px', background: '#c0392b', color: '#fff', border: 'none', borderRadius: '4px' }}>✕</button>}
-              </div>
 
-              {typeof onAddMastheadSideSlot === 'function' && (
-                <div style={{ marginTop: '6px', padding: '6px', background: '#263238', borderRadius: '4px', border: '1px solid #455a64' }}>
-                  <div style={{ fontSize: '10.5px', color: '#ffcc80', fontWeight: 'bold', marginBottom: '4px' }}>
-                    లోగో పక్కన స్లాట్ (ఎడమ / కుడి)
-                  </div>
-                  <div style={{ display: 'flex', gap: '4px', marginBottom: '4px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setSlotSide('LEFT')}
-                      style={{ flex: 1, fontSize: '10px', padding: '3px', borderRadius: '3px', border: 'none', cursor: 'pointer', background: slotSide === 'LEFT' ? '#1565c0' : '#37474f', color: '#fff', fontWeight: 'bold' }}
-                    >
-                      ఎడమ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSlotSide('RIGHT')}
-                      style={{ flex: 1, fontSize: '10px', padding: '3px', borderRadius: '3px', border: 'none', cursor: 'pointer', background: slotSide === 'RIGHT' ? '#1565c0' : '#37474f', color: '#fff', fontWeight: 'bold' }}
-                    >
-                      కుడి
-                    </button>
-                  </div>
-                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                    <button type="button" onClick={() => { onAddMastheadSideSlot(slotSide, 'IMAGE'); setStatusNote(`${slotSide === 'LEFT' ? 'ఎడమ' : 'కుడి'}వైపు ఇమేజ్ స్లాట్ చేరింది`); }} style={{ fontSize: '10px', padding: '4px 6px', borderRadius: '4px', border: 'none', cursor: 'pointer' }}>
-                      🖼 ఇమేజ్
-                    </button>
-                    <button type="button" onClick={() => { onAddMastheadSideSlot(slotSide, 'NEWS'); setStatusNote(`${slotSide === 'LEFT' ? 'ఎడమ' : 'కుడి'}వైపు చిన్న వార్త స్లాట్ చేరింది`); }} style={{ fontSize: '10px', padding: '4px 6px', borderRadius: '4px', border: 'none', cursor: 'pointer' }}>
-                      📰 చిన్న వార్త
-                    </button>
-                    <button type="button" onClick={() => { onAddMastheadSideSlot(slotSide, 'REPORTERS_AD'); setStatusNote(`${slotSide === 'LEFT' ? 'ఎడమ' : 'కుడి'}వైపు విలేకరులు కావలెను యాడ్ చేరింది`); }} style={{ fontSize: '10px', padding: '4px 6px', background: '#b71c1c', color: '#fff', borderRadius: '4px', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}>
-                      📢 విలేకరులు కావలెను
-                    </button>
-                  </div>
-                </div>
-              )}
-            </>
+          {typeof onAddMastheadSideSlot === 'function' && (
+            <div style={{ marginTop: '6px', padding: '6px', background: '#263238', borderRadius: '4px', border: '1px solid #455a64' }}>
+              <div style={{ fontSize: '10.5px', color: '#ffcc80', fontWeight: 'bold', marginBottom: '4px' }}>
+                లోగో పక్కన స్లాట్ (ఎడమ / కుడి)
+              </div>
+              <div style={{ display: 'flex', gap: '4px', marginBottom: '4px' }}>
+                <button
+                  type="button"
+                  onClick={() => setSlotSide('LEFT')}
+                  style={{ flex: 1, fontSize: '10px', padding: '3px', borderRadius: '3px', border: 'none', cursor: 'pointer', background: slotSide === 'LEFT' ? '#1565c0' : '#37474f', color: '#fff', fontWeight: 'bold' }}
+                >
+                  ఎడమ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSlotSide('RIGHT')}
+                  style={{ flex: 1, fontSize: '10px', padding: '3px', borderRadius: '3px', border: 'none', cursor: 'pointer', background: slotSide === 'RIGHT' ? '#1565c0' : '#37474f', color: '#fff', fontWeight: 'bold' }}
+                >
+                  కుడి
+                </button>
+              </div>
+              <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                <button type="button" onClick={() => { onAddMastheadSideSlot(slotSide, 'IMAGE'); setStatusNote(`${slotSide === 'LEFT' ? 'ఎడమ' : 'కుడి'}వైపు ఇమేజ్ స్లాట్ చేరింది`); }} style={{ fontSize: '10px', padding: '4px 6px', borderRadius: '4px', border: 'none', cursor: 'pointer' }}>
+                  🖼 ఇమేజ్
+                </button>
+                <button type="button" onClick={() => { onAddMastheadSideSlot(slotSide, 'NEWS'); setStatusNote(`${slotSide === 'LEFT' ? 'ఎడమ' : 'కుడి'}వైపు చిన్న వార్త స్లాట్ చేరింది`); }} style={{ fontSize: '10px', padding: '4px 6px', borderRadius: '4px', border: 'none', cursor: 'pointer' }}>
+                  📰 చిన్న వార్త
+                </button>
+                <button type="button" onClick={() => { onAddMastheadSideSlot(slotSide, 'REPORTERS_AD'); setStatusNote(`${slotSide === 'LEFT' ? 'ఎడమ' : 'కుడి'}వైపు విలేకరులు కావలెను యాడ్ చేరింది`); }} style={{ fontSize: '10px', padding: '4px 6px', background: '#b71c1c', color: '#fff', borderRadius: '4px', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}>
+                  📢 విలేకరులు కావలెను
+                </button>
+              </div>
+            </div>
           )}
         </div>
       )}
