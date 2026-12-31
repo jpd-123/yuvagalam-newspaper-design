@@ -311,3 +311,72 @@ export default function App() {
     />
   );
   
+  return (
+    <PanelErrorBoundary label="మెయిన్ యాప్">
+      <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh', background: '#1e1e1e' }}>
+        <input ref={importRef} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={handleImportFile} />
+        {!isSetupFocusView && (
+          <TopPanel
+            activeMode={state.topTabMode} savedLayoutsCount={state.savedMasters.length} isMobileView={isMobileView}
+            onExportJSON={handleExportJSON} onImportJSON={() => importRef.current?.click()} renderMobileRightPanelContent={renderStylePanel}
+            onSelectMode={(m) => {
+              patch({ topTabMode: m, showSavedMastersPanel: m === 'saved-masters', showMobileUploadModal: m === 'mobile-upload', showMasterSetupPanel: m === 'master-design', activeMode: m === 'master-design' ? 'MASTER' : state.activeMode });
+              if (m === 'master-design') resetStudioEngine();
+            }}
+          />
+        )}
+        <div style={{ background: '#1c1c1c', color: '#ddd', padding: '6px 10px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', fontSize: '11px' }}>
+          <span>పేపర్: <strong>{state.paperSize}</strong> | పేజీ <strong>{state.currentPage}</strong>/{totalPages}</span>
+          <button type="button" onClick={resetStudioEngine} style={{ background: '#6d1b1b', color: '#fff', border: '1px solid #ef9a9a', borderRadius: '3px', padding: '2px 7px' }}>రీసెట్</button>
+          <button type="button" onClick={() => patch((p) => ({ showMasterSetupPanel: !p.showMasterSetupPanel }))}>📐 పేజీ సెటప్</button>
+          <button type="button" onClick={() => patch((p) => ({ zoomBoost: Math.max(-0.5, +(p.zoomBoost - 0.15).toFixed(2)) }))}>-</button>
+          <span>{Math.round(effectiveScale * 100)}%</span>
+          <button type="button" onClick={() => patch((p) => ({ zoomBoost: Math.min(2, +(p.zoomBoost + 0.15).toFixed(2)) }))}>+</button>
+          {[...Array(totalPages)].map((_, i) => (
+            <button key={i + 1} type="button" onClick={() => patch({ currentPage: i + 1, selectedElementId: null })} style={{ background: state.currentPage === i + 1 ? '#1976d2' : '#2c2c2c', color: '#fff' }}>పేజీ {i + 1}</button>
+          ))}
+          <button type="button" onClick={() => { const n = totalPages + 1; patch((p) => ({ pageCount: n, currentPage: n, pagesElements: { ...p.pagesElements, [n]: rebuildPage([], n, p) } })); }}>+ యాడ్ పేజీ</button>
+        </div>
+        {state.showSavedMastersPanel && (
+          <div style={{ background: '#263238', color: '#fff', padding: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {state.savedMasters.map((m) => (
+              <button key={m.id} type="button" onClick={() => handleSelectMaster(m)}>{m.name}</button>
+            ))}
+          </div>
+        )}
+        {state.showMobileUploadModal && <MobileToolbar onUploadClick={() => patch({ showMobileUploadModal: false })} />}
+        <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+          {state.showMasterSetupPanel && state.activeMode !== 'DAILY' && (
+            <div style={{ width: isMobileView ? '156px' : '270px', overflowY: 'auto' }}>
+              <MasterPageSetupPanel
+                paperSize={state.paperSize} onPageSizeChange={(s) => patch({ paperSize: s === 'BROADSHEET' ? 'బ్రాడ్ షీట్' : s })}
+                pageCount={state.pageCount} onPageCountChange={(c) => patch({ pageCount: c })} currentPage={state.currentPage} totalPages={totalPages}
+                onSelectPage={(p) => patch({ currentPage: p, selectedElementId: null })} savedPagesMap={state.savedPagesMap}
+                mainLogoUrl={state.mainLogoUrl} onUploadMainLogo={(u) => { patch({ mainLogoUrl: u || '' }); updatePageElements(1, (els) => rebuildPage(els, 1, { ...state, mainLogoUrl: u || '' }, { mainLogoUrl: u || '' })); }}
+                onClearMainLogo={() => patch({ mainLogoUrl: '' })} paperMeta={state.paperMeta} onUpdatePaperMeta={(m) => patch((p) => ({ paperMeta: { ...p.paperMeta, ...m } }))}
+                headerBarEnabled={state.headerBarEnabled} onToggleHeaderBarEnabled={() => patch((p) => ({ headerBarEnabled: !p.headerBarEnabled }))}
+                footerBarEnabled={state.footerBarEnabled} onToggleFooterBarEnabled={() => patch((p) => ({ footerBarEnabled: !p.footerBarEnabled }))}
+                onAddVerticalDividers={(n) => { const c = Math.max(1, Math.min(8, Number(n) || 5)); patch({ guideLineCount: c, showGuideLines: true }); updatePageElements(state.currentPage, (els) => [...els.filter((e) => !e.isGuideLine), ...buildVerticalDividerElements(c, rawPaperWidth, rawPaperHeight, state.stripY + 26)]); }}
+                guideLineCount={state.guideLineCount} onGuideLineCountChange={(c) => patch({ guideLineCount: c })} showGuideLines={state.showGuideLines}
+                onToggleGuideLines={() => patch((p) => ({ showGuideLines: !p.showGuideLines }))} pendingGridPlacement={state.pendingGridPlacement}
+                onArmNewsGridPlacement={() => patch({ selectedShape: null, activeTool: 'POINTER', pendingGridPlacement: true })}
+                hasSelectedElement={Boolean(selectedElement)} onDeleteSelectedElement={() => selectedElement && deleteEl(selectedElement.id)}
+                onSaveCurrentPageAndNext={() => patch((p) => ({ savedPagesMap: { ...p.savedPagesMap, [p.currentPage]: currentElements }, currentPage: p.currentPage < totalPages ? p.currentPage + 1 : 1 }))}
+                onSaveFinalMasterDesign={handleSaveMaster} selectedShape={state.selectedShape} onSelectShape={(s) => patch({ selectedShape: s, activeTool: s ? 'SHAPE' : 'POINTER' })}
+                onClose={() => patch({ showMasterSetupPanel: false, pendingGridPlacement: false })} compact={isMobileView}
+              />
+            </div>
+          )}
+          {!state.showMasterSetupPanel && (!isMobileView || state.mobilePanel === 'TOOLS') && (
+            <LeftToolPanel
+              isMobileView={isMobileView} activeTool={state.activeTool} selectedShape={state.selectedShape} selectedElement={selectedElement}
+              activeField={state.activeField} onSelectField={(f) => patch({ activeField: f })} totalPages={totalPages} savedLayoutsCount={state.savedMasters.length}
+              lockSettings={state.lockSettings} onToggleLockSetting={(k) => patch((p) => ({ lockSettings: { ...p.lockSettings, [k]: !p.lockSettings[k] } }))}
+              onAddPage={() => { const n = totalPages + 1; patch((p) => ({ pageCount: n, currentPage: n })); }}
+              onOpenSavedMasters={() => patch({ showMasterSetupPanel: false, showSavedMastersPanel: true })} onOpenPdfModal={() => patch({ showPdfModal: true })}
+              onSelectTool={(t) => patch({ activeTool: t })} onSelectShape={(s) => patch({ selectedShape: s })} onClearSelection={() => patch({ selectedElementId: null })}
+              onUpdateSelectedElement={(p) => selectedElement && updateEl(selectedElement.id, p)}
+              headlineFitState={headlineFitState} onHeadlineFitAction={handleHeadlineFitAction}
+            />
+          )}
+          
