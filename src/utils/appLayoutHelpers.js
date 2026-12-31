@@ -274,3 +274,12 @@ export function parseImportedMasterPayload(rawText) {
     return null;
   }
 }
+
+export function calculateSingleLineFontSize(text = '', boxWidth = 220, maxPx = 28, minPx = 10) {
+  const clean = String(text || '').trim();
+  if (!clean) return maxPx;
+  const approxCharW = 0.56;
+  const usableW = Math.max(60, (Number(boxWidth) || 220) - 12);
+  const needed = Math.floor(usableW / (clean.length * approxCharW));
+  return Math.max(minPx, Math.min(maxPx, needed));
+}
