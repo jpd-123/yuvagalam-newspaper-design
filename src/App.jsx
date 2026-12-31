@@ -249,3 +249,107 @@ export default function App() {
     }
   }, [isSelectedNewsGrid, selectedElement, updateEl]);
   
+  const handleSaveMaster = () => {
+    const merged = { ...state.pagesElements, [state.currentPage]: currentElements };
+    const snap = buildMasterSnapshotFromState({ ...state, pageCount: totalPages, logoEnabled: true, pagesElements: merged });
+    const next = [snap, ...state.savedMasters.filter((m) => m.id !== snap.id)];
+    patch({
+      savedMasters: next,
+      activeMasterId: snap.id,
+      savedPagesMap: snap.savedPagesMap || merged,
+      showMasterSetupPanel: false,
+      showSavedMastersPanel: true,
+      topTabMode: 'saved-layouts'
+    });
+  };
+
+  const handleSelectMaster = (m) => {
+    if (!m) return;
+    const map = { ...(m.savedPagesMap || {}), ...(m.pagesElements || {}) };
+    const logoUrl = m.mainLogoUrl || map[1]?.find((e) => e.isAutoMasthead)?.src || '';
+    const norm = {};
+    Object.keys(map).forEach((k) => {
+      const p = Number(k) || 1;
+      norm[p] = rebuildPage(map[k] || [], p, { ...state, ...m, mainLogoUrl: logoUrl }, { mainLogoUrl: logoUrl });
+    });
+    if (!norm[1]) norm[1] = rebuildPage([], 1, { ...state, mainLogoUrl: logoUrl }, { mainLogoUrl: logoUrl });
+    patch({
+      activeMasterId: m.id,
+      paperSize: m.paperSize || state.paperSize,
+      pageCount: m.pageCount || state.pageCount,
+      paperMeta: m.paperMeta || state.paperMeta,
+      mainLogoUrl: logoUrl,
+      pagesElements: norm,
+      savedPagesMap: norm,
+      currentPage: 1,
+      selectedElementId: null,
+      showMasterSetupPanel: false,
+      showSavedMastersPanel: false,
+      showMobileUploadModal: false,
+      activeMode: 'DAILY',
+      topTabMode: 'white-paper',
+      mobilePanel: 'TOOLS'
+    });
+  };
+
+  const handleExportJSON = () => {
+    const blob = new Blob([JSON.stringify({ type: 'SATHVIKA_MASTER_PACKAGE', version: 2, ...state, pageCount: totalPages, logoEnabled: true }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'satvika-master-' + Date.now() + '.json'; a.click(); URL.revokeObjectURL(url);
+  };
+
+  const handleImportFile = (e) => {
+    const file = e.target?.files?.[0]; if (e.target) e.target.value = ''; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => { const parsed = parseImportedMasterPayload(ev.target?.result); if (parsed?.pagesElements) handleSelectMaster({ ...parsed, id: parsed.activeMasterId || 'imp_' + Date.now() }); };
+    reader.readAsText(file);
+  };
+
+  const handleCanvasClick = (e, pNum = state.currentPage) => {
+    const activePage = Number(pNum) || 1;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const s = rect.width ? rect.width / rawPaperWidth : effectiveScale;
+    const rawX = (e.clientX - rect.left) / s;
+    const { boxes } = getColumnBoxes({ rawPaperWidth, guideLineCount: state.guideLineCount, marginX: PAGE_MARGIN_X });
+    const box = boxes.find((b) => rawX >= b.left - 10 && rawX <= b.right + 10) || boxes[0] || { left: PAGE_MARGIN_X + 4, width: 160 };
+    const { topBound, bottomLockY } = getPageVerticalBounds({ pageNum: activePage, logoEnabled: true, stripY: state.stripY, footerBarEnabled: state.footerBarEnabled, rawPaperHeight });
+    if (state.pendingGridPlacement) {
+      const id = 'grid_' + Date.now();
+      updatePageElements(activePage, (els) => [...els, clampElementToPageBounds({ id, type: 'SINGLE_COL', x: box.left, y: topBound, width: box.width, height: Math.min(140, bottomLockY - topBound), text: '', fontSize: state.paperSize === 'A3 సైజ్' ? 9.5 : 9, fontFamily: state.selectedFont, color: '#000', textAlign: 'justify', isNewsGrid: true }, lockOpts)]);
+      patch({ selectedElementId: id, pendingGridPlacement: false }); return;
+    }
+    if (!state.selectedShape && state.activeTool !== 'TEXT') return;
+    const id = 'el_' + Date.now();
+    const isGrid = isNewsGridType(state.selectedShape);
+    updatePageElements(activePage, (els) => [...els, clampElementToPageBounds({ id, type: state.selectedShape || 'TEXT', x: box.left, y: topBound, width: isGrid ? box.width : 180, height: isGrid ? 140 : 48, text: isGrid ? '' : 'కొత్త అంశం', fontSize: state.fontSize || 12, fontFamily: state.selectedFont, color: '#000', textAlign: isGrid ? 'justify' : 'left', isNewsGrid: isGrid }, lockOpts)]);
+    patch({ selectedElementId: id, selectedShape: null, activeTool: 'POINTER' });
+  };
+
+  const renderStylePanel = () => (
+    <RightStylePanel
+      selectedFont={state.selectedFont} fontSize={activeFontSize} bgColor={isWhitePaperMode ? '#ffffff' : state.bgColor} textColor={state.textColor}
+      activeField={state.activeField} selectedElement={selectedElement} lockSettings={state.lockSettings}
+      paperMeta={state.paperMeta} logoEnabled mainLogoUrl={state.mainLogoUrl} guideLineCount={state.guideLineCount} showGuideLines={state.showGuideLines}
+      onBgColorChange={(c) => { patch({ bgColor: c }); applyStyle({ bgColor: c }); }}
+      onTextColorChange={(c) => { patch({ textColor: c }); applyStyle({ color: c }); }}
+      onFontChange={(f) => { patch({ selectedFont: f }); applyStyle({ fontFamily: f }); }}
+      onFontSizeChange={(n) => { const v = Math.max(6, Math.min(200, Number(n) || 9)); patch({ fontSize: v }); applyStyle({ fontSize: v, manualFontSize: true }); }}
+      onUpdateSelectedElement={(p) => selectedElement && updateEl(selectedElement.id, p)}
+      onDeleteSelectedElement={() => selectedElement && deleteEl(selectedElement.id)}
+      onClearCanvas={() => { updatePageElements(state.currentPage, () => []); patch({ selectedElementId: null }); }}
+    />
+  );
+
+  const topPanelActiveMode = state.showMasterSetupPanel
+    ? 'new-master'
+    : state.showSavedMastersPanel
+      ? 'saved-layouts'
+      : state.showMobileUploadModal
+        ? 'mobile-upload'
+        : state.topTabMode;
+
+  const topPanelMobileSection = state.mobilePanel === 'TOOLS'
+    ? 'tools-grids'
+    : state.mobilePanel === 'RIGHT'
+      ? 'right-panel'
+      : 'white-paper';
+      
