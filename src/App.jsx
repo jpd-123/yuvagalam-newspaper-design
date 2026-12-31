@@ -191,3 +191,61 @@ function useStudioEngine() {
     updatePageElements, rebuildPage, resetStudioEngine
   };
 }
+export default function App() {
+  const engine = useStudioEngine();
+  const { state, patch, dims, rawPaperWidth, rawPaperHeight, totalPages, lockOpts, currentElements, selectedElement, isMobileView, updatePageElements, rebuildPage, resetStudioEngine } = engine;
+  const pageRef = useRef(null);
+  const importRef = useRef(null);
+
+  const isWhitePaperMode = state.topTabMode === 'white-paper' || (!isMobileView && state.mobilePanel === 'CANVAS');
+  const isSetupFocusView = isMobileView && state.showMasterSetupPanel && state.activeMode === 'MASTER';
+  const activeStyleKey = state.activeField === 'H' ? 'headlineStyle' : state.activeField === 'Sub' ? 'subStyle' : state.activeField === 'Date' ? 'dateStyle' : 'bodyStyle';
+  const activeFontSize = selectedElement?.[activeStyleKey]?.fontSize || selectedElement?.fontSize || state.fontSize || 9.5;
+  const effectiveScale = useMemo(() => {
+    const availW = isMobileView ? Math.max(210, engine.viewportWidth - (state.showMasterSetupPanel ? 175 : 178)) : Math.max(360, engine.viewportWidth - 520);
+    return Math.max(0.18, Math.min(2.2, +(Math.min(1, Math.max(0.22, availW / rawPaperWidth)) + state.zoomBoost).toFixed(2)));
+  }, [isMobileView, engine.viewportWidth, state.showMasterSetupPanel, rawPaperWidth, state.zoomBoost]);
+
+  const updateEl = useCallback((id, p) => {
+    updatePageElements(state.currentPage, (els) => els.map((e) => e.id === id ? preserveNewsFields(e, clampElementToPageBounds({ ...e, ...p }, lockOpts)) : e));
+  }, [updatePageElements, state.currentPage, lockOpts]);
+
+  const deleteEl = useCallback((id) => {
+    updatePageElements(state.currentPage, (els) => els.filter((e) => e.id !== id));
+    if (state.selectedElementId === id) patch({ selectedElementId: null });
+  }, [updatePageElements, state.currentPage, state.selectedElementId, patch]);
+
+  const applyStyle = (p) => {
+    if (!selectedElement) return;
+    if (!isNewsGridType(selectedElement.type)) return updateEl(selectedElement.id, p);
+    const cur = selectedElement[activeStyleKey] || {};
+    updateEl(selectedElement.id, { [activeStyleKey]: { ...cur, ...p }, ...(state.activeField === 'Body' && 'fontSize' in p ? { fontSize: p.fontSize } : {}) });
+  };
+
+  const isSelectedNewsGrid = Boolean(selectedElement && (selectedElement.isNewsGrid || isNewsGridType(selectedElement.type)));
+
+  const headlineFitState = useMemo(() => {
+    if (!isSelectedNewsGrid || !selectedElement) return null;
+    return {
+      id: selectedElement.id,
+      autoFitHeadline: selectedElement.autoFitHeadline !== false,
+      headlineLines: selectedElement.headlineLines === 2 ? 2 : 1,
+      headlinePt: selectedElement.headlineStyle?.fontSize || ''
+    };
+  }, [isSelectedNewsGrid, selectedElement]);
+
+  const handleHeadlineFitAction = useCallback((action) => {
+    if (!isSelectedNewsGrid || !selectedElement) return;
+    const hlStyle = selectedElement.headlineStyle || {};
+    const curPt = Number(hlStyle.fontSize) || 24;
+    if (action === 'AUTO') {
+      updateEl(selectedElement.id, { autoFitHeadline: true });
+    } else if (action === 'PLUS') {
+      updateEl(selectedElement.id, { autoFitHeadline: false, headlineStyle: { ...hlStyle, fontSize: Math.min(72, curPt + 2) } });
+    } else if (action === 'MINUS') {
+      updateEl(selectedElement.id, { autoFitHeadline: false, headlineStyle: { ...hlStyle, fontSize: Math.max(10, curPt - 2) } });
+    } else if (action === 'TOGGLE_LINES') {
+      updateEl(selectedElement.id, { headlineLines: selectedElement.headlineLines === 2 ? 1 : 2 });
+    }
+  }, [isSelectedNewsGrid, selectedElement, updateEl]);
+  
