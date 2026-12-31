@@ -79,7 +79,26 @@ export function clampElementToPageBounds(el, opts = {}) {
   const width = Math.min(maxW, Math.max(70, Number(el.width) || 180));
   const y = Math.max(minY, Math.min(bottomLockY - 28, Number(el.y) || minY));
   const height = Math.min(Math.max(28, bottomLockY - y), Math.max(28, Number(el.height) || 100));
-  return { ...el, x, y, width, height };
+
+  return {
+    ...el,
+    x,
+    y,
+    width,
+    height,
+    headline: el.headline ?? '',
+    subHeadlines: el.subHeadlines ?? '',
+    dateLine: el.dateLine ?? '',
+    text: el.text ?? '',
+    photos: Array.isArray(el.photos) ? el.photos : [],
+    activePhotoId: el.activePhotoId ?? '',
+    autoFitHeadline: el.autoFitHeadline !== false,
+    headlineLines: el.headlineLines === 2 ? 2 : 1,
+    headlineStyle: el.headlineStyle || {},
+    subStyle: el.subStyle || {},
+    dateStyle: el.dateStyle || {},
+    bodyStyle: el.bodyStyle || {}
+  };
 }
 
 export function lockElementsWithinPageBottom(elements = [], opts = {}) {
@@ -233,6 +252,7 @@ export function buildMasterSnapshotFromState(state = {}) {
     footerBarEnabled: state.footerBarEnabled ?? true,
     guideLineCount: state.guideLineCount ?? 5,
     showGuideLines: state.showGuideLines ?? true,
+    lockSettings: state.lockSettings || { font: false, color: false, bgColor: false, dimensions: false },
     savedPagesMap: pagesElements,
     pagesElements
   };
