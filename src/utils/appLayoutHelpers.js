@@ -13,6 +13,8 @@ export const PAPER_DIMENSIONS = {
 
 export const PAGE_MARGIN_X = 20;
 
+export const SAVED_MASTERS_STORAGE_KEY = 'satvika_saved_masters_v1';
+
 export const HAIRLINE_WHITE_SHADOW =
   '0 0 1px #ffffff, 0 0 1.5px #ffffff, -0.6px -0.6px 0 #ffffff, 0.6px -0.6px 0 #ffffff, -0.6px 0.6px 0 #ffffff, 0.6px 0.6px 0 #ffffff';
 
