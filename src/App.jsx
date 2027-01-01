@@ -562,3 +562,35 @@ export default function App() {
             />
           )}
           
+          <div ref={pageRef} style={{ flex: 1, overflow: 'auto', background: '#3a3a3a', padding: '6px' }}>
+            <PageCanvas
+              pageNumber={state.currentPage} bgColor={state.bgColor} selectedFont={state.selectedFont} dimensions={dims} scale={effectiveScale}
+              onCanvasClick={(e) => handleCanvasClick(e, state.currentPage)} canvasElements={currentElements}
+              onUpdateElement={(id, p) => updatePageElements(state.currentPage, (els) => {
+                const next = els.map((e) => e.id === id ? preserveNewsFields(e, clampElementToPageBounds({ ...e, ...p }, lockOpts)) : e);
+                return p && ('y' in p || 'height' in p) ? lockElementsWithinPageBottom(next, lockOpts) : next;
+              })}
+              onDeleteElement={deleteEl} selectedElementId={state.selectedElementId} onSelectElement={(id) => patch({ selectedElementId: id })}
+              fontSize={activeFontSize} isMasterDesignMode={state.activeMode === 'MASTER'} isWhitePaperMode={isWhitePaperMode} activeTool={state.activeTool}
+              selectedShape={state.selectedShape} onClearShape={() => patch({ selectedShape: null })} isMobileView={isMobileView}
+            />
+          </div>
+          {!isMobileView && renderStylePanel()}
+          {isMobileView && state.mobilePanel === 'RIGHT' && renderStylePanel()}
+        </div>
+        {!isSetupFocusView && (
+          <BottomStyleBar
+            fontSize={activeFontSize} setFontSize={(v) => { patch({ fontSize: v }); applyStyle({ fontSize: v, manualFontSize: true }); }}
+            activeTool={state.activeTool} selectedElementId={state.selectedElementId}
+            onBoldStyle={(v) => applyStyle({ boldStyle: v, bold: v !== 'NORMAL' })}
+            onUnderline={() => applyStyle({ underline: !selectedElement?.[activeStyleKey]?.underline })}
+            onAlign={(a) => applyStyle({ textAlign: a === 'justifyCenter' ? 'center' : a === 'justifyRight' ? 'right' : 'left' })}
+          />
+        )}
+        {state.showPdfModal && <ExportPdfModal pageRef={pageRef} onClose={() => patch({ showPdfModal: false })} />}
+      </div>
+    </PanelErrorBoundary>
+  );
+}
+
+export { HAIRLINE_WHITE_SHADOW };
