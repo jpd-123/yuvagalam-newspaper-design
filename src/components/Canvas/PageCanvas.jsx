@@ -80,3 +80,110 @@ export default function PageCanvas({ pageTitle, pageNumber = 1, children, bgColo
     const onAct = (e) => { const { action, model, targetGridId, targetPhotoId } = e?.detail || {}; if (!action) return; if (action === 'ARM_PLACE' || action === 'SELECT_MODEL') { setArmedPhotoModel(model || 'RECT_TOP_RIGHT'); return; } if (action === 'SWAP_MODEL') { const g = canvasElements.find((el) => el.id === (targetGridId || selectedElementId)); if (g) applyPhotoModelToGrid(g, model || 'RECT_TOP_RIGHT', targetPhotoId || g.activePhotoId || null); setArmedPhotoModel(model || 'RECT_TOP_RIGHT'); } };
     window.addEventListener('SATHVIKA_PHOTO_GRID_ACTION', onAct); return () => window.removeEventListener('SATHVIKA_PHOTO_GRID_ACTION', onAct);
   }, [canvasElements, selectedElementId, onUpdateElement]);
+  const clampElementToPaper = (el) => {
+    if (!el) return el;
+    if (isGuideElement(el) || el.isAutoBottomBar) return el;
+    if (el.isAutoTopStrip) return { ...el, y: pageNumber === 1 ? effectiveStripTop : (el.y || 44) };
+    if (el.isAutoMasthead || el.isMastheadSideSlot) {
+      const maxH = Math.max(36, effectiveStripTop - 10 - (el.y || 12)), safeW = Math.max(60, Math.min(innerRightLimit - 20, el.width || 180)), safeX = Math.max(20, Math.min(innerRightLimit - safeW, el.x || 20));
+      return { ...el, x: safeX, width: safeW, height: Math.max(36, Math.min(maxH, el.height || 76)) };
+    }
+    const minY = el.isTopNewsGrid ? Math.max(12, effectiveStripTop - 38) : minGridTopY, maxY = el.isTopNewsGrid ? Math.max(minY, effectiveStripTop - 6) : pageMaxH - 24;
+    const safeX = Math.max(20, Math.min(innerRightLimit - 70, el.x || 20)), maxW = isNewsGridType(el.type) ? Math.min(innerRightLimit - safeX, Math.max(90, el.width || 160)) : Math.max(70, innerRightLimit - safeX);
+    const safeW = Math.min(el.width || 240, maxW), safeY = Math.max(minY, Math.min(maxY, el.y || minY)), maxH = el.isTopNewsGrid ? Math.max(24, effectiveStripTop - 6 - safeY) : Math.max(28, pageMaxH - 12 - safeY);
+    return preserveNewsFields(el, { ...el, x: safeX, y: safeY, width: safeW, height: Math.min(el.height || 120, maxH) });
+  };
+
+  const applyUpdateWithNeighborPush = (targetId, patch) => {
+    if (!onUpdateElement || !targetId) return;
+    onUpdateElement(targetId, patch);
+    if (patch && ('width' in patch || 'height' in patch)) {
+      const pushedList = pushNeighborsOnResize(canvasElements.map((el) => (el.id === targetId ? { ...el, ...patch } : el)), targetId, { gutter: 10, rawPaperWidth: pageMaxW });
+      pushedList.forEach((nextEl) => { const prevEl = canvasElements.find((e) => e.id === nextEl.id); if (prevEl && nextEl.id !== targetId && (nextEl.x !== prevEl.x || nextEl.y !== prevEl.y)) onUpdateElement(nextEl.id, { x: nextEl.x, y: nextEl.y }); });
+    }
+  };
+
+  const armDragForElement = (id) => {
+    if (holdTimerRef.current) { clearTimeout(holdTimerRef.current); holdTimerRef.current = null; }
+    if (photoDragRef.current || isPhotoMoveActive || !id || !canvasRef.current) { setDraggingId(null); dragSessionRef.current = null; return; }
+    const targetEl = canvasElements.find((el) => el.id === id);
+    if (!targetEl || isGuideElement(targetEl)) return;
+    const pt = window.__lastPointerClient || { x: 0, y: 0 }, rect = canvasRef.current.getBoundingClientRect();
+    dragSessionRef.current = { id, startedAt: Date.now(), startClientX: pt.x, startClientY: pt.y, offsetX: Math.max(0, (pt.x - rect.left) / safeScale - (targetEl.x || 20)), offsetY: Math.max(0, (pt.y - rect.top) / safeScale - (targetEl.y || 20)), holdReady: false, dragActive: false };
+    holdTimerRef.current = setTimeout(() => { if (dragSessionRef.current?.id === id) dragSessionRef.current.holdReady = true; holdTimerRef.current = null; }, HOLD_DELAY_MS);
+  };
+
+  const updateElementPositionOrSize = (clientX, clientY) => {
+    recordPointer(clientX, clientY);
+    if (!canvasRef.current || activeTool === 'TEXT' || selectedShape) return;
+    if (photoDragRef.current && onUpdateElement) {
+      const pd = photoDragRef.current, gridEl = canvasElements.find((el) => el.id === pd.gridId); if (!gridEl) return;
+      const photos = normalizeGridPhotos(gridEl).map((p) => { if (p.id !== pd.photoId) return p; const nextX = Math.max(2, Math.min((gridEl.width || 240) - (p.width || 115) - 2, Math.round(pd.origX + (clientX - pd.startX) / safeScale))); return { ...p, x: nextX, y: Math.max(24, Math.min((gridEl.height || 200) - (p.height || 115) - 2, Math.round(pd.origY + (clientY - pd.startY) / safeScale))), align: nextX > ((gridEl.width || 240) / 2) ? 'right' : 'left' }; });
+      const cur = photos.find((p) => p.id === pd.photoId);
+      onUpdateElement(pd.gridId, { photos, activePhotoId: pd.photoId, photoX: cur?.x, photoY: cur?.y, textWrapTopOffset: (cur?.height || 115) + 8 }); return;
+    }
+    if (dragSessionRef.current && !resizingId) {
+      const sess = dragSessionRef.current, movedPx = Math.hypot(clientX - sess.startClientX, clientY - sess.startClientY);
+      if (!sess.holdReady && movedPx > 14 && (Date.now() - sess.startedAt) < HOLD_DELAY_MS) { clearDragSession(); setDraggingId(null); return; }
+      if (sess.holdReady && !sess.dragActive && movedPx >= DRAG_START_THRESHOLD_PX) { sess.dragActive = true; setDraggingId(sess.id); setDragOffset({ x: sess.offsetX, y: sess.offsetY }); }
+      if (sess.dragActive) {
+        const rect = canvasRef.current.getBoundingClientRect(), targetEl = canvasElements.find((el) => el.id === sess.id); if (!targetEl || isGuideElement(targetEl)) return;
+        const isTopSlot = targetEl?.isMastheadSideSlot || targetEl?.isAutoMasthead, minY = isTopSlot ? 10 : minGridTopY, maxY = isTopSlot ? Math.max(minY, effectiveStripTop - (targetEl?.height || 60) - 8) : pageMaxH - (targetEl?.height || 60) - 20, elW = Math.min(targetEl?.width || 120, innerRightLimit - 20);
+        onUpdateElement?.(sess.id, { x: Math.max(20, Math.min(innerRightLimit - elW, (clientX - rect.left) / safeScale - sess.offsetX)), y: Math.max(minY, Math.min(maxY, (clientY - rect.top) / safeScale - sess.offsetY)), width: elW });
+      }
+      return;
+    }
+    if (resizingId) {
+      const rect = canvasRef.current.getBoundingClientRect(), targetEl = canvasElements.find((el) => el.id === resizingId); if (!targetEl || isGuideElement(targetEl)) return;
+      const parentGrid = (targetEl.type === 'HEADLINE' || targetEl.type === 'SUB_HEADLINE') ? canvasElements.find((g) => isNewsGridType(g.type) && !isGuideElement(g) && (g.id === targetEl.parentRectId || Math.abs(g.x - targetEl.x) < 25)) : null;
+      const maxW = parentGrid ? Math.min(parentGrid.width, innerRightLimit - targetEl.x) : Math.max(70, innerRightLimit - targetEl.x), maxH = (targetEl.isAutoMasthead || targetEl.isMastheadSideSlot) ? Math.max(36, effectiveStripTop - 10 - targetEl.y) : Math.max(30, pageMaxH - 24 - targetEl.y);
+      const newWidth = Math.max(70, Math.min(maxW, (clientX - rect.left) / safeScale - targetEl.x)), newHeight = Math.max(28, Math.min(maxH, (clientY - rect.top) / safeScale - targetEl.y));
+      if (targetEl.type === 'CIRCLE_PHOTO' || targetEl.type === 'CIRCLE') { const size = Math.max(60, Math.min(newWidth, newHeight, maxW, maxH)); applyUpdateWithNeighborPush(resizingId, { width: size, height: size }); }
+      else applyUpdateWithNeighborPush(resizingId, { width: newWidth, height: newHeight });
+    }
+  };
+
+  const handleMouseMove = (e) => updateElementPositionOrSize(e.clientX, e.clientY);
+  const handleTouchMove = (e) => { if (e.touches?.length > 1) return stopDragOrResize(); const t = e.touches?.[0]; if (t) updateElementPositionOrSize(t.clientX, t.clientY); };
+  const stopDragOrResize = () => { clearDragSession(); setDraggingId(null); setResizingId(null); };
+
+  const boundedElements = canvasElements.map(clampElementToPaper);
+  const scaledOuterW = Math.round(pageMaxW * safeScale) + 8, scaledOuterH = Math.round(pageMaxH * safeScale) + 6;
+
+  return (
+    <div onMouseDown={(e) => recordPointer(e.clientX, e.clientY)} onTouchStart={(e) => { const t = e.touches?.[0]; if (t) recordPointer(t.clientX, t.clientY); }} onMouseMove={handleMouseMove} onMouseUp={stopDragOrResize} onTouchMove={handleTouchMove} onTouchEnd={stopDragOrResize} onTouchCancel={stopDragOrResize} style={{ flex: 1, width: '100%', background: '#444', overflow: 'auto', padding: '4px', boxSizing: 'border-box', WebkitOverflowScrolling: 'touch', position: 'relative' }}>
+      <style>{`.satvika-headline, .satvika-subheadline { text-shadow: ${HAIRLINE_WHITE_SHADOW}; } .satvika-body-text { color: #000000 !important; font-family: "Noto Sans Telugu", "Gidugu", sans-serif; } .satvika-body-text:empty::before { content: attr(data-placeholder); color: #78909c; font-style: italic; pointer-events: none; }`}</style>
+      <div style={{ width: scaledOuterW + 'px', height: scaledOuterH + 'px', minHeight: scaledOuterH + 'px', position: 'relative', flexShrink: 0 }}>
+        <div ref={canvasRef} onClick={(e) => { recordPointer(e.clientX, e.clientY); if (selectedShape) { onCanvasClick?.(e); onClearShape?.(); return; } if (activeTool === 'TEXT' || editingId !== null) return; if (activeTool === 'POINTER') setEditingId(null); onCanvasClick?.(e); }} style={{ width: pageMaxW + 'px', minHeight: pageMaxH + 'px', background: bgColor, boxShadow: '0 0 12px rgba(0,0,0,0.5)', padding: '20px', fontFamily: selectedFont, boxSizing: 'border-box', position: 'relative', transform: 'scale(' + safeScale + ')', transformOrigin: 'top left', cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' ? 'text' : isPhotoMoveActive ? 'grab' : 'default'), userSelect: 'text', overflow: 'hidden' }}>
+          {pageNumber === 2 && <div style={{ background: '#fff8e1', borderLeft: '4px solid #d32f2f', padding: '5px 10px', marginBottom: '10px', fontSize: '12px', fontWeight: 'bold', color: '#b71c1c' }}>మొదటి పేజీ తరువాయి</div>}
+          {!isMasterDesignMode && <div style={{ borderBottom: '2px solid #333', paddingBottom: '8px', marginBottom: '15px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', fontWeight: 'bold', color: '#333' }}><div>సంపుటి: {volume} | సంచిక: {issue}</div><div style={{ color: '#d32f2f', fontSize: '14px' }}>{pageTitle || 'యువగళం దినపత్రిక'}</div><div>తేదీ: {dateString}</div></div>}
+          {children}
+          {boundedElements.map((el) => {
+            if (isGuideElement(el) || !isNewsGridType(el.type)) {
+              return <CanvasElementItem key={el.id} el={el} pageNumber={pageNumber} pageMaxW={pageMaxW} pageMaxH={pageMaxH} canvasElements={boundedElements} selectedElementId={selectedElementId} selectedFont={selectedFont} fontSize={fontSize} activeTool={activeTool} selectedShape={selectedShape} isMobileView={isMobileView} editableRefs={editableRefs} setEditingId={setEditingId} setDraggingId={(id) => { if (id && !isPhotoMoveActive) armDragForElement(id); else { clearDragSession(); setDraggingId(null); } }} setDragOffset={setDragOffset} setResizingId={(id) => { if (id) clearDragSession(); setResizingId(id); }} onSelectElement={onSelectElement} onUpdateElement={onUpdateElement} onDeleteElement={onDeleteElement} saveCurrentSelection={saveCurrentSelection} onImageFileChange={(e, targetEl) => { const file = e.target?.files?.[0]; if (file) processUploadedImage(file, targetEl, boundedElements, pageMaxW, pageMaxH, onUpdateElement); }} />;
+            }
+            const photos = normalizeGridPhotos(el), hlStyle = el.headlineStyle || {}, subStyle = el.subStyle || {}, dateStyle = el.dateStyle || {}, bodyStyle = el.bodyStyle || {};
+            const innerW = Math.max(80, (el.width || 240) - 12), isAutoFit = el.autoFitHeadline !== false, isTwoLines = el.headlineLines === 2;
+            const [l1, l2] = isTwoLines ? [el.headlineLine1 || splitHeadlineIntoTwoLines(el.headline)[0], el.headlineLine2 || splitHeadlineIntoTwoLines(el.headline)[1]] : [el.headline, ''];
+            const hlPt1 = isAutoFit ? computeAutoFitPt(l1, innerW, 12, 44, true) : (hlStyle.fontSize || fitSingleLineFontPx(l1, innerW, 18, 9));
+            const hlPt2 = isTwoLines ? (isAutoFit ? computeAutoFitPt(l2, innerW, 12, 44, true) : (hlStyle.fontSize || 24)) : hlPt1;
+            const subPt = isAutoFit ? computeAutoFitPt(el.subHeadlines, innerW, 9, 24, false) : (subStyle.fontSize || 13);
+            const isSelectedGrid = selectedElementId === el.id;
+            return (
+              <div key={el.id} onMouseDown={(e) => { if (!selectedShape && activeTool === 'POINTER' && !isPhotoMoveActive) { e.stopPropagation(); onSelectElement?.(el.id); armDragForElement(el.id); } }} onClick={(e) => handlePhotoSlotClick(e, el, null)} style={{ position: 'absolute', left: el.x, top: el.y, width: el.width, height: el.height, background: el.bgColor || bgColor || '#ffffff', border: isSelectedGrid ? '2px solid #1976d2' : '1px solid #888', boxSizing: 'border-box', overflow: 'hidden', display: 'flex', flexDirection: 'column', zIndex: draggingId === el.id || resizingId === el.id ? 20 : 4, touchAction: isSelectedGrid && activeTool === 'POINTER' ? 'none' : 'auto' }}>
+                <div style={{ padding: '6px', flex: 1, overflow: 'hidden' }}>
+                  {el.headline && <div className="satvika-headline" style={{ fontFamily: hlStyle.fontFamily || selectedFont, fontSize: hlPt1 + 'pt', fontWeight: 800, color: hlStyle.color || '#000', lineHeight: 1.15 }}>{l1}</div>}
+                  {isTwoLines && l2 && <div className="satvika-headline" style={{ fontFamily: hlStyle.fontFamily || selectedFont, fontSize: hlPt2 + 'pt', fontWeight: 800, color: hlStyle.color || '#000', lineHeight: 1.15 }}>{l2}</div>}
+                  {el.subHeadlines && <div className="satvika-subheadline" style={{ fontFamily: subStyle.fontFamily || selectedFont, fontSize: subPt + 'pt', fontWeight: 700, color: subStyle.color || '#222', marginTop: '2px' }}>{el.subHeadlines}</div>}
+                  {el.dateLine && <div style={{ fontFamily: dateStyle.fontFamily || selectedFont, fontSize: (dateStyle.fontSize || 10) + 'pt', color: dateStyle.color || '#444', marginTop: '2px' }}>{el.dateLine}</div>}
+                  {photos.map((p) => { const src = p.url || p.src, modelStyle = getPhotoModelStyle(p, bgColor); return !src ? <div key={p.id} onClick={(e) => handlePhotoSlotClick(e, el, p.id)} style={{ ...modelStyle, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '9px', color: '#37474f', background: '#eceff1', textAlign: 'center' }}>ఫోటో గ్రిడ్</div> : <img key={p.id} src={src} alt="" onClick={(e) => handlePhotoSlotClick(e, el, p.id)} style={modelStyle} />; })}
+                  <div ref={(node) => { if (node) editableRefs.current[el.id] = node; else delete editableRefs.current[el.id]; }} contentEditable={activeTool === 'TEXT' || editingId === el.id} suppressContentEditableWarning data-placeholder="ఇక్కడ వార్త రాయండి" onBlur={(e) => onUpdateElement?.(el.id, { text: e.currentTarget.innerText })} className="satvika-body-text" style={{ fontSize: (bodyStyle.fontSize || el.fontSize || fontSize || 9) + 'pt', lineHeight: 1.35, textAlign: el.textAlign || 'justify', whiteSpace: 'pre-wrap', marginTop: '4px' }}>{el.text || ''}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
