@@ -171,3 +171,175 @@ function useStudioEngine() {
 
   return { state, patch, dims, rawPaperWidth, rawPaperHeight, totalPages, lockOpts, currentElements, selectedElement, viewportWidth, isMobileView: viewportWidth < 768, updatePageElements, rebuildPage, resetStudioEngine };
 }
+export default function App() {
+  const engine = useStudioEngine();
+  const { state, patch, dims, rawPaperWidth, rawPaperHeight, totalPages, lockOpts, currentElements, selectedElement, isMobileView, updatePageElements, rebuildPage, resetStudioEngine } = engine;
+  const pageRef = useRef(null); const importRef = useRef(null);
+
+  const isWhitePaperMode = state.topTabMode === 'white-paper' || (!isMobileView && state.mobilePanel === 'CANVAS');
+  const isSetupFocusView = isMobileView && state.showMasterSetupPanel && state.activeMode === 'MASTER';
+  const activeStyleKey = state.activeField === 'H' ? 'headlineStyle' : state.activeField === 'Sub' ? 'subStyle' : state.activeField === 'Date' ? 'dateStyle' : 'bodyStyle';
+  const activeFontSize = selectedElement?.[activeStyleKey]?.fontSize || selectedElement?.fontSize || state.fontSize || 9.5;
+  const effectiveScale = useMemo(() => {
+    const availW = isMobileView ? Math.max(210, engine.viewportWidth - (state.showMasterSetupPanel ? 175 : 178)) : Math.max(360, engine.viewportWidth - 520);
+    return Math.max(0.18, Math.min(2.2, +(Math.min(1, Math.max(0.22, availW / rawPaperWidth)) + state.zoomBoost).toFixed(2)));
+  }, [isMobileView, engine.viewportWidth, state.showMasterSetupPanel, rawPaperWidth, state.zoomBoost]);
+
+  const updateEl = useCallback((id, p) => {
+    updatePageElements(state.currentPage, (els) => els.map((e) => e.id === id ? preserveNewsFields(e, clampElementToPageBounds({ ...e, ...p }, lockOpts)) : e));
+  }, [updatePageElements, state.currentPage, lockOpts]);
+
+  const deleteEl = useCallback((id) => {
+    updatePageElements(state.currentPage, (els) => els.filter((e) => e.id !== id));
+    if (state.selectedElementId === id) patch({ selectedElementId: null });
+  }, [updatePageElements, state.currentPage, state.selectedElementId, patch]);
+
+  const applyStyle = (p) => {
+    if (!selectedElement) return;
+    if (!isNewsGridType(selectedElement.type)) return updateEl(selectedElement.id, p);
+    const cur = selectedElement[activeStyleKey] || {};
+    updateEl(selectedElement.id, { [activeStyleKey]: { ...cur, ...p }, ...(state.activeField === 'Body' && 'fontSize' in p ? { fontSize: p.fontSize } : {}) });
+  };
+
+  const handleMoveMainLogo = useCallback((dx, dy) => {
+    const nextX = Math.max(PAGE_MARGIN_X, (Number(state.logoX) || 190) + dx);
+    const nextY = Math.max(6, (Number(state.logoY) || 12) + dy);
+    patch({ logoX: nextX, logoY: nextY });
+    updatePageElements(1, (els) => els.map((e) => e.isAutoMasthead ? { ...e, x: nextX, y: nextY } : e));
+  }, [state.logoX, state.logoY, patch, updatePageElements]);
+
+  const handleResizeMainLogo = useCallback((dw, dh) => {
+    const nextW = Math.max(120, (Number(state.logoW) || 420) + dw);
+    const nextH = Math.max(36, (Number(state.logoH) || 76) + dh);
+    patch({ logoW: nextW, logoH: nextH });
+    updatePageElements(1, (els) => els.map((e) => e.isAutoMasthead ? { ...e, width: nextW, height: nextH } : e));
+  }, [state.logoW, state.logoH, patch, updatePageElements]);
+
+  const handleAddMastheadSideSlot = useCallback((side, kind) => {
+    const isLeft = side === 'LEFT';
+    const slotW = kind === 'REPORTERS_AD' ? 165 : 150, slotH = kind === 'REPORTERS_AD' ? 84 : 76;
+    const x = isLeft ? PAGE_MARGIN_X : Math.max(PAGE_MARGIN_X, rawPaperWidth - PAGE_MARGIN_X - slotW);
+    const y = Math.max(12, Number(state.logoY) || 12);
+    const id = `masthead_slot_${side.toLowerCase()}_${kind.toLowerCase()}_${Date.now()}`;
+    const slotEl = kind === 'REPORTERS_AD'
+      ? { id, type: 'TEXT', text: 'విలేకరులు కావలెను\nమండల / నియోజకవర్గ రిపోర్టర్లు సంప్రదించండి', x, y, width: slotW, height: slotH, bgColor: '#b71c1c', color: '#ffffff', fontSize: 11, textAlign: 'center', isMastheadSideSlot: true, zIndex: 6 }
+      : kind === 'NEWS' ? { id, type: 'TEXT', text: 'చిన్న వార్త\nముఖ్య సమాచారం ఇక్కడ నమోదు చేయండి', x, y, width: slotW, height: slotH, bgColor: '#fff8e1', color: '#111111', fontSize: 10.5, textAlign: 'left', isMastheadSideSlot: true, zIndex: 6 }
+      : { id, type: 'IMAGE', src: '', url: '', x, y, width: slotW, height: slotH, bgColor: '#eceff1', color: '#37474f', text: 'ఇమేజ్ స్లాట్', isMastheadSideSlot: true, zIndex: 6 };
+    updatePageElements(1, (els) => [...els.filter((e) => e.id !== id), slotEl]);
+    patch({ currentPage: 1, selectedElementId: id });
+  }, [rawPaperWidth, state.logoY, updatePageElements, patch]);
+
+  const isSelectedNewsGrid = Boolean(selectedElement && (selectedElement.isNewsGrid || isNewsGridType(selectedElement.type)));
+  const headlineFitState = useMemo(() => !isSelectedNewsGrid || !selectedElement ? null : ({
+    id: selectedElement.id, autoFitHeadline: selectedElement.autoFitHeadline !== false,
+    headlineLines: selectedElement.headlineLines === 2 ? 2 : 1, headlinePt: selectedElement.headlineStyle?.fontSize || ''
+  }), [isSelectedNewsGrid, selectedElement]);
+
+  const handleHeadlineFitAction = useCallback((action) => {
+    if (!isSelectedNewsGrid || !selectedElement) return;
+    const hlStyle = selectedElement.headlineStyle || {}, curPt = Number(hlStyle.fontSize) || 24;
+    if (action === 'AUTO') updateEl(selectedElement.id, { autoFitHeadline: true });
+    else if (action === 'PLUS') updateEl(selectedElement.id, { autoFitHeadline: false, headlineStyle: { ...hlStyle, fontSize: Math.min(72, curPt + 2) } });
+    else if (action === 'MINUS') updateEl(selectedElement.id, { autoFitHeadline: false, headlineStyle: { ...hlStyle, fontSize: Math.max(10, curPt - 2) } });
+    else if (action === 'TOGGLE_LINES') updateEl(selectedElement.id, { headlineLines: selectedElement.headlineLines === 2 ? 1 : 2 });
+  }, [isSelectedNewsGrid, selectedElement, updateEl]);
+
+  const handleSaveMaster = () => {
+    const mergedPages = {};
+    const keys = new Set([...Object.keys(state.savedPagesMap || {}), ...Object.keys(state.pagesElements || {}), String(state.currentPage)]);
+    keys.forEach((k) => {
+      const p = Number(k) || 1;
+      mergedPages[p] = (p === Number(state.currentPage) ? currentElements : (state.pagesElements[p] || state.savedPagesMap[p] || [])).filter((e) => !isGuideItem(e));
+    });
+    const snap = buildMasterSnapshotFromState({ ...state, pageCount: Math.max(totalPages, keys.size), logoEnabled: true, pagesElements: mergedPages, savedPagesMap: mergedPages });
+    patch({ savedMasters: [snap, ...state.savedMasters.filter((m) => m.id !== snap.id)], activeMasterId: snap.id, pagesElements: mergedPages, savedPagesMap: mergedPages, showMasterSetupPanel: false, showSavedMastersPanel: true, topTabMode: 'saved-layouts' });
+  };
+
+  const handleSelectMaster = (m) => {
+    if (!m) return;
+    const map = { ...(m.savedPagesMap || {}), ...(m.pagesElements || {}) };
+    const logoUrl = m.mainLogoUrl || map[1]?.find((e) => e.isAutoMasthead)?.src || '', norm = {};
+    Object.keys(map).forEach((k) => {
+      const p = Number(k) || 1, pageEls = Array.isArray(map[k]) ? map[k] : [];
+      const hasCustom = pageEls.some((e) => !isGuideItem(e) && !e.isAutoMasthead && !e.isAutoTopStrip && !e.isAutoBottomBar);
+      norm[p] = hasCustom || p === 1 ? rebuildPage(pageEls, p, { ...state, ...m, mainLogoUrl: logoUrl }, { mainLogoUrl: logoUrl }) : pageEls;
+    });
+    if (!norm[1]) norm[1] = rebuildPage([], 1, { ...state, mainLogoUrl: logoUrl }, { mainLogoUrl: logoUrl });
+    patch({ activeMasterId: m.id, paperSize: m.paperSize || state.paperSize, pageCount: Math.max(Number(m.pageCount) || 1, Object.keys(norm).length), paperMeta: m.paperMeta || state.paperMeta, mainLogoUrl: logoUrl, pagesElements: norm, savedPagesMap: norm, currentPage: 1, selectedElementId: null, showMasterSetupPanel: false, showSavedMastersPanel: false, showMobileUploadModal: false, activeMode: 'DAILY', topTabMode: 'white-paper', mobilePanel: 'TOOLS' });
+  };
+
+  const handleExportJSON = () => {
+    const blob = new Blob([JSON.stringify({ type: 'SATHVIKA_MASTER_PACKAGE', version: 2, ...state, pageCount: totalPages, logoEnabled: true }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'satvika-master-' + Date.now() + '.json'; a.click(); URL.revokeObjectURL(url);
+  };
+
+  const handleImportFile = (e) => {
+    const file = e.target?.files?.[0]; if (e.target) e.target.value = ''; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => { const parsed = parseImportedMasterPayload(ev.target?.result); if (parsed?.pagesElements) handleSelectMaster({ ...parsed, id: parsed.activeMasterId || 'imp_' + Date.now() }); };
+    reader.readAsText(file);
+  };
+
+  const handleCanvasClick = (e, pNum = state.currentPage) => {
+    const activePage = Number(pNum) || 1;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const s = rect.width ? rect.width / rawPaperWidth : effectiveScale;
+    const rawX = (e.clientX - rect.left) / s, rawY = (e.clientY - rect.top) / s;
+    const { boxes } = getColumnBoxes({ rawPaperWidth, guideLineCount: state.guideLineCount, marginX: PAGE_MARGIN_X });
+    const box = boxes.find((b) => rawX >= b.left - 12 && rawX <= b.right + 12) || boxes[0] || { left: PAGE_MARGIN_X + 4, width: 160 };
+    const { topBound, bottomLockY } = getPageVerticalBounds({ pageNum: activePage, logoEnabled: true, stripY: state.stripY, footerBarEnabled: state.footerBarEnabled, rawPaperHeight, elements: currentElements, logoY: state.logoY, logoH: state.logoH });
+    const curEls = state.pagesElements[activePage] || [];
+    if (state.pendingGridPlacement) {
+      const id = 'grid_' + Date.now(), h = Math.min(165, Math.max(100, bottomLockY - topBound));
+      const y = findFreeVerticalYInColumn(curEls, box, rawY, h, topBound, bottomLockY);
+      updatePageElements(activePage, (els) => [...els, clampElementToPageBounds({ id, type: 'SINGLE_COL', x: box.left, y, width: box.width, height: h, text: '', fontSize: state.paperSize === 'A3 సైజ్' ? 9.5 : 9, fontFamily: state.selectedFont, color: '#000', textAlign: 'justify', isNewsGrid: true }, { ...lockOpts, pageNum: activePage, elements: els })]);
+      patch({ selectedElementId: id, pendingGridPlacement: false }); return;
+    }
+    if (!state.selectedShape && state.activeTool !== 'TEXT') return;
+    const id = 'el_' + Date.now(), isGrid = isNewsGridType(state.selectedShape), h = isGrid ? 155 : 48;
+    const y = findFreeVerticalYInColumn(curEls, box, rawY, h, topBound, bottomLockY);
+    updatePageElements(activePage, (els) => [...els, clampElementToPageBounds({ id, type: state.selectedShape || 'TEXT', x: box.left, y, width: isGrid ? box.width : 180, height: h, text: isGrid ? '' : 'కొత్త అంశం', fontSize: state.fontSize || 12, fontFamily: state.selectedFont, color: '#000', textAlign: isGrid ? 'justify' : 'left', isNewsGrid: isGrid }, { ...lockOpts, pageNum: activePage, elements: els })]);
+    patch({ selectedElementId: id, selectedShape: null, activeTool: 'POINTER' });
+  };
+
+  const renderStylePanel = () => (
+    <RightStylePanel selectedFont={state.selectedFont} fontSize={activeFontSize} bgColor={isWhitePaperMode ? '#ffffff' : state.bgColor} textColor={state.textColor} activeField={state.activeField} selectedElement={selectedElement} lockSettings={state.lockSettings} paperMeta={state.paperMeta} logoEnabled mainLogoUrl={state.mainLogoUrl} guideLineCount={state.guideLineCount} showGuideLines={state.showGuideLines} onBgColorChange={(c) => { patch({ bgColor: c }); applyStyle({ bgColor: c }); }} onTextColorChange={(c) => { patch({ textColor: c }); applyStyle({ color: c }); }} onFontChange={(f) => { patch({ selectedFont: f }); applyStyle({ fontFamily: f }); }} onFontSizeChange={(n) => { const v = Math.max(6, Math.min(200, Number(n) || 9)); patch({ fontSize: v }); applyStyle({ fontSize: v, manualFontSize: true }); }} onUpdateSelectedElement={(p) => selectedElement && updateEl(selectedElement.id, p)} onDeleteSelectedElement={() => selectedElement && deleteEl(selectedElement.id)} onClearCanvas={() => { updatePageElements(state.currentPage, () => []); patch({ selectedElementId: null }); }} />
+  );
+
+  const topPanelActiveMode = state.showMasterSetupPanel ? 'new-master' : state.showSavedMastersPanel ? 'saved-layouts' : state.showMobileUploadModal ? 'mobile-upload' : state.topTabMode;
+  const topPanelMobileSection = state.mobilePanel === 'TOOLS' ? 'tools-grids' : state.mobilePanel === 'RIGHT' ? 'right-panel' : 'white-paper';
+
+  return (
+    <PanelErrorBoundary label="మెయిన్ యాప్">
+      <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh', background: '#1e1e1e' }}>
+        <input ref={importRef} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={handleImportFile} />
+        {!isSetupFocusView && (
+          <TopPanel activeMode={topPanelActiveMode} activeMobileSection={topPanelMobileSection} savedLayoutsCount={state.savedMasters.length} isMobileView={isMobileView} onExportJSON={handleExportJSON} onImportJSON={() => importRef.current?.click()} renderMobileRightPanelContent={renderStylePanel}
+            onSelectMode={(m) => patch(m === 'saved-layouts' ? { topTabMode: 'saved-layouts', showSavedMastersPanel: true, showMasterSetupPanel: false, showMobileUploadModal: false } : m === 'mobile-upload' ? { topTabMode: 'mobile-upload', showMobileUploadModal: true, showSavedMastersPanel: false, showMasterSetupPanel: false } : { topTabMode: 'new-master', activeMode: 'MASTER', showMasterSetupPanel: true, showSavedMastersPanel: false, showMobileUploadModal: false, mobilePanel: 'CANVAS' })}
+            onSelectMobileSection={(section) => patch(section === 'tools-grids' ? { showMasterSetupPanel: false, showSavedMastersPanel: false, showMobileUploadModal: false, mobilePanel: 'TOOLS' } : section === 'right-panel' ? { showMasterSetupPanel: false, showMobileUploadModal: false, mobilePanel: 'RIGHT' } : { topTabMode: 'white-paper', showMasterSetupPanel: false, showSavedMastersPanel: false, showMobileUploadModal: false, mobilePanel: 'CANVAS' })}
+          />
+        )}
+        <div style={{ background: '#1c1c1c', color: '#ddd', padding: '6px 10px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', fontSize: '11px' }}>
+          <span>పేపర్: <strong>{state.paperSize}</strong> | పేజీ <strong>{state.currentPage}</strong>/{totalPages}</span>
+          <button type="button" onClick={resetStudioEngine} style={{ background: '#6d1b1b', color: '#fff', border: '1px solid #ef9a9a', borderRadius: '3px', padding: '2px 7px' }}>రీసెట్</button>
+          <button type="button" onClick={() => patch((p) => ({ showMasterSetupPanel: !p.showMasterSetupPanel, showSavedMastersPanel: false }))}>📐 పేజీ సెటప్</button>
+          <button type="button" onClick={() => patch((p) => ({ zoomBoost: Math.max(-0.5, +(p.zoomBoost - 0.15).toFixed(2)) }))}>-</button>
+          <span>{Math.round(effectiveScale * 100)}%</span>
+          <button type="button" onClick={() => patch((p) => ({ zoomBoost: Math.min(2, +(p.zoomBoost + 0.15).toFixed(2)) }))}>+</button>
+          {[...Array(totalPages)].map((_, i) => <button key={i + 1} type="button" onClick={() => patch({ currentPage: i + 1, selectedElementId: null })} style={{ background: state.currentPage === i + 1 ? '#1976d2' : '#2c2c2c', color: '#fff' }}>పేజీ {i + 1}</button>)}
+          <button type="button" onClick={() => { const n = totalPages + 1; patch((p) => ({ pageCount: n, currentPage: n, pagesElements: { ...p.pagesElements, [n]: rebuildPage([], n, p) } })); }}>+ యాడ్ పేజీ</button>
+        </div>
+        {state.showSavedMastersPanel && (
+          <div style={{ background: '#263238', color: '#fff', padding: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+            {state.savedMasters.length === 0 ? <span style={{ fontSize: '12px', color: '#cfd8dc' }}>సేవ్ చేసిన మాస్టర్ లేఅవుట్‌లు లేవు.</span> : state.savedMasters.map((m) => <button key={m.id} type="button" onClick={() => handleSelectMaster(m)} style={{ padding: '6px 10px', borderRadius: '4px', background: '#0288d1', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600 }}>{m.name}</button>)}
+          </div>
+        )}
+        {state.showMobileUploadModal && <MobileToolbar onUploadClick={() => patch({ showMobileUploadModal: false })} />}
+        <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+          {state.showMasterSetupPanel && state.activeMode !== 'DAILY' && (
+            <div style={{ width: isMobileView ? '156px' : '270px', overflowY: 'auto' }}>
+              <MasterPageSetupPanel paperSize={state.paperSize} onPageSizeChange={(s) => patch({ paperSize: s === 'BROADSHEET' ? 'బ్రాడ్ షీట్' : s })} pageCount={state.pageCount} onPageCountChange={(c) => patch({ pageCount: c })} currentPage={state.currentPage} totalPages={totalPages} onSelectPage={(p) => patch({ currentPage: p, selectedElementId: null })} savedPagesMap={state.savedPagesMap} mainLogoUrl={state.mainLogoUrl} onUploadMainLogo={(u) => { patch({ mainLogoUrl: u || '' }); updatePageElements(1, (els) => rebuildPage(els, 1, { ...state, mainLogoUrl: u || '' }, { mainLogoUrl: u || '' })); }} onClearMainLogo={() => { patch({ mainLogoUrl: '' }); updatePageElements(1, (els) => rebuildPage(els, 1, { ...state, mainLogoUrl: '' }, { mainLogoUrl: '' })); }} onMoveMainLogo={handleMoveMainLogo} onResizeMainLogo={handleResizeMainLogo} onAddMastheadSideSlot={handleAddMastheadSideSlot} paperMeta={state.paperMeta} onUpdatePaperMeta={(m) => patch((p) => ({ paperMeta: { ...p.paperMeta, ...m } }))} headerBarEnabled={state.headerBarEnabled} onToggleHeaderBarEnabled={() => patch((p) => ({ headerBarEnabled: !p.headerBarEnabled }))} footerBarEnabled={state.footerBarEnabled} onToggleFooterBarEnabled={() => patch((p) => ({ footerBarEnabled: !p.footerBarEnabled }))} onAddVerticalDividers={(n) => { const c = Math.max(1, Math.min(8, Number(n) || 5)); patch({ guideLineCount: c, showGuideLines: true }); updatePageElements(state.currentPage, (els) => els.filter((e) => !isGuideItem(e))); }} guideLineCount={state.guideLineCount} onGuideLineCountChange={(c) => patch({ guideLineCount: c })} showGuideLines={state.showGuideLines} onToggleGuideLines={() => patch((p) => ({ showGuideLines: !p.showGuideLines }))} pendingGridPlacement={state.pendingGridPlacement} onArmNewsGridPlacement={() => patch({ selectedShape: null, activeTool: 'POINTER', pendingGridPlacement: true })} hasSelectedElement={Boolean(selectedElement)} onMoveSelectedElement={(dx, dy) => selectedElement && updateEl(selectedElement.id, { x: (Number(selectedElement.x) || 0) + dx, y: (Number(selectedElement.y) || 0) + dy })} onResizeSelectedElement={(dw, dh) => selectedElement && updateEl(selectedElement.id, { width: Math.max(40, (Number(selectedElement.width) || 120) + dw), height: Math.max(24, (Number(selectedElement.height) || 60) + dh) })} onSaveCurrentPageAndNext={() => patch((p) => ({ savedPagesMap: { ...p.savedPagesMap, [p.currentPage]: currentElements }, currentPage: p.currentPage < totalPages ? p.currentPage + 1 : 1 }))} onSaveFinalMasterDesign={handleSaveMaster} selectedShape={state.selectedShape} onSelectShape={(s) => patch({ selectedShape: s, activeTool: s ? 'SHAPE' : 'POINTER' })} onClose={() => patch({ showMasterSetupPanel: false, pendingGridPlacement: false })} compact={isMobileView} />
+            </div>
+          )}
+          {!state.showMasterSetupPanel && (!isMobileView || state.mobilePanel === 'TOOLS') && (
+            <LeftToolPanel isMobileView={isMobileView} activeTool={state.activeTool} selectedShape={state.selectedShape} selectedElement={selectedElement} activeField={state.activeField} onSelectField={(f) => patch({ activeField: f })} totalPages={totalPages} savedLayoutsCount={state.savedMasters.length} lockSettings={state.lockSettings} onToggleLockSetting={(k) => patch((p) => ({ lockSettings: { ...p.lockSettings, [k]: !p.lockSettings[k] } }))} onAddPage={() => { const n = totalPages + 1; patch((p) => ({ pageCount: n, currentPage: n })); }} onOpenSavedMasters={() => patch({ showMasterSetupPanel: false, showSavedMastersPanel: true, topTabMode: 'saved-layouts' })} onO
