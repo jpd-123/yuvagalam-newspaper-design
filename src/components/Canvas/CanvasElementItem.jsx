@@ -41,6 +41,7 @@ export default function CanvasElementItem({
   const isDivider = el.type === 'DIVIDER';
   const isPageFrame = Boolean(el.isAutoPageFrame);
   const isFooterBar = Boolean(el.isAutoBottomBar);
+  const isTopStrip = Boolean(el.isAutoTopStrip);
   const isTextEditableBox = !isPhoto && !isDivider && !isPageFrame;
 
   const marginLock = isDivider || isPageFrame ? 16 : 28;
@@ -96,6 +97,8 @@ export default function CanvasElementItem({
   if (isDivider) {
     if (el.hideOnPdfExport && el.isPrintingPdf) return null;
     const isTwinGuide = Boolean(el.isAutoVerticalDivider || el.isGuideLine);
+    const twinWidthPx = Math.max(3, Math.min(5, Number(el.width) || 4));
+    const guideColor = el.color || '#78909c';
     return (
       <div
         onMouseDown={(e) => { if (!selectedShape && activeTool === 'POINTER') { e.stopPropagation(); startDragAtClientPoint(e.clientX, e.clientY, e.currentTarget); } }}
@@ -104,21 +107,22 @@ export default function CanvasElementItem({
           position: 'absolute',
           left: `${clampedX}px`,
           top: `${clampedY}px`,
-          width: isTwinGuide ? '7px' : `${clampedW}px`,
+          width: isTwinGuide ? `${twinWidthPx}px` : `${clampedW}px`,
           height: `${Math.max(2, clampedH)}px`,
           display: 'flex',
           justifyContent: 'space-between',
           background: isTwinGuide ? 'transparent' : (el.color || '#1565c0'),
+          opacity: typeof el.opacity === 'number' ? el.opacity : 0.9,
           outline: isSelected ? '1.5px solid #ff9f43' : 'none',
           cursor: 'move',
           pointerEvents: isTwinGuide ? 'none' : 'auto',
-          zIndex: el.isGuideLine ? 2 : 6
+          zIndex: el.isGuideLine ? 3 : 6
         }}
       >
         {isTwinGuide && (
           <>
-            <span style={{ width: '1px', height: '100%', background: '#90a4ae', display: 'block' }} />
-            <span style={{ width: '1px', height: '100%', background: '#90a4ae', display: 'block' }} />
+            <span style={{ width: '1px', height: '100%', background: guideColor, display: 'block' }} />
+            <span style={{ width: '1px', height: '100%', background: guideColor, display: 'block' }} />
           </>
         )}
       </div>
@@ -165,7 +169,7 @@ export default function CanvasElementItem({
         boxSizing: 'border-box',
         touchAction: activeTool === 'POINTER' && !selectedShape ? 'none' : 'pan-x pan-y',
         cursor: selectedShape ? 'crosshair' : (activeTool === 'TEXT' && isTextEditableBox ? 'text' : (activeTool === 'POINTER' ? 'move' : 'default')),
-        zIndex: el.isAutoMasthead ? 25 : (isPhoto ? 18 : (isHeader ? 8 : 4)),
+        zIndex: el.isAutoMasthead ? 25 : (isTopStrip || isFooterBar ? 20 : (isPhoto ? 18 : (isHeader ? 8 : 4))),
         overflow: !isPageOne ? 'visible' : 'hidden',
         userSelect: 'text'
       }}
